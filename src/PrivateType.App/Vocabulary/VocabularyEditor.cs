@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Vocabulary;
 
 public sealed class VocabularyPhraseEditor(string phrase) : INotifyPropertyChanged
 {

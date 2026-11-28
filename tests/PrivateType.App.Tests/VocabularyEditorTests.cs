@@ -1,5 +1,6 @@
 using Xunit;
 using PrivateType.Core.Vocabulary;
+using PrivateType.App.Vocabulary;
 
 namespace PrivateType.App.Tests;
 

@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Vocabulary;
 
 // Previews a parsed pack file. Nothing is installed until Import succeeds validation.
 public partial class ImportPackWindow : Window

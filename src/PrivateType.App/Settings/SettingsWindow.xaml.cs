@@ -6,6 +6,7 @@ using PrivateType.Core.Vocabulary;
 using PrivateType.App.Speech;
 using PrivateType.App.Audio;
 using PrivateType.App.Hotkeys;
+using PrivateType.App.Vocabulary;
 using Input = System.Windows.Input;
 
 namespace PrivateType.App.Settings;

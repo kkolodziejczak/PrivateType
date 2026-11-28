@@ -6,7 +6,7 @@ using System.Windows.Input;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Vocabulary;
 
 public sealed class TeachWord(int index, string text) : INotifyPropertyChanged
 {

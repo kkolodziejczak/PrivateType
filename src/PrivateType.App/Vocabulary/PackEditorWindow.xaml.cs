@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Vocabulary;
 
 // Edits the local copy of one installed pack. The original file is never touched.
 public partial class PackEditorWindow : Window

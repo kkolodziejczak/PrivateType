@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Vocabulary;
 
 public sealed class ExportPhraseChoice(string phrase)
 {

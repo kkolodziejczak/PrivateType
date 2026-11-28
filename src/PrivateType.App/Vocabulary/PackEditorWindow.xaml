@@ -1,4 +1,4 @@
-<Window x:Class="PrivateType.App.PackEditorWindow"
+<Window x:Class="PrivateType.App.Vocabulary.PackEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Edit vocabulary pack" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="520" SizeToContent="Height"

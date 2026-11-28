@@ -1,4 +1,4 @@
-<Window x:Class="PrivateType.App.TeachWindow"
+<Window x:Class="PrivateType.App.Vocabulary.TeachWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PrivateType teach vocabulary" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="640" SizeToContent="Height"

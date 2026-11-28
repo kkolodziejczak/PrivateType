@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using PrivateType.App;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
+using PrivateType.App.Vocabulary;
 
 // Synthetic, public phrases only; no dictated or private content.
 internal static class SettingsPackProbe
