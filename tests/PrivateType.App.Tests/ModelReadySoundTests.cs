@@ -1,5 +1,4 @@
 using System.Media;
-using PrivateType.App;
 using Xunit;
 
 namespace PrivateType.App.Tests;

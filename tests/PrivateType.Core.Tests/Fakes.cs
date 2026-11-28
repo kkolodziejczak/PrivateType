@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using PrivateType.Core;
 
 namespace PrivateType.Core.Tests;
 

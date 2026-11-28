@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-
 namespace PrivateType.Core;
 
 public sealed record DictationDiagnostic(

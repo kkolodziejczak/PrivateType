@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using PrivateType.App;
 using PrivateType.Core;
 using Xunit;
 

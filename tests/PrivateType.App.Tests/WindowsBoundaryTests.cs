@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using PrivateType.App;
 using PrivateType.Core;
 using Xunit;
 

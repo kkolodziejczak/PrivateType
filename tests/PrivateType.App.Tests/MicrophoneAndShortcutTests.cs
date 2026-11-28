@@ -1,5 +1,3 @@
-using PrivateType.App;
-using PrivateType.Core;
 using Xunit;
 
 namespace PrivateType.App.Tests;

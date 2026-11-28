@@ -1,6 +1,4 @@
-using System.IO;
 using NAudio.Wave;
-using PrivateType.App;
 using PrivateType.Core;
 using Xunit;
 

@@ -1,5 +1,3 @@
-using System.IO;
-using PrivateType.App;
 using PrivateType.Core;
 using Xunit;
 

@@ -3,7 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
 
 namespace PrivateType.App;

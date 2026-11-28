@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using PrivateType.App;
 using PrivateType.Core;
 
 // The Vocabulary page (Vocabulary 1 · v1): one list for every language, corrections, and packs.

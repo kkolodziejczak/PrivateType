@@ -1,11 +1,5 @@
 namespace PrivateType.Core;
 
-public sealed record FinalizedDictation(string Text)
-{
-    // False when the text could not be put into the original window.
-    public bool Inserted { get; init; } = true;
-}
-
 // Holds only the most recent dictation, in memory, for "Teach from last dictation".
 // It has no history, timestamps, files, or diagnostics; the owner clears it before the next
 // dictation starts and whenever the teach dialog closes.

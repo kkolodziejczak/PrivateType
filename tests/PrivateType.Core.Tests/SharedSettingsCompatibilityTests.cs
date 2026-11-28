@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using PrivateType.Core;
 using Xunit;
 
 namespace PrivateType.Core.Tests;

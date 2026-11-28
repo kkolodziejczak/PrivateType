@@ -1,6 +1,5 @@
 namespace PrivateType.Core;
 
-
 public enum DictationState
 {
     Ready,
@@ -56,4 +55,10 @@ public interface IForegroundTarget
 public interface ITextInjector
 {
     void Inject(string text);
+}
+
+public sealed record FinalizedDictation(string Text)
+{
+    // False when the text could not be put into the original window.
+    public bool Inserted { get; init; } = true;
 }
