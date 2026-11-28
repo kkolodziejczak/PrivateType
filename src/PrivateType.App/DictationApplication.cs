@@ -9,7 +9,6 @@ using PrivateType.App.Diagnostics;
 using PrivateType.App.History;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
-using PrivateType.App.Interop;
 using PrivateType.App.Licenses;
 using PrivateType.App.Settings;
 using PrivateType.App.Speech;
@@ -44,6 +43,7 @@ internal sealed class DictationApplication : IDisposable
     private readonly LatestValueQueue<DictationPresentation> pendingPresentations = new();
     private readonly LatestValueQueue<AudioMeter> pendingAudioMeters = new();
     private readonly WindowsStartupRegistration windowsStartup = new();
+    private readonly CopyStartup copyStartup;
     private readonly DispatcherTimer modelIdleTimer;
     private readonly DispatcherTimer historyPruneTimer;
     private readonly DispatcherTimer heldKeyWatchdog;
@@ -87,6 +87,8 @@ internal sealed class DictationApplication : IDisposable
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip()
         };
+        copyStartup = new CopyStartup(windowsStartup, RecordDiagnostic,
+            message => trayIcon.ShowBalloonTip(5000, "PrivateType", message, Forms.ToolTipIcon.Warning));
         var versionItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add(TrayVersionText(ApplicationVersion.Current));
         versionItem.Enabled = false;
         statusItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Starting…");
@@ -237,7 +239,7 @@ internal sealed class DictationApplication : IDisposable
             PortablePaths.EnsureWritable();
             LegacyDiagnosticsCleanup.DeleteKnownLogs(PortablePaths.DataDirectory, diagnostics);
             // Before the shared settings are read: a copy closed here may still write them on its way out.
-            if (!SettleCopies(out var startWithWindows))
+            if (!copyStartup.Settle(ExecutablePath(), out var startWithWindows))
             {
                 Wpf.Application.Current.Shutdown();
                 return;
@@ -266,106 +268,13 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    // One copy runs at a time. Another running copy, or a different copy that Windows starts, means asking which to use;
-    // using this one closes the others and then takes Windows startup. False means this copy closes instead.
-    // startWithWindows is whether any copy starts with Windows, or null when that couldn't be read.
-    private bool SettleCopies(out bool? startWithWindows)
-    {
-        var currentExecutablePath = ExecutablePath();
-        var currentVersion = WindowsStartupRegistration.VersionOf(currentExecutablePath);
-        var (startup, registeredVersion) = ReadStartupOwnership(currentExecutablePath, out startWithWindows);
-        var others = RunningCopies.FindStartedEarlier();
-        switch (CopyStartPolicy.Decide(currentExecutablePath, others.Select(copy => copy.ExecutablePath).ToArray(), startup))
-        {
-            case CopyStartDecision.AlreadyRunning:
-                RecordDiagnostic("copy.already.running");
-                Wpf.MessageBox.Show(AlreadyRunningMessage, "PrivateType", Wpf.MessageBoxButton.OK, Wpf.MessageBoxImage.Information);
-                return false;
-
-            case CopyStartDecision.Ask:
-                // The copy the choice names: one that can only be ended, if any, so its warning names the right copy.
-                var running = others.FirstOrDefault(copy => !CopyQuitSignal.IsListening(copy.ProcessId)) ?? others.FirstOrDefault();
-                var claimsStartup = startup is StartupOwnershipDecision.ClaimCurrent or StartupOwnershipDecision.ConfirmCurrent;
-                var quitsCleanly = others.All(copy => CopyQuitSignal.IsListening(copy.ProcessId));
-                if (new ChooseVersionWindow(running, registeredVersion, claimsStartup, currentVersion, quitsCleanly).ShowDialog() != true)
-                {
-                    RecordDiagnostic("copy.kept.other");
-                    // The other copy may have quit while the choice was open; then this one runs.
-                    return !others.Any(RunningCopies.IsRunning);
-                }
-
-                foreach (var other in others)
-                    RunningCopies.Close(other);
-                RecordDiagnostic("copy.used.this", details: [("closed", others.Count)]);
-                if (claimsStartup)
-                    ClaimStartup(currentExecutablePath);
-                return true;
-
-            default:
-                if (startup == StartupOwnershipDecision.ClaimCurrent)
-                    ClaimStartup(currentExecutablePath);
-                return true;
-        }
-    }
-
-    internal const string AlreadyRunningMessage = "PrivateType is already running. Its icon is in the notification area.";
-
-    // Reading the Windows startup entries can fail; this copy then starts without changing them.
-    private (StartupOwnershipDecision Decision, Version? RegisteredVersion) ReadStartupOwnership(string currentExecutablePath, out bool? startWithWindows)
-    {
-        startWithWindows = null;
-        try
-        {
-            var registration = windowsStartup.Capture();
-            startWithWindows = registration.HasPrivateTypeRegistration || registration.HasLegacyRegistration;
-            if (StartupOwnershipPolicy.RemovesLegacy(registration.HasPrivateTypeRegistration, registration.HasLegacyRegistration, PortablePaths.IsReleaseCopy))
-            {
-                windowsStartup.RemoveLegacy();
-                registration = registration with { LegacyCommand = null };
-            }
-
-            var registeredTarget = windowsStartup.ReadTarget(registration);
-            var decision = StartupOwnershipPolicy.Decide(
-                registration.HasPrivateTypeRegistration,
-                registration.HasLegacyRegistration,
-                registeredTarget.ExecutablePath,
-                PortablePaths.IsReleaseCopy,
-                currentExecutablePath);
-            return (decision, registeredTarget.Version);
-        }
-        catch (Exception exception)
-        {
-            ReportStartupFailure(exception);
-            return (StartupOwnershipDecision.KeepRegistered, null);
-        }
-    }
-
-    private void ClaimStartup(string currentExecutablePath)
-    {
-        try
-        {
-            windowsStartup.Claim(currentExecutablePath);
-            RecordDiagnostic("startup.claimed");
-        }
-        catch (Exception exception)
-        {
-            ReportStartupFailure(exception);
-        }
-    }
-
-    private void ReportStartupFailure(Exception exception)
-    {
-        RecordDiagnostic("startup.failed", exception);
-        trayIcon.ShowBalloonTip(5000, "PrivateType", $"Windows startup setting could not be updated: {exception.Message}", Forms.ToolTipIcon.Warning);
-    }
-
     // Asked once, when there are no settings yet: either choice creates the settings file, so the next
     // start (of this or any other copy sharing it) does not ask again.
     private void OfferEarlierSettings(PortableSettingsStore store)
     {
         try
         {
-            var startup = RegisteredStartupDirectory() is { } directory ? new[] { directory } : [];
+            var startup = copyStartup.RegisteredStartupDirectory() is { } directory ? new[] { directory } : [];
             if (EarlierCopyFinder.FindMostRecent(AppContext.BaseDirectory, startup) is not { } copy)
                 return;
             if (new ImportSettingsPromptWindow(copy).ShowDialog() != true)
@@ -386,23 +295,16 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    // Copies up to 1.3 kept settings in their own folder; the one registered to start with Windows is findable.
-    private string? RegisteredStartupDirectory()
+    // The status shows as the first tray menu item and in the tray icon's tooltip.
+    private void SetStatus(string status)
     {
-        try
-        {
-            return Path.GetDirectoryName(windowsStartup.ReadTarget(windowsStartup.Capture()).ExecutablePath);
-        }
-        catch (Exception exception)
-        {
-            RecordDiagnostic("copies.startup.unreadable", exception);
-            return null;
-        }
+        statusItem.Text = status;
+        trayIcon.Text = $"PrivateType — {status}";
     }
 
     private void ShowModelSetup()
     {
-        statusItem.Text = "Model setup required";
+        SetStatus("Model setup required");
         var window = new ModelSetupWindow(modelStorage.Mode);
         window.DownloadRequested += () => _ = ProvisionModelAsync(window);
         window.CancelRequested += () => Wpf.Application.Current.Shutdown();
@@ -424,12 +326,12 @@ internal sealed class DictationApplication : IDisposable
         }
         catch (OperationCanceledException)
         {
-            statusItem.Text = "Model setup cancelled";
+            SetStatus("Model setup cancelled");
         }
         catch (Exception exception)
         {
             window.ShowFailure(exception, Path.GetPathRoot(modelStorage.Directory));
-            statusItem.Text = "Model setup failed";
+            SetStatus("Model setup failed");
         }
         finally
         {
@@ -461,8 +363,7 @@ internal sealed class DictationApplication : IDisposable
         // It would be unloaded again at once; the first shortcut loads it instead.
         if (UnloadsAfterEachDictation)
         {
-            statusItem.Text = LoadsWithEachDictationStatus;
-            trayIcon.Text = $"PrivateType — {statusItem.Text}";
+            SetStatus(LoadsWithEachDictationStatus);
             return;
         }
 
@@ -483,8 +384,7 @@ internal sealed class DictationApplication : IDisposable
                 if (disposed)
                     return;
                 RecordDiagnostic("model.load.failed", exception, [("attempt", attempt)]);
-                statusItem.Text = "Model could not load";
-                trayIcon.Text = $"PrivateType — {statusItem.Text}";
+                SetStatus("Model could not load");
                 if (attempt == StandbyLoadAttempts)
                 {
                     trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
@@ -516,8 +416,7 @@ internal sealed class DictationApplication : IDisposable
         hotkey.Start(DictationHotkey.Dictation(settings.DictationKey));
         settingsItem.Enabled = true;
         vocabularyItem.Enabled = true;
-        statusItem.Text = $"{ReadyStatus} — loading local model";
-        trayIcon.Text = $"PrivateType — {statusItem.Text}";
+        SetStatus($"{ReadyStatus} — loading local model");
         ShowReadyPanel();
         RecordDiagnostic("model.standby");
         await LoadModelInStandbyAsync();
@@ -594,8 +493,7 @@ internal sealed class DictationApplication : IDisposable
             settings = newSettings;
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
             ApplyHistorySettings();
-            statusItem.Text = ReadyStatus;
-            trayIcon.Text = $"PrivateType — {statusItem.Text}";
+            SetStatus(ReadyStatus);
             ShowReadyPanel();
             ScheduleModelUnload();
             RecordDiagnostic(newSettings.StartWithWindows ? "startup.enabled" : "startup.disabled");
@@ -716,7 +614,7 @@ internal sealed class DictationApplication : IDisposable
 
     private void ShowStartupFailure(string message)
     {
-        statusItem.Text = "Setup error";
+        SetStatus("Setup error");
         Wpf.MessageBox.Show(
             message,
             "PrivateType setup error",
@@ -914,8 +812,8 @@ internal sealed class DictationApplication : IDisposable
     {
         try
         {
-            await WaitForModifierReleaseAsync(settings.HistoryShortcut.VirtualKey);
-            if (await RestoreForegroundAsync(foreground, target))
+            await HistoryPasteTarget.WaitForModifierReleaseAsync(settings.HistoryShortcut.VirtualKey);
+            if (await HistoryPasteTarget.RestoreAsync(foreground, target))
             {
                 try
                 {
@@ -939,31 +837,6 @@ internal sealed class DictationApplication : IDisposable
             ShowTransientNotice(PasteFailedTitle, PasteFailedText);
         }
     }
-
-    // Modifiers or the key still held from the history shortcut would turn the synthetic Ctrl+V into
-    // another shortcut, so wait (briefly) until they are up.
-    private static async Task WaitForModifierReleaseAsync(int historyKey)
-    {
-        int[] keys = [VirtualKeys.LeftWindows, VirtualKeys.RightWindows, VirtualKeys.Shift, VirtualKeys.Control, VirtualKeys.Menu, historyKey];
-        for (var attempt = 0; attempt < 40 && keys.Any(NativeMethods.IsKeyDown); attempt++)
-            await Task.Delay(25);
-    }
-
-    private static async Task<bool> RestoreForegroundAsync(Win32ForegroundTarget foreground, DictationTarget target)
-    {
-        if (!Win32ForegroundTarget.TryGetHandle(target, out var handle) || !NativeMethods.IsWindow(handle) || IsOwnWindow(handle))
-            return false;
-
-        NativeMethods.SetForegroundWindow(handle);
-        // The target restores focus to its own text field asynchronously after activation.
-        for (var attempt = 0; attempt < 20 && NativeMethods.GetForegroundWindow() != handle; attempt++)
-            await Task.Delay(25);
-        await Task.Delay(60);
-        return foreground.GetEligibility(target) == TargetEligibility.Eligible;
-    }
-
-    private static bool IsOwnWindow(nint handle) =>
-        NativeMethods.GetWindowThreadProcessId(handle, out var processId) != 0 && processId == Environment.ProcessId;
 
     private void ShowTransientNotice(string title, string message)
     {
@@ -1091,7 +964,7 @@ internal sealed class DictationApplication : IDisposable
     private void ReportModelLoadFailure(Exception exception)
     {
         RecordDiagnostic("model.load.failed", exception);
-        statusItem.Text = "Model could not load";
+        SetStatus("Model could not load");
         trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message}", Forms.ToolTipIcon.Error);
     }
 
@@ -1155,10 +1028,9 @@ internal sealed class DictationApplication : IDisposable
             await sessions.WhenIdleAsync();
         var path = modelPath ?? throw new InvalidOperationException("The local speech model is not available.");
         RecordDiagnostic("model.loading");
-        statusItem.Text = "Loading local model";
+        SetStatus("Loading local model");
         await runtime.StartAsync(path, settings.ModelDevice, LoadDeadline);
-        statusItem.Text = ReadyStatus;
-        trayIcon.Text = $"PrivateType — {statusItem.Text}";
+        SetStatus(ReadyStatus);
         RecordDiagnostic("model.loaded");
     }
 
@@ -1241,8 +1113,7 @@ internal sealed class DictationApplication : IDisposable
     private void UnloadModel()
     {
         runtime.Stop();
-        statusItem.Text = UnloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded";
-        trayIcon.Text = $"PrivateType — {statusItem.Text}";
+        SetStatus(UnloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded");
         RecordDiagnostic("model.unloaded");
     }
 
