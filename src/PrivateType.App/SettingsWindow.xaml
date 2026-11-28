@@ -235,7 +235,7 @@
                 <TextBlock x:Name="ModelDeviceStatusText" FontSize="13" Foreground="{DynamicResource ColorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
               <TextBlock Style="{StaticResource PageNote}" Margin="0,2,0,8"
-                         Text="Automatic uses a graphics card when one is available — much faster, but uses more battery. Choose Processor only to save battery. Changes apply the next time the model loads." />
+                         Text="Automatic uses a graphics card when one is available — much faster, but uses more battery. Choose Processor to save battery. Changes apply the next time the model loads." />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource TableRow}">
@@ -481,7 +481,7 @@
           <Border Style="{StaticResource TableRow}" MinHeight="0" Padding="0" />
           <TextBlock x:Name="VocabularyStoredText" Style="{StaticResource PageNote}" Margin="0,14,0,0" Text="{Binding StoredText}" />
           <TextBlock Style="{StaticResource PageNote}" Margin="0,4,0,0"
-                     Text="Phrases stay on this computer unless you export them, and are only given to the local speech engine." />
+                     Text="Phrases stay on this computer unless you export them." />
         </StackPanel>
         </Grid>
           </ScrollViewer>

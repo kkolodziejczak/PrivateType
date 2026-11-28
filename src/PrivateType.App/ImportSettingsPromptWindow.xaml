@@ -37,7 +37,7 @@
         <TextBlock FontSize="15" FontWeight="SemiBold" Text="Bring over your settings?" />
         <TextBlock x:Name="SourceText" Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" TextWrapping="Wrap" />
         <TextBlock Margin="0,14,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap"
-                   Text="Copies your shortcuts, microphone, vocabulary and packs, sounds, recent dictation options, and speech model choice. Windows startup is asked separately. The earlier copy is not changed." />
+                   Text="Copies your shortcut, microphone, vocabulary and packs, sounds, and recent dictation options. Windows startup is asked separately. The earlier copy is not changed." />
       </StackPanel>
       <!-- The same slim footer as Settings: the secondary action as text, the primary filled at the right. -->
       <Border Grid.Row="2" Padding="24,10,16,12" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,0">
