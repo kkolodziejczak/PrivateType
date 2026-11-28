@@ -13,6 +13,7 @@ internal sealed class HeldShortcutTracker
 {
     private int? recoveredVirtualKey;
     private bool heldKeySeenDown;
+    private int? toggleKeyDown;
 
     public HotkeyDefinition? Held { get; private set; }
 
@@ -73,10 +74,8 @@ internal sealed class HeldShortcutTracker
         toggleKeyDown = null;
     }
 
-    // Toggle mode: the first press starts, the next press of the same shortcut stops.
+    // Toggle mode: the first press starts, the next press stops.
     // Auto-repeat while the key stays down and every matching key-up are swallowed.
-    private int? toggleKeyDown;
-
     public ToggleKeyResult ToggleKeyDown(HotkeyDefinition hotkey)
     {
         if (toggleKeyDown == hotkey.VirtualKey)
@@ -88,9 +87,6 @@ internal sealed class HeldShortcutTracker
             Held = hotkey;
             return ToggleKeyResult.Started;
         }
-
-        if (Held.VirtualKey != hotkey.VirtualKey)
-            return ToggleKeyResult.Swallowed;
 
         Held = null;
         return ToggleKeyResult.Stopped;

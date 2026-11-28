@@ -7,7 +7,6 @@ namespace PrivateType.App.Tests;
 public sealed class DictationModeTests
 {
     private static readonly HotkeyDefinition Dictation = HotkeyCatalog.Dictation(0x52);
-    private static readonly HotkeyDefinition Other = HotkeyCatalog.Dictation(0x45);
 
     [Fact]
     public void Toggle_starts_on_the_first_press_and_stops_on_the_next()
@@ -31,19 +30,6 @@ public sealed class DictationModeTests
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
         Assert.Same(Dictation, tracker.Held);
-    }
-
-    [Fact]
-    public void Toggle_ignores_a_different_shortcut_while_dictating()
-    {
-        var tracker = new HeldShortcutTracker();
-        tracker.ToggleKeyDown(Dictation);
-        tracker.ToggleKeyUp(0x52);
-
-        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Other));
-        Assert.True(tracker.ToggleKeyUp(0x45));
-        Assert.Same(Dictation, tracker.Held);
-        Assert.False(tracker.ToggleKeyUp(0x41));
     }
 
     [Fact]
