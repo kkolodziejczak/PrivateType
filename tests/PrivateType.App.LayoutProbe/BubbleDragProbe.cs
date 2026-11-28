@@ -40,15 +40,16 @@ internal static class BubbleDragProbe
             VerifyJumpsAcrossBorder(source, target, grabFraction, startsAtTop);
     }
 
-    // The resting key is the drag handle: grabbing it moves the bubble, and the key keeps its resting look throughout.
+    // The resting key is the drag handle: grabbing it moves the bubble, and after release the key is drawn exactly as
+    // it was before the drag.
     private static void VerifyDragRestoresRestingKey()
     {
         foreach (var modelLoaded in new[] { true, false })
         {
             var bubble = new DictationBubble();
             bubble.ShowReady(PortableSettings.Default, modelLoaded);
-            bubble.UpdateLayout();
-            var shell = (System.Windows.UIElement)bubble.FindName("BubbleShell");
+            Flush(bubble);
+            var before = Drawing.Of(bubble);
             var handle = new WindowInteropHelper(bubble).Handle;
             var start = PhysicalRect(handle);
             var x = (start.Left + start.Right) / 2;
@@ -57,18 +58,24 @@ internal static class BubbleDragProbe
             Inject(bubble, NativeMethods.WmMouseMove, x + 30, y);
             Inject(bubble, NativeMethods.WmLButtonUp, x + 30, y);
             var moved = PhysicalRect(handle).Left != start.Left;
-            var opacity = shell.Opacity;
+            Flush(bubble);
+            var after = Drawing.Of(bubble);
             bubble.Close();
 
             var model = modelLoaded ? "with" : "without";
             if (!grabbed || !moved)
                 throw new InvalidOperationException($"The drag from the resting key did not run {model} a model: grabbed {grabbed}, moved {moved}.");
-            var expected = DictationBubble.OpacityForReadyState(modelLoaded);
-            if (Math.Abs(opacity - expected) > 0.001)
-                throw new InvalidOperationException($"After a drag {model} a model, the bubble is at opacity {opacity:F2}; at rest it is {expected:F2}.");
+            if (!after.LooksLike(before))
+                throw new InvalidOperationException($"After a drag {model} a model, the resting key is drawn differently from before the drag.");
         }
 
-        Console.WriteLine("PASS: A drag from the resting key moves the bubble and keeps its resting look, with and without a model.");
+        Console.WriteLine("PASS: A drag from the resting key moves the bubble, and after release the key is drawn exactly as before, with and without a model.");
+    }
+
+    private static void Flush(System.Windows.Window window)
+    {
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
     }
 
     // A fast mouse lands anywhere near the border from outside the bubble. The bubble may leave the

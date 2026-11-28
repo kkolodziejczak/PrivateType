@@ -17,24 +17,38 @@ internal static class SettingsModelSectionProbe
     {
         VerifySection(outputDirectory);
         VerifySavesTheChosenAdapter();
-        Console.WriteLine("PASS: General's Model section lists Automatic, Processor, and each adapter by name, says where the model runs, unloads after each dictation by default, saves the chosen adapter, and Settings has no Model page.");
+        Console.WriteLine("PASS: General's Model section lists Automatic, Processor, and each adapter by name, says where the model runs, unloads after each dictation by default, saves the chosen adapter, and Settings offers only the General and Vocabulary pages, with the model settings reached on General.");
     }
 
     private static void VerifySection(string outputDirectory)
     {
-        var window = ProbeSettings.Window(PortableSettings.Default);
+        // Opens on Vocabulary, so reaching the model settings takes the page choice a user makes.
+        var window = ProbeSettings.Window(PortableSettings.Default, openVocabulary: true);
         window.Show();
         try
         {
             Flush(window);
-            Require(window.FindName("ModelTab") is null && window.FindName("ModelPage") is null, "Settings has no Model page any more.");
+            var pages = Descendants(window).OfType<RadioButton>().Where(tab => tab.GroupName == "SettingsPage" && tab.IsVisible).ToArray();
+            var pageNames = pages.Select(tab => tab.Content as string).ToArray();
+            Require(pageNames.SequenceEqual(["General", "Vocabulary"]), $"Settings offers the pages {string.Join(", ", pageNames)}, not General and Vocabulary.");
             var devices = Find<ComboBox>(window, "ModelDeviceBox");
+            var idle = Find<ComboBox>(window, "IdleTimeoutBox");
+            Require(!devices.IsVisible && !idle.IsVisible, "The model settings must belong to General, not show on Vocabulary.");
+            ((ISelectionItemProvider)new RadioButtonAutomationPeer(pages[0]).GetPattern(PatternInterface.SelectionItem)).Select();
+            Flush(window);
+            foreach (var control in new FrameworkElement[] { devices, idle })
+            {
+                control.BringIntoView();
+                Flush(window);
+                Require(InView(window, control), $"{control.Name} cannot be reached on General.");
+            }
+
             var labels = devices.Items.Cast<ChoiceOption>().Select(choice => choice.Label).ToArray();
             Require(labels.SequenceEqual(["Automatic (fastest available)", "Processor", "Intel(R) UHD Graphics", "NVIDIA GeForce MX450"]),
                 $"Run model on lists {string.Join(", ", labels)}.");
             Require(devices.SelectedValue as string == ModelDevices.Automatic, "Automatic is chosen by default.");
             Require(Find<TextBlock>(window, "ModelDeviceStatusText").Text == "Now running on: NVIDIA GeForce MX450 graphics card", "The status names the card the model runs on.");
-            Require(Find<ComboBox>(window, "IdleTimeoutBox").SelectedValue is ModelIdleTimeouts.EachDictation, "New settings unload the model after each dictation.");
+            Require(idle.SelectedValue is ModelIdleTimeouts.EachDictation, "New settings unload the model after each dictation.");
             Capture(window, devices, outputDirectory, "settings-model-section.png");
         }
         finally
@@ -78,6 +92,27 @@ internal static class SettingsModelSectionProbe
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output = File.Create(Path.Combine(directory, name));
         encoder.Save(output);
+    }
+
+    // Shown, and inside the part of the page the scroll viewer shows.
+    private static bool InView(Window window, FrameworkElement control)
+    {
+        var viewport = Find<ScrollViewer>(window, "SettingsScrollViewer");
+        if (!control.IsVisible || control.ActualHeight <= 0)
+            return false;
+        var top = control.TranslatePoint(new Point(), viewport).Y;
+        return top >= 0 && top + control.ActualHeight <= viewport.ViewportHeight + 1;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
     }
 
     private static T Find<T>(Window window, string name) where T : FrameworkElement =>

@@ -148,7 +148,7 @@ static void RenderWindows(bool monitorPlacementOnly)
     recordingPanel.ShowAudioMeter(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.95 : 0.24).ToArray()));
     // Sample text doubles as the README screenshot; the first line must scroll out of view.
     recordingPanel.ShowTranscript("Quick update on the release before the weekend.\nThe installer is ready and the notes are written.\nI will send the download link to the team today\nand check the feedback on Monday morning.");
-    Render(recordingPanel, Path.Combine(outputDirectory, "status-panel-recording.png"));
+    Render(recordingPanel, Path.Combine(outputDirectory, "status-panel-recording.png"), window => VerifyRecordingHeader((DictationBubble)window));
 
     var quietRecordingPanel = new DictationBubble();
     quietRecordingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
@@ -189,7 +189,7 @@ static void RenderWindows(bool monitorPlacementOnly)
     errorPanel.ShowError(DictationApplication.DictationStoppedTitle, DictationApplication.DictationStoppedText, BubbleAction.MicrophoneSettings);
     Render(errorPanel, Path.Combine(outputDirectory, "status-panel-error.png"));
 
-    VerifyRecordingHeader(recordingPanel);
+    BubbleStateProbe.Run();
     VerifyTargetMonitorPlacement();
     BubbleDragProbe.Run();
     VerifyRestingKeyHoldsThePointer();
@@ -234,17 +234,24 @@ static void RunCacheWorker(string cacheDirectory, string markerPath, bool offlin
     Console.WriteLine($"PASS: synthetic {(offline ? "offline " : string.Empty)}cache worker reused/promoted {modelPath}");
 }
 
+// The version comes from the running PrivateType file's own version resource, which a release build stamps, not from
+// the app's formatter: major.minor always, then build and revision only up to the last one that isn't zero.
 static void VerifySettingsVersion(Window window)
 {
-    var expectedLabel = ApplicationVersion.Label(ApplicationVersion.Current);
-    var expectedHeader = SettingsWindow.HeaderText(ApplicationVersion.Current);
+    var file = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(SettingsWindow).Assembly.Location);
+    int[] parts = [file.FileMajorPart, file.FileMinorPart, file.FileBuildPart, file.FilePrivatePart];
+    var shown = parts.Length;
+    while (shown > 2 && parts[shown - 1] == 0)
+        shown--;
+    var expectedNumber = string.Join('.', parts.Take(shown));
     var header = (System.Windows.Controls.TextBlock)window.FindName("SettingsHeaderText");
-    if (!string.Equals(header.Text, expectedHeader, StringComparison.Ordinal))
-        throw new InvalidOperationException($"Settings header was '{header.Text}'; expected '{expectedHeader}'.");
-    if (!string.Equals(window.Title, $"{expectedLabel} settings", StringComparison.Ordinal))
-        throw new InvalidOperationException($"Settings window title was '{window.Title}'; expected '{expectedLabel} settings'.");
+    if (!header.IsVisible || !string.Equals(header.Text, expectedNumber, StringComparison.Ordinal))
+        throw new InvalidOperationException($"Settings header showed '{header.Text}' (visible {header.IsVisible}); the running file is version {file.FileVersion}, so expected '{expectedNumber}'.");
+    var expectedTitle = $"PrivateType {expectedNumber} settings";
+    if (!string.Equals(window.Title, expectedTitle, StringComparison.Ordinal))
+        throw new InvalidOperationException($"Settings window title was '{window.Title}'; expected '{expectedTitle}'.");
 
-    Console.WriteLine($"PASS: Settings visibly identifies {expectedLabel} and exposes the same accessible window title.");
+    Console.WriteLine($"PASS: Settings shows version {expectedNumber} of the running PrivateType file ({file.FileVersion}) and titles itself '{expectedTitle}'.");
 }
 
 static void VerifyModelTermsLinkAndSharedCopy(Window window)
@@ -273,9 +280,10 @@ static void VerifyRecordingHeader(DictationBubble bubble)
     var detail = ((System.Windows.Documents.Run)bubble.FindName("StateDetail")).Text;
     if (detail.Length > 0)
         throw new InvalidOperationException($"The recording header shows '{detail}' after Listening.");
-    var bars = ((System.Windows.Controls.StackPanel)bubble.FindName("WaveformBars")).Children.Count;
-    if (bars != DictationBubble.MeterBarCount || bars < 20)
-        throw new InvalidOperationException($"The voice meter has {bars} bars, not the 20 the design shows.");
+    var meter = (System.Windows.Controls.StackPanel)bubble.FindName("WaveformBars");
+    var bars = meter.Children.OfType<FrameworkElement>().Count(bar => bar.IsVisible && bar.ActualWidth > 0 && bar.ActualHeight > 0);
+    if (!meter.IsVisible || bars != 20)
+        throw new InvalidOperationException($"The voice meter draws {bars} bars (visible {meter.IsVisible}), not the 20 the design shows.");
 
     Console.WriteLine("PASS: The recording header says only Listening, beside a 20-bar voice meter.");
 }

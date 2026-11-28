@@ -290,7 +290,58 @@ internal static class HistoryProbe
         }
 
         VerifySettingsSave();
+        VerifyShortcutPromptIsText();
     }
+
+    // While the picker shortcut is being recorded the box asks for the keys in words, drawn as plain text in the app's
+    // font, not as a keycap of the mono font with a raised edge.
+    private static void VerifyShortcutPromptIsText()
+    {
+        const string Prompt = "Press the new shortcut…";
+        var window = ProbeSettings.Window(PortableSettings.Default);
+        window.Height = 800;
+        window.Show();
+        try
+        {
+            var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
+            shortcutBox.BringIntoView();
+            window.Activate();
+            Flush(window);
+            Input.Keyboard.Focus(shortcutBox);
+            Flush(window);
+            Require(shortcutBox.IsKeyboardFocused && shortcutBox.Text == Prompt, $"Recording the picker shortcut shows '{shortcutBox.Text}', not the prompt.");
+
+            var (cap, legend) = OnlyCap(shortcutBox);
+            var appFont = (FontFamily)window.FindResource("AppFont");
+            Require(legend.IsVisible && legend.ActualWidth > 0 && legend.Text == Prompt, $"The prompt is drawn as '{legend.Text}' (visible {legend.IsVisible}).");
+            Require(Equals(legend.FontFamily, appFont) && cap.BorderThickness == new Thickness(0),
+                $"The prompt is drawn in {legend.FontFamily} with a {cap.BorderThickness} edge, like a keycap.");
+            VerifyContained(window, legend);
+
+            // A real keycap, for contrast: the dictation shortcut's main key in the mono font on a raised edge.
+            var (dictationCap, dictationLegend) = Caps(Find<TextBox>(window, "DictationKeyBox")).Last();
+            Require(!Equals(dictationLegend.FontFamily, appFont) && dictationCap.BorderThickness.Bottom > 0,
+                "The dictation shortcut's keycaps must look different from the prompt.");
+
+            Input.Keyboard.Focus(Find<Button>(window, "SaveSettingsButton"));
+            Flush(window);
+            Require(shortcutBox.Text == "Win+Shift+V", $"Leaving the box shows '{shortcutBox.Text}' instead of the current shortcut.");
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Console.WriteLine("PASS: Recording the picker shortcut shows 'Press the new shortcut…' as plain text in the app font without a keycap edge, and leaving the box shows the shortcut again.");
+    }
+
+    private static (Border Cap, TextBlock Legend) OnlyCap(TextBox recorder) =>
+        Caps(recorder) is [var only] ? only : throw new InvalidOperationException($"{recorder.Name} draws {Caps(recorder).Count} keycaps for '{recorder.Text}', not one.");
+
+    // The drawn keycaps of a shortcut box: each one's frame and legend.
+    private static IReadOnlyList<(Border Cap, TextBlock Legend)> Caps(TextBox recorder) =>
+        Descendants(recorder).OfType<Border>().Where(border => border.Name == "Cap")
+            .Select(cap => (cap, Descendants(cap).OfType<TextBlock>().Single(text => text.Name == "Legend"))).ToArray();
 
     private static void VerifySettingsSave()
     {

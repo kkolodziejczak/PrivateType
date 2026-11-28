@@ -37,7 +37,7 @@ internal static class ImportProbe
                 Directory.Delete(root, recursive: true);
         }
 
-        Console.WriteLine("PASS: The import prompt names the earlier copy and its folder, defaults to Import, and treats × as Start fresh; Settings imports a chosen copy for review, refuses a folder without settings, and shows the review notice.");
+        Console.WriteLine("PASS: The import prompt names the earlier copy and its folder, opens with Import focused so Enter imports, and answers Start fresh to Esc and ×; Settings imports a chosen copy for review, refuses a folder without settings, and shows the review notice.");
     }
 
     private static void VerifyPrompt(string outputDirectory, string release)
@@ -50,14 +50,74 @@ internal static class ImportProbe
             Flush(prompt);
             var source = (TextBlock)prompt.FindName("SourceText");
             Require(source.Text == $"Found PrivateType (version unknown) in {release}.", $"The prompt must name the copy and its folder; got '{source.Text}'.");
-            Require(((Button)prompt.FindName("ImportButton")).IsDefault == false && ((Button)prompt.FindName("StartFreshButton")).IsCancel,
-                "Esc and × must mean Start fresh.");
             Require(source.TranslatePoint(new Point(source.ActualWidth, 0), prompt).X <= prompt.ActualWidth, "The source line must fit.");
             Capture(prompt, outputDirectory, "import-prompt.png");
         }
         finally
         {
             prompt.Close();
+        }
+
+        // Each answer on a fresh prompt, as the user gives it: Enter on the key that has focus when it opens, Esc, and ×.
+        Require(Answer(copy, prompt => Press(prompt, VkReturn)) == true, "Enter on the prompt as it opens must import.");
+        Require(Answer(copy, prompt => Press(prompt, VkEscape)) == false, "Esc must mean Start fresh.");
+        Require(Answer(copy, prompt => Click(prompt, TitleBarClose(prompt))) == false, "The title bar's × must mean Start fresh.");
+    }
+
+    // Shows a fresh prompt as a dialog, checks Import has keyboard focus once it is up, then answers it.
+    private static bool? Answer(EarlierCopy copy, Action<ImportSettingsPromptWindow> answer)
+    {
+        var prompt = new ImportSettingsPromptWindow(copy) { ShowInTaskbar = false };
+        Exception? failure = null;
+        prompt.ContentRendered += (_, _) => prompt.Dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                prompt.Activate();
+                Flush(prompt);
+                Require(((Button)prompt.FindName("ImportButton")).IsKeyboardFocused, "Import settings must have keyboard focus when the prompt opens.");
+                answer(prompt);
+                Flush(prompt);
+                Require(!prompt.IsVisible, "The prompt stayed open after the answer.");
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+                prompt.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        var result = prompt.ShowDialog();
+        if (failure is not null)
+            throw failure;
+        return result;
+    }
+
+    private const int VkReturn = 0x0D, VkEscape = 0x1B, WmKeyDown = 0x0100;
+
+    // Through the window's message queue, so the key takes the same route as a real key press: to the focused key,
+    // and to the access keys that make a cancel button answer Esc.
+    private static void Press(Window window, int virtualKey)
+    {
+        if (!PostMessageW(new System.Windows.Interop.WindowInteropHelper(window).Handle, WmKeyDown, virtualKey, 1))
+            throw new InvalidOperationException("Could not post the key press to the prompt.");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool PostMessageW(nint window, int message, nint wParam, nint lParam);
+
+    // The × in the title bar, not the Start fresh key in the footer.
+    private static Button TitleBarClose(Window window) =>
+        Descendants(window).OfType<Button>().Single(button => (string)button.Content == "×");
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
         }
     }
 
