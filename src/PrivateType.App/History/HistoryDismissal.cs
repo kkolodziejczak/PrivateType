@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.History;
 
 // Decides when the recent-dictations list closes itself because the user moved on. Windows can
 // refuse the focus handover when the list opens, or hand focus back to the previous app straight

@@ -11,7 +11,7 @@ using PrivateType.App.Hotkeys;
 using Forms = System.Windows.Forms;
 using Input = System.Windows.Input;
 
-namespace PrivateType.App;
+namespace PrivateType.App.History;
 
 // A Win+V style list of recent dictations. Choosing one closes the window and reports it through
 // Chosen; the caller pastes it into the window that was active before this one opened.

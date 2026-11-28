@@ -3,6 +3,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
+using PrivateType.App.History;
 
 namespace PrivateType.App.Tests;
 

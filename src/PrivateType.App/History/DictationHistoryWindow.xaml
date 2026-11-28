@@ -1,4 +1,4 @@
-<Window x:Class="PrivateType.App.DictationHistoryWindow"
+<Window x:Class="PrivateType.App.History.DictationHistoryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PrivateType recent dictations" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="460" SizeToContent="Height" MaxHeight="560"

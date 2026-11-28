@@ -14,6 +14,7 @@ using PrivateType.App.Insertion;
 using PrivateType.App.Bubble;
 using PrivateType.App.Settings;
 using PrivateType.App.Vocabulary;
+using PrivateType.App.History;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

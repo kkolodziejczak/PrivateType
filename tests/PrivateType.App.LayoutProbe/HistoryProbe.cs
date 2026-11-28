@@ -11,6 +11,7 @@ using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.App.Hotkeys;
+using PrivateType.App.History;
 using Input = System.Windows.Input;
 
 // Uses synthetic sentences only; never real dictated content.
