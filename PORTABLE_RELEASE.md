@@ -2,7 +2,7 @@
 
 ## What the ZIP contains
 
-`Build-PortableRelease.ps1` creates a versioned `win-x64` application folder and ZIP. The extracted folder keeps a prominent native `PrivateType.exe` launcher and a short start-here document at the top level. The self-contained .NET application, NVIDIA's NeMo-Speech runtime (CPU and Vulkan), portable data, and notices live under `app`. The ZIP deliberately excludes the speech model.
+`Build-PortableRelease.ps1` creates a versioned `win-x64` application folder and ZIP. The extracted folder keeps a prominent native `PrivateType.exe` launcher and a short start-here document at the top level. The self-contained .NET application, its in-process speech engine (the ParakeetRuntime.Net package), portable data, and notices live under `app`. The ZIP deliberately excludes the speech model.
 
 By default, the model is downloaded on first run into the current Windows user's
 `%LOCALAPPDATA%\PrivateType\models\<lowercase-sha256>` shared cache. Once
@@ -17,8 +17,8 @@ download. The application does not have a cloud-recognition fallback.
    the shared per-user cache is used. Launch `PrivateType.exe` and allow the
    initial local-model download to finish. The application verifies the file
    before activating it.
-3. Open **Settings** from the tray or ready bubble to select a microphone and shortcuts.
-4. Hold a configured shortcut to dictate, then release it to insert only finalized text into the original eligible target.
+3. Open **Settings** from the tray or ready bubble to select a microphone and the shortcut.
+4. Hold the dictation shortcut to dictate, then release it to insert only finalized text into the original eligible target.
 
 In portable-local mode, the complete versioned folder is portable: after the
 initial verified model download, move the whole folder, including `app/models/`
@@ -35,23 +35,20 @@ downloads its pinned model again when needed.
 
 ## Privacy and supported targets
 
-- Audio and recognition stay on the computer. The recognizer is a child process bound to `127.0.0.1`; there is no account, telemetry, or cloud fallback.
+- Audio and recognition stay on the computer. The speech engine runs inside the app and listens on no network port; there is no account, telemetry, or cloud fallback.
 - The application never writes audio or dictated text to disk. Recent dictations stay in memory only and can be turned off in Settings. Its settings file (`%LOCALAPPDATA%\PrivateType\settings.json`, or `app/data/settings.json` for a portable copy) stores preferences and vocabulary, never audio or dictated text.
 - Unicode insertion is supported for ordinary desktop text fields. Elevated applications, secure/password fields, remote desktops, games, and applications that reject synthetic input are intentionally unsupported. The application cancels instead of redirecting text after a foreground-target change.
 
 ## Model and runtime notices
 
-- Models: `nvidia/parakeet-tdt-0.6b-v3` (recommended for new installs), Q8_0 GGUF, 713,975,456 bytes, and `nvidia/nemotron-3.5-asr-streaming-0.6b`, Q8_0 GGUF, 742,090,464 bytes; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md).
-- Model licenses: OpenMDW-1.1 (Nemotron) and CC-BY-4.0 (Parakeet). Models are downloaded by the user and are not redistributed in the ZIP.
-- Runtime: NVIDIA's unmodified NeMo-Speech.cpp 0.2.0 Windows release, Apache-2.0, with the licenses NVIDIA ships for its bundled components. See [ENGINE_DECISION.md](ENGINE_DECISION.md) for the pinned runtime, device choice, and measurements.
-- Vulkan loader: LunarG's unmodified `vulkan-1.dll` 1.4.328.1, MIT and Apache-2.0, beside the engine. The engine cannot start without it, even on the processor, and NVIDIA's release leaves it out.
+- Model: `nvidia/parakeet-tdt-0.6b-v3`, Q8_0 GGUF, 713,975,456 bytes, CC-BY-4.0; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md). The user downloads it; the ZIP does not redistribute it.
+- Speech engine: ParakeetRuntime.Net 0.5.0 (MIT), a C# port of parts of NVIDIA's NeMo-Speech.cpp (Apache-2.0) that runs on Direct3D 12 or the processor; its `THIRD-PARTY-NOTICES.md` ships beside its MIT text. It uses System.IO.Abstractions (MIT). See [ENGINE_DECISION.md](ENGINE_DECISION.md) for how it was chosen and measured.
 
 ## Release verification
 
-Download and verify the pinned runtime, then build:
+Build:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Get-NemoSpeechRuntime.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-PortableRelease.ps1 -Version 1.0.6
 ```
 
@@ -61,13 +58,13 @@ Verify a freshly created archive without overwriting an existing directory:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-PortableRelease.ps1 -ExpectedVersion 1.0.6
 ```
 
-The smoke script validates the top-level launcher, embedded application version, clean unpack, required engine files, absence of a bundled model, whole-folder relocation, and that the packaged engine starts and lists the processor. It does not download the model or launch the tray application. Before a release handoff, manually complete first-run download, offline second launch, relocation launch, Notepad insertion, browser-textarea insertion, focus-change cancellation, and hotkey cleanup using a disposable writable folder.
+The smoke script validates the top-level launcher, embedded application version, clean unpack, the speech engine's files and notices, absence of a bundled model, and whole-folder relocation. It does not download the model or launch the tray application. Before a release handoff, manually complete first-run download, offline second launch, relocation launch, Notepad insertion, browser-textarea insertion, focus-change cancellation, and hotkey cleanup using a disposable writable folder.
 
 Pushing a version tag such as `v1.0.6` requires a matching `.github/release-notes/v1.0.6.md`, builds `PrivateType-1.0.6-win-x64.zip` and its checksum, and creates a GitHub draft release from those polished notes. Download and test those exact draft assets on a clean supported Windows installation before publishing the draft. Do not rebuild or replace an accepted ZIP between acceptance and publication.
 
 ## Signed releases
 
-`.github/workflows/release.yml` builds the folder unzipped, signs both `PrivateType.exe` files (the launcher and `app\PrivateType.exe`) through the shared [gh-release-signing](https://github.com/kkolodziejczak/gh-release-signing) workflow, and only then zips, hashes and drafts the release. `Test-PortableRelease.ps1 -ExpectedSignerThumbprint` fails unless both carry a valid, timestamped signature from that certificate. NVIDIA's engine files, the Vulkan loader and the .NET runtime keep their publishers' signatures, or none, so they stay unmodified.
+`.github/workflows/release.yml` builds the folder unzipped, signs both `PrivateType.exe` files (the launcher and `app\PrivateType.exe`) through the shared [gh-release-signing](https://github.com/kkolodziejczak/gh-release-signing) workflow, and only then zips, hashes and drafts the release. `Test-PortableRelease.ps1 -ExpectedSignerThumbprint` fails unless both carry a valid, timestamped signature from that certificate. Third-party files, such as the ParakeetRuntime.Net and NAudio libraries and the .NET runtime, keep their publishers' signatures, or none, so they stay unmodified.
 
 After pushing the tag, run this in the repository folder and keep the window open:
 
@@ -81,4 +78,4 @@ Release notes for a signed version should say, under **Download and start**, tha
 
 ## Recorded package evidence
 
-On 2026-11-02, a manual run of the release workflow produced a 242,530,596-byte application folder and a 96,739,709-byte ZIP from the 1.5.2 sources (.NET 10). The excluded models are 742,090,464 bytes (Nemotron) and 713,975,456 bytes (Parakeet). Re-record these values whenever the runtime or publish output changes.
+On 2026-11-02, a manual run of the release workflow produced a 242,530,596-byte application folder and a 96,739,709-byte ZIP from the 1.5.2 sources (.NET 10), which still bundled the NeMo-Speech.cpp engine. 2.0 ships no native engine, so re-record these values from its first release run. The excluded model is 713,975,456 bytes.
