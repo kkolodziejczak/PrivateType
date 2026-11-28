@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 public sealed record MicrophoneOption(string Id, string DisplayName);
 

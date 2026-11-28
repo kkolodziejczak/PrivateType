@@ -1,6 +1,6 @@
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 // Short status phrases bundled as recordings in Assets\Cues. They were generated once with
 // Kokoro-82M (Apache-2.0): voice af_sky for female, am_echo for male, at speed 1.05.

@@ -1,7 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 internal static class ReadySoundStorage
 {

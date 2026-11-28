@@ -1,5 +1,6 @@
 using System.IO;
 using PrivateType.Core.Settings;
+using PrivateType.App.Audio;
 
 namespace PrivateType.App;
 

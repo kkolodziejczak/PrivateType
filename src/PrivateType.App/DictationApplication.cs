@@ -8,6 +8,7 @@ using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 using PrivateType.App.Interop;
 using PrivateType.App.Speech;
+using PrivateType.App.Audio;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

@@ -1,7 +1,7 @@
 using NAudio.Wave;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 // Played the moment the shortcut is released, as exactly one sound: a soft falling blip meaning
 // "the microphone is off" (the opposite of the rising ready ping), or "Transcribing" when a long

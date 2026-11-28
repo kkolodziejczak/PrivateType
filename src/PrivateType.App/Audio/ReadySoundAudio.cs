@@ -2,7 +2,7 @@ using System.IO;
 using NAudio.Wave;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 internal static class ReadySoundAudio
 {

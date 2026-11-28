@@ -1,7 +1,7 @@
 using NAudio.Wave;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 // Plays one cue at a time: a newer cue cuts off the one still playing, so the ready
 // sound is never delayed by a spoken phrase.

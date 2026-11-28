@@ -1,6 +1,7 @@
 using PrivateType.App;
 using PrivateType.Core.Settings;
 using PrivateType.App.Speech;
+using PrivateType.App.Audio;
 
 // The Settings window as the probes open it: a fixed microphone and the laptop's two graphics adapters, with the
 // model loaded on the graphics card. No probe lists real devices, so every render is the same on every computer.

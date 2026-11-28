@@ -2,7 +2,7 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using PrivateType.Core.Dictation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Audio;
 
 internal sealed class DefaultMicrophoneCapture : IAudioCapture
 {

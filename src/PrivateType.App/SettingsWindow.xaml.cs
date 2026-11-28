@@ -4,6 +4,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 using PrivateType.App.Speech;
+using PrivateType.App.Audio;
 using Input = System.Windows.Input;
 
 namespace PrivateType.App;

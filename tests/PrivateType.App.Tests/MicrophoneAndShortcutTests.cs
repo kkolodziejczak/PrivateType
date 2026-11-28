@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.App.Audio;
 
 namespace PrivateType.App.Tests;
 
