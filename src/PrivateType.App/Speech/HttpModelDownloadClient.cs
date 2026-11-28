@@ -2,7 +2,7 @@ using System.Net.Http;
 using System.IO;
 using PrivateType.Core.Model;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 internal sealed class HttpModelDownloadClient : IModelDownloadClient, IDisposable
 {

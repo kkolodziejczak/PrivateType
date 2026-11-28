@@ -1,6 +1,6 @@
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 internal enum ModelDeviceState
 {

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 // A graphics adapter Windows reports. Integrated graphics share the computer's memory and have little
 // or none of their own, which is how the speech engine tells them apart and why Automatic skips them.

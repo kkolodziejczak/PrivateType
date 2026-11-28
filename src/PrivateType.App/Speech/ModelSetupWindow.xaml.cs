@@ -7,7 +7,7 @@ using System.Windows.Navigation;
 using PrivateType.Core.Model;
 using PrivateType.App.Styles;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 // First run: accept the model's terms and download it, then wait while the file is checked.
 public partial class ModelSetupWindow : Window

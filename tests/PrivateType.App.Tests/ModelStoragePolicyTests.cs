@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Xunit;
 using PrivateType.Core.Model;
+using PrivateType.App.Speech;
 
 namespace PrivateType.App.Tests;
 

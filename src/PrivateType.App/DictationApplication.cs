@@ -7,6 +7,7 @@ using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 using PrivateType.App.Interop;
+using PrivateType.App.Speech;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

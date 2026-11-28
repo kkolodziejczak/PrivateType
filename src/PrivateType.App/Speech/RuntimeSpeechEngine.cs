@@ -3,7 +3,7 @@ using System.IO;
 using ParakeetRuntime.Net;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 // Runs Parakeet TDT inside this process on the ParakeetRuntime package. It loads the file
 // PrivateType downloaded and verified, which is the package's own pinned file.

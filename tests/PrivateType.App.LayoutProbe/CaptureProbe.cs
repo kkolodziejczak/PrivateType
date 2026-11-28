@@ -13,6 +13,7 @@ using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 using PrivateType.App.Interop;
+using PrivateType.App.Speech;
 
 // Draws every window in its realistic states as <screen>/<state>-dark.png for design review, with fixed synthetic data,
 // at the owner's display scale, composited on a plain desktop colour. It checks nothing; the layout probe does that.

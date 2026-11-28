@@ -1,7 +1,7 @@
 using System.IO;
 using PrivateType.Core.Model;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 internal enum ModelStorageMode
 {

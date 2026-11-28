@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Threading.Channels;
 using PrivateType.Core.Dictation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 // Parakeet TDT cannot stream, so the held audio stays in memory and is
 // transcribed in one pass when the shortcut is released. Nothing is written to disk.

@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Speech;
 
 internal sealed class EngineLoadCoordinator(Func<Task> load, Func<bool> isLoaded)
 {
