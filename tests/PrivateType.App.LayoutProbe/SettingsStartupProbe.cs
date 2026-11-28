@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App;
 using PrivateType.Core.Settings;
+using PrivateType.App.Settings;
 
 internal static class SettingsStartupProbe
 {

@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App;
 using PrivateType.Core.Settings;
+using PrivateType.App.Settings;
 
 // General's MODEL section (General 1 · v2): where the model runs, what it runs on now, and when it unloads.
 internal static class SettingsModelSectionProbe

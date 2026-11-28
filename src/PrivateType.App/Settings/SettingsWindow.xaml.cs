@@ -8,7 +8,7 @@ using PrivateType.App.Audio;
 using PrivateType.App.Hotkeys;
 using Input = System.Windows.Input;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Settings;
 
 public partial class SettingsWindow : Window
 {

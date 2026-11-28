@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Settings;
 
 internal static class PortablePaths
 {

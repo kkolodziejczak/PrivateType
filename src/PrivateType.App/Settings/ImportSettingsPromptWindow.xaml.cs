@@ -1,7 +1,7 @@
 using System.Windows;
 using Input = System.Windows.Input;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Settings;
 
 // Asks once, on the first start of a new copy (or after choosing a folder in Settings), whether to
 // copy the settings of an earlier copy. True means import.

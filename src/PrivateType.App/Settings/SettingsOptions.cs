@@ -1,7 +1,7 @@
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Settings;
 
 public sealed record ChoiceOption(string Id, string Label)
 {

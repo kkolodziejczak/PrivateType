@@ -2,7 +2,7 @@ using System.IO;
 using PrivateType.Core.Settings;
 using PrivateType.App.Audio;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Settings;
 
 // Another PrivateType copy on this computer, identified by its app folder (the one holding data\settings.json).
 internal sealed record EarlierCopy(string AppDirectory, Version? Version, DateTime LastUsedUtc)
