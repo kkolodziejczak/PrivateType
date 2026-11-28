@@ -117,6 +117,42 @@ public sealed class SettingsMigrationTests : IDisposable
         Assert.Equal(PortableSettings.Default.DictationKey, result.Settings.DictationKey);
     }
 
+    // Schema 1 (1.0.7 and earlier) numbered the languages. Once 2.0 stamps schema 3, 1.6 skips its own
+    // conversion, so the shortcuts must already be in the shape 1.6 reads.
+    [Fact]
+    public void Saving_a_schema_one_file_leaves_its_shortcuts_readable_by_one_six()
+    {
+        var store = Write("""{ "MicrophoneId": "default", "Shortcuts": [{ "Language": 1, "VirtualKey": 69 }, { "Language": 0, "VirtualKey": 84 }, { "Language": 9, "VirtualKey": 65 }] }""");
+        var loaded = store.Load();
+
+        store.Save(loaded.Settings);
+
+        Assert.Equal(69, loaded.Settings.DictationKey);
+        var shortcuts = JsonNode.Parse(File.ReadAllText(store.SettingsPath))!["Shortcuts"]!.AsArray();
+        Assert.Equal(["en-US", "pl-PL", ""], shortcuts.Select(shortcut => shortcut!["LocaleCode"]!.GetValue<string>()));
+        Assert.All(shortcuts, shortcut => Assert.False(shortcut!.AsObject().ContainsKey("Language")));
+        Assert.Equal([69, 84, 65], shortcuts.Select(shortcut => shortcut!["VirtualKey"]!.GetValue<int>()));
+    }
+
+    // 1.x accepts only its own device values and resets anything else, so a named graphics adapter is
+    // saved under a 2.0 field and the 1.x field keeps what 1.x chose.
+    [Fact]
+    public void A_named_graphics_adapter_is_kept_apart_from_the_device_older_copies_read()
+    {
+        var store = Write("""{ "SchemaVersion": 2, "MicrophoneId": "default", "ModelDevice": "processor" }""");
+        var loaded = store.Load();
+        Assert.Equal(ModelDevices.Processor, loaded.Settings.ModelDevice);
+
+        store.Save(loaded.Settings with { ModelDevice = ModelDevices.Adapter("Contoso Graphics") });
+        var saved = JsonNode.Parse(File.ReadAllText(store.SettingsPath))!.AsObject();
+        Assert.Equal("processor", saved["ModelDevice"]!.GetValue<string>());
+
+        // An older copy resets the field it reads; the 2.0 choice stays.
+        saved["ModelDevice"] = "automatic";
+        File.WriteAllText(store.SettingsPath, saved.ToJsonString());
+        Assert.Equal(ModelDevices.Adapter("Contoso Graphics"), store.Load().Settings.ModelDevice);
+    }
+
     private PortableSettingsStore Write(string json)
     {
         Directory.CreateDirectory(directory);

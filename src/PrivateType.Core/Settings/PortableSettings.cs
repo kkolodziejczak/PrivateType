@@ -34,7 +34,9 @@ public sealed record PortableSettings(
     public IReadOnlyList<VocabularyCorrection> VocabularyCorrections { get; init; } = [];
     // Rewrites spoken forms and taught wordings in the finished sentence before it is inserted.
     public bool CorrectAfterDictation { get; init; } = true;
-    // Automatic, the processor, or one graphics adapter by name.
+    // Automatic, the processor, or one graphics adapter by name. Saved apart from 1.x's ModelDevice,
+    // which 1.x resets when it holds an adapter.
+    [JsonPropertyName("Device")]
     public string ModelDevice { get; init; } = ModelDevices.Automatic;
     // How long recent dictations stay in memory for the history shortcut. The text itself is never saved.
     public string DictationHistory { get; init; } = DictationHistoryRetentions.UntilExit;

@@ -10,14 +10,31 @@ internal static class PortableSettingsMigration
     // 3 (2.0): one dictation key, and phrases, packs, and corrections without a language.
     public const int CurrentSchemaVersion = 3;
 
+    // Schema 1 (1.0.7 and earlier) numbered the shortcut languages; 1.6 reads them as these codes.
+    private static readonly string[] SchemaOneLocaleCodes = ["pl-PL", "en-US", "auto"];
+
     public static JsonNode MigrateToCurrent(JsonNode root)
     {
         if (root is not JsonObject settings)
             return root;
 
+        // Not tied to a schema version: 2.0 previews saved the device under 1.x's name.
+        if (!settings.ContainsKey("Device") && settings["ModelDevice"] is JsonValue device)
+            settings["Device"] = device.DeepClone();
+
         var version = settings["SchemaVersion"] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 1;
         if (version >= CurrentSchemaVersion)
             return settings;
+
+        // Converted as 1.6 would, since a file stamped schema 3 is not converted again by 1.6.
+        if (version < 2)
+            foreach (var shortcut in Objects(settings["Shortcuts"]))
+            {
+                var language = shortcut["Language"] is JsonValue languageValue && languageValue.TryGetValue<int>(out var index) ? index : -1;
+                shortcut.Remove("Language");
+                // An unknown value becomes an invalid code, which 1.6 resets with a warning, as it always did.
+                shortcut["LocaleCode"] = language >= 0 && language < SchemaOneLocaleCodes.Length ? SchemaOneLocaleCodes[language] : string.Empty;
+            }
 
         // 1.x had a shortcut per language; the first one becomes the dictation shortcut.
         if (!settings.ContainsKey("DictationKey") && FirstShortcutKey(settings["Shortcuts"]) is { } key)
