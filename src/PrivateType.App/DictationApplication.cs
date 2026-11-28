@@ -244,16 +244,8 @@ internal sealed class DictationApplication : IDisposable
             }
             quitRequests = CopyQuitSignal.Listen(Environment.ProcessId, () => Wpf.Application.Current?.Dispatcher.BeginInvoke(new Action(Quit)));
             settingsStore = new PortableSettingsStore(PortablePaths.SettingsDirectory);
-            if (!File.Exists(settingsStore.SettingsPath))
-                OfferEarlierSettings(settingsStore);
-            var loaded = settingsStore.Load();
-            settings = startWithWindows is { } starts ? loaded.Settings with { StartWithWindows = starts } : loaded.Settings;
-            if (loaded.Warning is not null)
-                trayIcon.ShowBalloonTip(5000, "PrivateType", loaded.Warning, Forms.ToolTipIcon.Warning);
-            var microphones = MicrophoneCatalog.Enumerate();
-            settings = settings with { MicrophoneId = MicrophoneCatalog.MigrateLegacyId(settings.MicrophoneId, microphones) };
-            if (!microphones.Any(microphone => microphone.Id == settings.MicrophoneId))
-                trayIcon.ShowBalloonTip(5000, "PrivateType", "The saved microphone is unavailable; the system default will be used until you choose another microphone.", Forms.ToolTipIcon.Warning);
+            LoadSettings(settingsStore, startWithWindows);
+            UseAvailableMicrophone();
 
             // Resolved here, so a model folder that can't be used shows as a setup error.
             var modelStorage = ModelStoragePolicy.Resolve(ParakeetModel.Manifest);
@@ -267,6 +259,24 @@ internal sealed class DictationApplication : IDisposable
         {
             ShowStartupFailure(exception.Message);
         }
+    }
+
+    private void LoadSettings(PortableSettingsStore store, bool? startWithWindows)
+    {
+        if (!File.Exists(store.SettingsPath))
+            OfferEarlierSettings(store);
+        var loaded = store.Load();
+        settings = startWithWindows is { } starts ? loaded.Settings with { StartWithWindows = starts } : loaded.Settings;
+        if (loaded.Warning is not null)
+            trayIcon.ShowBalloonTip(5000, "PrivateType", loaded.Warning, Forms.ToolTipIcon.Warning);
+    }
+
+    private void UseAvailableMicrophone()
+    {
+        var microphones = MicrophoneCatalog.Enumerate();
+        settings = settings with { MicrophoneId = MicrophoneCatalog.MigrateLegacyId(settings.MicrophoneId, microphones) };
+        if (!microphones.Any(microphone => microphone.Id == settings.MicrophoneId))
+            trayIcon.ShowBalloonTip(5000, "PrivateType", "The saved microphone is unavailable; the system default will be used until you choose another microphone.", Forms.ToolTipIcon.Warning);
     }
 
     // Asked once, when there are no settings yet: either choice creates the settings file, so the next
@@ -379,35 +389,50 @@ internal sealed class DictationApplication : IDisposable
 
         for (var attempt = 1; ; attempt++)
         {
-            try
-            {
-                await EnsureEngineLoadedAsync();
-                // A dictation that shared this load owns the bubble now, also while it finalizes.
-                if (!shortcutHeld && loadingWhileListening is null)
-                    ShowReadyPanel();
-                ScheduleModelUnload();
+            if (await TryStandbyLoadAsync(attempt))
                 return;
-            }
-            catch (Exception exception)
-            {
-                // Shutdown stops the engine mid-load; that is not a failure to report.
-                if (disposed)
-                    return;
-                RecordDiagnostic("model.load.failed", exception, [("attempt", attempt)]);
-                SetStatus("Model could not load");
-                if (attempt == StandbyLoadAttempts)
-                {
-                    trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
-                    return;
-                }
-            }
 
             await Task.Delay(StandbyLoadRetryDelay);
-            // Settings may have switched to unloading after each dictation during the wait.
-            if (disposed || shortcutHeld || modelLoad.IsLoaded || UnloadsAfterEachDictation)
+            if (StandbyLoadNoLongerNeeded)
                 return;
         }
     }
+
+    // True when standby loading is over: the model loaded, PrivateType is shutting down, or the last attempt failed.
+    private async Task<bool> TryStandbyLoadAsync(int attempt)
+    {
+        try
+        {
+            await EnsureEngineLoadedAsync();
+            // A dictation that shared this load owns the bubble now, also while it finalizes.
+            if (!shortcutHeld && loadingWhileListening is null)
+                ShowReadyPanel();
+            ScheduleModelUnload();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            // Shutdown stops the engine mid-load; that is not a failure to report.
+            if (disposed)
+                return true;
+            return ReportStandbyLoadFailure(exception, attempt);
+        }
+    }
+
+    // True when this was the last attempt.
+    private bool ReportStandbyLoadFailure(Exception exception, int attempt)
+    {
+        RecordDiagnostic("model.load.failed", exception, [("attempt", attempt)]);
+        SetStatus("Model could not load");
+        if (attempt != StandbyLoadAttempts)
+            return false;
+
+        trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
+        return true;
+    }
+
+    // Settings may have switched to unloading after each dictation during the wait.
+    private bool StandbyLoadNoLongerNeeded => disposed || shortcutHeld || modelLoad.IsLoaded || UnloadsAfterEachDictation;
 
     // The live preview re-transcribes the latest speech this often while the shortcut is held.
     internal static readonly TimeSpan PreviewInterval = TimeSpan.FromSeconds(1);
@@ -438,40 +463,42 @@ internal sealed class DictationApplication : IDisposable
     {
         if (settingsStore is null || modelPath is null)
             return;
+        if (RaiseOpenDialog(openVocabulary))
+            return;
 
-        // The tray menu stays clickable while a modal window is open. A second window would
-        // interleave hotkey suspend/resume and leave the first dialog disabling the bubble,
-        // so reuse the open window instead.
+        EditSettings(settingsStore, openVocabulary);
+    }
+
+    // The tray menu stays clickable while a modal window is open. A second window would
+    // interleave hotkey suspend/resume and leave the first dialog disabling the bubble,
+    // so reuse the open window instead.
+    private bool RaiseOpenDialog(bool openVocabulary)
+    {
         if (openSettingsWindow is not null)
         {
             if (openVocabulary)
                 openSettingsWindow.ShowVocabularyPage();
             BringToForeground(openSettingsWindow);
-            return;
+            return true;
         }
         if (openTeachWindow is not null)
         {
             BringToForeground(openTeachWindow);
-            return;
+            return true;
         }
+        return false;
+    }
 
+    private void EditSettings(PortableSettingsStore store, bool openVocabulary)
+    {
         openHistoryWindow?.Close();
         hotkey.Suspend();
-        var (window, result) = ShowSettingsWindow(settings, openVocabulary, notice: null);
-        // Importing another copy reopens Settings showing its values; nothing changes until Save.
-        while (window.ImportedSettings is { } imported)
-        {
-            RecordDiagnostic("settings.import.reviewed");
-            (window, result) = ShowSettingsWindow(PrepareImportReview(imported), openVocabulary: false, ImportNotice(window.ImportedFrom!, window.ImportWarning));
-        }
-
-        if (result != true || window.SavedSettings is null)
+        if (ShowSettingsUntilClosed(openVocabulary) is not { } newSettings)
         {
             RestoreHotkey();
             return;
         }
 
-        var newSettings = window.SavedSettings;
         if (!hotkey.Resume(DictationHotkey.Dictation(newSettings.DictationKey)))
         {
             trayIcon.ShowBalloonTip(
@@ -483,7 +510,25 @@ internal sealed class DictationApplication : IDisposable
             return;
         }
         shortcutUnavailable = false;
+        ApplySavedSettings(store, newSettings);
+    }
 
+    // The saved settings, or null when the user closed Settings without saving.
+    private PortableSettings? ShowSettingsUntilClosed(bool openVocabulary)
+    {
+        var (window, result) = ShowSettingsWindow(settings, openVocabulary, notice: null);
+        // Importing another copy reopens Settings showing its values; nothing changes until Save.
+        while (window.ImportedSettings is { } imported)
+        {
+            RecordDiagnostic("settings.import.reviewed");
+            (window, result) = ShowSettingsWindow(PrepareImportReview(imported), openVocabulary: false, ImportNotice(window.ImportedFrom!, window.ImportWarning));
+        }
+
+        return result == true ? window.SavedSettings : null;
+    }
+
+    private void ApplySavedSettings(PortableSettingsStore store, PortableSettings newSettings)
+    {
         var startupUpdate = StartupPreferencePolicy.DecideUpdate(settings.StartWithWindows, newSettings.StartWithWindows);
         try
         {
@@ -493,15 +538,14 @@ internal sealed class DictationApplication : IDisposable
                 ExecutablePath(),
                 () =>
                 {
-                    if (newSettings.ReadySound == ReadySounds.Custom &&
-                        (newSettings.CustomReadySoundPath != settings.CustomReadySoundPath || settings.ReadySound != ReadySounds.Custom))
+                    if (CustomReadySound.IsNewlyChosen(settings, newSettings))
                     {
                         newSettings = newSettings with
                         {
                             CustomReadySoundPath = ReadySoundStorage.Import(newSettings.CustomReadySoundPath!, PortablePaths.SettingsDirectory)
                         };
                     }
-                    settingsStore.Save(newSettings);
+                    store.Save(newSettings);
                 });
             settings = newSettings;
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
@@ -873,6 +917,19 @@ internal sealed class DictationApplication : IDisposable
 
     private async Task BeginDictationAsync()
     {
+        var generation = StartHold();
+        if (CanListenWhileLoading)
+        {
+            await ListenWhileLoadingAsync(generation);
+            return;
+        }
+
+        await ListenAfterLoadingAsync(generation);
+    }
+
+    // Returns the new hold's generation.
+    private long StartHold()
+    {
         // Discard the previous sentence before anything else happens for the new dictation.
         pressedAt = Stopwatch.GetTimestamp();
         lastDictation.Clear();
@@ -886,44 +943,11 @@ internal sealed class DictationApplication : IDisposable
             heldKeyWatchdog.Start();
         bubble.MoveToDictationScreen();
         loadingWhileListening = null;
-        if (CanListenWhileLoading)
-        {
-            await ListenWhileLoadingAsync(generation);
-            return;
-        }
-
-        PlayCue(cues.KeepOutputAwake);
-        if (!modelLoad.IsLoaded)
-        {
-            // A pending return to rest from the previous dictation must not cover this load.
-            presentationVersion++;
-            bubble.ShowModelLoading(hotkey.ToggleMode);
-            PlayCue(() => cues.Announce(SpokenCue.LoadingModel, settings));
-        }
-        try
-        {
-            await EnsureEngineLoadedAsync();
-            if (!shortcutHeld || generation != heldGeneration)
-            {
-                if (!shortcutHeld)
-                    ShowReadyPanel();
-                ScheduleModelUnload();
-                return;
-            }
-
-            // The microphone must not record the end of "Loading model".
-            PlayCue(cues.Stop);
-            await sessions.HoldAsync();
-            // The ping means the microphone is listening, whether or not the model had to load.
-            if (shortcutHeld && generation == heldGeneration && sessions.IsRecording)
-                PlayReadyCue(modelLoading: false);
-        }
-        catch (Exception exception)
-        {
-            ReportModelLoadFailure(exception);
-            bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
-        }
+        return generation;
     }
+
+    // The hold this generation started is still the one held down.
+    private bool IsCurrentHold(long generation) => shortcutHeld && generation == heldGeneration;
 
     // The engine only needs the model to transcribe, and the recording is held in memory until then, so
     // the microphone opens while the model loads. An engine still loaded for another device must first
@@ -943,8 +967,7 @@ internal sealed class DictationApplication : IDisposable
         try
         {
             await sessions.HoldAsync();
-            if (shortcutHeld && generation == heldGeneration && sessions.IsRecording)
-                PlayReadyCue(modelLoading: true);
+            PlayReadyCueIfListening(generation, modelLoading: true);
         }
         catch (Exception exception)
         {
@@ -969,8 +992,57 @@ internal sealed class DictationApplication : IDisposable
         }
 
         // A release during the load left no loaded model to unload yet.
-        if (!shortcutHeld || generation != heldGeneration)
+        if (!IsCurrentHold(generation))
             ScheduleModelUnload();
+    }
+
+    private void PlayReadyCueIfListening(long generation, bool modelLoading)
+    {
+        if (IsCurrentHold(generation) && sessions.IsRecording)
+            PlayReadyCue(modelLoading);
+    }
+
+    private async Task ListenAfterLoadingAsync(long generation)
+    {
+        PlayCue(cues.KeepOutputAwake);
+        if (!modelLoad.IsLoaded)
+            ShowModelLoading();
+        try
+        {
+            await EnsureEngineLoadedAsync();
+            if (!IsCurrentHold(generation))
+            {
+                EndLoadWithoutDictation();
+                return;
+            }
+
+            // The microphone must not record the end of "Loading model".
+            PlayCue(cues.Stop);
+            await sessions.HoldAsync();
+            // The ping means the microphone is listening, whether or not the model had to load.
+            PlayReadyCueIfListening(generation, modelLoading: false);
+        }
+        catch (Exception exception)
+        {
+            ReportModelLoadFailure(exception);
+            bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
+        }
+    }
+
+    private void ShowModelLoading()
+    {
+        // A pending return to rest from the previous dictation must not cover this load.
+        presentationVersion++;
+        bubble.ShowModelLoading(hotkey.ToggleMode);
+        PlayCue(() => cues.Announce(SpokenCue.LoadingModel, settings));
+    }
+
+    // The hold ended, or a newer one began, while the model loaded.
+    private void EndLoadWithoutDictation()
+    {
+        if (!shortcutHeld)
+            ShowReadyPanel();
+        ScheduleModelUnload();
     }
 
     // Stays as long as a session's own failure does, then returns to rest unless something newer is shown.
@@ -1167,29 +1239,39 @@ internal sealed class DictationApplication : IDisposable
                 bubble.ShowFinalizing();
                 break;
             case BubblePresentationKind.Cancellation:
-                trayIcon.Icon = trayIcons.Ready;
-                if (bubblePresentation.NotInserted is { } cause)
-                    bubble.ShowNotInserted(cause, bubblePresentation.HeldText, savedToHistory: history.IsEnabled);
-                else
-                    bubble.ShowNotice(succeeded: false, DictationBubble.NotInsertedTitle, bubblePresentation.Text);
-                cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
+                ShowCancellation(bubblePresentation);
                 break;
             case BubblePresentationKind.Error:
-                trayIcon.Icon = trayIcons.Ready;
-                // A failure stays as long as "Not inserted" does: three lines can't be read in two seconds.
-                // A load that failed or timed out leaves nothing to transcribe with.
-                if (loadingWhileListening is { IsCompleted: true, IsCompletedSuccessfully: false })
-                    bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
-                else
-                    bubble.ShowError(DictationStoppedTitle, DictationStoppedText, BubbleAction.MicrophoneSettings);
-                cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
-                _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
+                ShowSessionError(version);
                 break;
             case BubblePresentationKind.Hide:
                 // A "Text not inserted" message stays readable even though Ready follows it at once.
                 _ = ReturnToReadyWhenCurrentAsync(version, RestDelay());
                 break;
         }
+    }
+
+    private void ShowCancellation(BubblePresentation bubblePresentation)
+    {
+        trayIcon.Icon = trayIcons.Ready;
+        if (bubblePresentation.NotInserted is { } cause)
+            bubble.ShowNotInserted(cause, bubblePresentation.HeldText, savedToHistory: history.IsEnabled);
+        else
+            bubble.ShowNotice(succeeded: false, DictationBubble.NotInsertedTitle, bubblePresentation.Text);
+        cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
+    }
+
+    private void ShowSessionError(int version)
+    {
+        trayIcon.Icon = trayIcons.Ready;
+        // A failure stays as long as "Not inserted" does: three lines can't be read in two seconds.
+        // A load that failed or timed out leaves nothing to transcribe with.
+        if (loadingWhileListening is { IsCompleted: true, IsCompletedSuccessfully: false })
+            bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
+        else
+            bubble.ShowError(DictationStoppedTitle, DictationStoppedText, BubbleAction.MicrophoneSettings);
+        cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
+        _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
     }
 
     private TimeSpan RestDelay()
@@ -1207,8 +1289,7 @@ internal sealed class DictationApplication : IDisposable
         var closeAt = DateTimeOffset.UtcNow + delay;
         while (true)
         {
-            var remaining = closeAt - DateTimeOffset.UtcNow;
-            await Task.Delay(remaining < NoticeHoverPoll && remaining > TimeSpan.Zero ? remaining : NoticeHoverPoll);
+            await Task.Delay(NextNoticeCheck(closeAt - DateTimeOffset.UtcNow));
             if (version != presentationVersion)
                 return;
             if (bubble.IsNoticeUnderPointer())
@@ -1220,7 +1301,11 @@ internal sealed class DictationApplication : IDisposable
         ShowReadyPanel();
     }
 
-    private static readonly TimeSpan NoticeHoverPoll = TimeSpan.FromMilliseconds(250);
+    // The wait before the next look at the pointer: a poll, or less when the notice closes sooner.
+    internal static TimeSpan NextNoticeCheck(TimeSpan untilClose) =>
+        untilClose < NoticeHoverPoll && untilClose > TimeSpan.Zero ? untilClose : NoticeHoverPoll;
+
+    internal static readonly TimeSpan NoticeHoverPoll = TimeSpan.FromMilliseconds(250);
 
     private void ShowReadyPanel()
     {

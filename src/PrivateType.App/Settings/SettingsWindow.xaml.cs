@@ -332,30 +332,51 @@ public partial class SettingsWindow : Window
 
     private void HistoryOptionChanged(object sender, RoutedEventArgs e) => UpdateHistoryHints();
 
+    // Both are also called while InitializeComponent is still wiring events, so each skips until its controls exist.
     private void UpdateHistoryHints()
     {
-        // Called while InitializeComponent is still wiring events.
-        if (HistoryRetentionBox is null || HistoryHint is null || HistoryShortcutBox is null || HistoryShortcutLabel is null || ClipboardHistoryHint is null || ClipboardHistoryCheckBox is null || InsertionModeBox is null)
+        UpdateHistoryShortcutHint();
+        UpdateClipboardHistoryHint();
+    }
+
+    private void UpdateHistoryShortcutHint()
+    {
+        if (HistoryRetentionBox is null || HistoryHint is null || HistoryShortcutBox is null || HistoryShortcutLabel is null)
             return;
 
-        // Before the constructor reads the saved shortcut, show the default.
-        var label = historyShortcut?.Label ?? KeyChord.DefaultHistory.Label;
         var kept = HistoryRetentionBox.SelectedValue as string != DictationHistoryRetentions.Off;
+        var opacity = kept ? 1 : 0.45;
         HistoryShortcutBox.IsEnabled = kept;
-        HistoryShortcutLabel.Opacity = kept ? 1 : 0.45;
-        HistoryShortcutBox.Opacity = kept ? 1 : 0.45;
-        HistoryHint.Text = !kept
-            ? $"No dictations are kept, and {label} is left to Windows and other apps."
-            : $"Press {label} to pick a recent dictation and paste it into the active window. Kept in memory only, never saved to disk.";
+        HistoryShortcutLabel.Opacity = opacity;
+        HistoryShortcutBox.Opacity = opacity;
+        HistoryHint.Text = HistoryHintText(kept, historyShortcut);
+    }
+
+    // Before the constructor reads the saved shortcut, show the default.
+    private static string HistoryHintText(bool kept, KeyChord? shortcut)
+    {
+        var label = (shortcut ?? KeyChord.DefaultHistory).Label;
+        return kept
+            ? $"Press {label} to pick a recent dictation and paste it into the active window. Kept in memory only, never saved to disk."
+            : $"No dictations are kept, and {label} is left to Windows and other apps.";
+    }
+
+    private void UpdateClipboardHistoryHint()
+    {
+        if (ClipboardHistoryHint is null || ClipboardHistoryCheckBox is null || InsertionModeBox is null)
+            return;
 
         var pasting = InsertionModeBox.SelectedValue as string == TextInsertionModes.Paste;
         ClipboardHistoryCheckBox.IsEnabled = pasting;
-        ClipboardHistoryHint.Text = !pasting
-            ? "Applies only when text is inserted by pasting."
-            : ClipboardHistoryCheckBox.IsChecked == true
-                ? "Windows keeps them in clipboard history until you clear it or restart, and clipboard tools can read them. Cloud clipboard still skips them."
-                : "Off keeps dictated text out of clipboard history, cloud clipboard, and clipboard tools.";
+        ClipboardHistoryHint.Text = ClipboardHistoryHintText(pasting, ClipboardHistoryCheckBox.IsChecked == true);
     }
+
+    private static string ClipboardHistoryHintText(bool pasting, bool included) => (pasting, included) switch
+    {
+        (false, _) => "Applies only when text is inserted by pasting.",
+        (true, true) => "Windows keeps them in clipboard history until you clear it or restart, and clipboard tools can read them. Cloud clipboard still skips them.",
+        (true, false) => "Off keeps dictated text out of clipboard history, cloud clipboard, and clipboard tools."
+    };
 
     private void StartRecordingHistoryShortcut(object sender, Input.KeyboardFocusChangedEventArgs e)
     {
@@ -540,49 +561,63 @@ public partial class SettingsWindow : Window
 
     private void Save(object sender, RoutedEventArgs e)
     {
-        var settings = PendingSoundSettings() with
+        var settings = PendingSettings();
+        if (PortableSettingsValidator.Validate(settings) is { } validationError)
         {
-            MicrophoneId = MicrophoneBox.SelectedValue as string ?? "default",
-            DictationKey = dictationKey,
-            StartWithWindows = StartWithWindowsCheckBox.IsChecked == true,
-            ShortcutMode = ShortcutModeBox.SelectedValue as string ?? DictationShortcutModes.Hold,
-            InsertionMode = InsertionModeBox.SelectedValue as string ?? PortableSettings.Default.InsertionMode,
-            DictationHistory = HistoryRetentionBox.SelectedValue as string ?? PortableSettings.Default.DictationHistory,
-            IncludeInClipboardHistory = ClipboardHistoryCheckBox.IsChecked == true,
-            HistoryShortcut = historyShortcut,
-            Vocabulary = vocabulary.Entries,
-            VocabularyPacks = vocabulary.Packs,
-            VocabularyCorrections = vocabulary.Corrections,
-            CorrectAfterDictation = vocabulary.CorrectAfterDictation,
-            ModelIdleTimeoutMinutes = IdleTimeoutBox.SelectedValue is int minutes ? minutes : PortableSettings.Default.ModelIdleTimeoutMinutes,
-            ModelDevice = ModelDeviceBox.SelectedValue as string ?? PortableSettings.Default.ModelDevice
-        };
-        var validationError = PortableSettingsValidator.Validate(settings);
-        if (validationError is not null)
-        {
-            ValidationText.Text = validationError;
-            if (VocabularyRules.Validate(settings.Vocabulary, settings.VocabularyPacks) is not null
-                || VocabularyCorrectionRules.Validate(settings.VocabularyCorrections) is not null)
-                VocabularyTab.IsChecked = true;
+            ShowValidationError(validationError, settings);
             return;
         }
 
-        if (settings.ReadySound == ReadySounds.Custom &&
-            (settings.CustomReadySoundPath != originalSettings.CustomReadySoundPath || originalSettings.ReadySound != ReadySounds.Custom))
+        if (CustomReadySound.IsNewlyChosen(originalSettings, settings) && !IsReadableSound(settings.CustomReadySoundPath!))
         {
-            try
-            {
-                ReadySoundStorage.Validate(settings.CustomReadySoundPath!);
-            }
-            catch (Exception)
-            {
-                ValidationText.Text = "Choose a readable WAV or MP3 file for the custom ready sound.";
-                return;
-            }
+            ValidationText.Text = "Choose a readable WAV or MP3 file for the custom ready sound.";
+            return;
         }
 
         SavedSettings = settings;
         DialogResult = true;
+    }
+
+    private PortableSettings PendingSettings() => PendingSoundSettings() with
+    {
+        MicrophoneId = SelectedId(MicrophoneBox, "default"),
+        DictationKey = dictationKey,
+        StartWithWindows = StartWithWindowsCheckBox.IsChecked == true,
+        ShortcutMode = SelectedId(ShortcutModeBox, DictationShortcutModes.Hold),
+        InsertionMode = SelectedId(InsertionModeBox, PortableSettings.Default.InsertionMode),
+        DictationHistory = SelectedId(HistoryRetentionBox, PortableSettings.Default.DictationHistory),
+        IncludeInClipboardHistory = ClipboardHistoryCheckBox.IsChecked == true,
+        HistoryShortcut = historyShortcut,
+        Vocabulary = vocabulary.Entries,
+        VocabularyPacks = vocabulary.Packs,
+        VocabularyCorrections = vocabulary.Corrections,
+        CorrectAfterDictation = vocabulary.CorrectAfterDictation,
+        ModelIdleTimeoutMinutes = IdleTimeoutBox.SelectedValue is int minutes ? minutes : PortableSettings.Default.ModelIdleTimeoutMinutes,
+        ModelDevice = SelectedId(ModelDeviceBox, PortableSettings.Default.ModelDevice)
+    };
+
+    private static string SelectedId(System.Windows.Controls.Primitives.Selector box, string fallback) => box.SelectedValue as string ?? fallback;
+
+    // A vocabulary error is fixed on the Vocabulary page, so that page opens to show it.
+    private void ShowValidationError(string error, PortableSettings settings)
+    {
+        ValidationText.Text = error;
+        if (VocabularyRules.Validate(settings.Vocabulary, settings.VocabularyPacks) is not null
+            || VocabularyCorrectionRules.Validate(settings.VocabularyCorrections) is not null)
+            VocabularyTab.IsChecked = true;
+    }
+
+    private static bool IsReadableSound(string path)
+    {
+        try
+        {
+            ReadySoundStorage.Validate(path);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
