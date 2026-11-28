@@ -1,0 +1,4 @@
+is_global = true
+
+# Methods stay small enough to read in one go: see CodeMetricsConfig.txt for the limit.
+dotnet_diagnostic.CA1502.severity = error

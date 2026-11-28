@@ -21,6 +21,9 @@ to review and safest for a desktop speech-input tool.
    packaging, or requirements change.
 5. Do not add speech models, generated recordings, credentials, or private
    diagnostic data to the repository.
+6. Keep every method at a cyclomatic complexity of 6 or less. The build fails
+   above that (rule CA1502, limit in `CodeMetricsConfig.txt`); split the method
+   rather than suppressing the rule.
 
 The portable release workflow tests the .NET projects, creates the ZIP, and
 verifies its required payload. The speech engine is the ParakeetRuntime.Net

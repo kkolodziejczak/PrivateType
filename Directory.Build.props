@@ -1,0 +1,6 @@
+<Project>
+  <!-- The complexity limit (CA1502) applies to every project; the threshold is in CodeMetricsConfig.txt. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Link="CodeMetricsConfig.txt" Visible="false" />
+  </ItemGroup>
+</Project>
