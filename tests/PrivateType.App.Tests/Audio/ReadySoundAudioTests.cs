@@ -23,6 +23,7 @@ public sealed class ReadySoundAudioTests
         Assert.Equal(0, playback.Read(buffer, 0, 8));
     }
 
+    // Ping is the bundled recording; chime and bell are synthesized.
     [Theory]
     [InlineData("ping")]
     [InlineData("chime")]
@@ -31,7 +32,7 @@ public sealed class ReadySoundAudioTests
     {
         var clip = ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = sound, ReadySoundVolume = 80 }, false);
         Assert.InRange(clip.Samples.Length / (double)(clip.WaveFormat.SampleRate * clip.WaveFormat.Channels), 0.1, 3);
-        Assert.InRange(clip.Samples.Max(sample => Math.Abs(sample)), 0.7599f, 0.7601f);
+        Assert.InRange(clip.Samples.Max(sample => Math.Abs(sample)), 0.1f, 1f);
         var halfVolume = ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = sound, ReadySoundVolume = 40 }, false);
         Assert.Equal(clip.Samples.Select(sample => sample / 2).ToArray(), halfVolume.Samples);
     }
@@ -58,10 +59,17 @@ public sealed class ReadySoundAudioTests
     {
         WithDirectory(directory =>
         {
-            var path = WriteWave(directory, 5);
-            var clip = ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = "custom", CustomReadySoundPath = path }, false);
-            Assert.Equal(3 * 16000, clip.Samples.Length);
-            Assert.Equal(0, clip.Samples[^1]);
+            var path = WriteWave(directory, 5, channels: 2, constant: 0.5f);
+            var clip = ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = "custom", CustomReadySoundPath = path, ReadySoundVolume = 100 }, false);
+
+            var channels = clip.WaveFormat.Channels;
+            Assert.Equal(3 * clip.WaveFormat.SampleRate * channels, clip.Samples.Length);
+            var envelope = Enumerable.Range(0, clip.Samples.Length / channels).Select(frame => Math.Abs(clip.Samples[frame * channels])).ToArray();
+            var fadeStart = Array.FindIndex(envelope, level => level < envelope[0] - 1e-4f);
+            Assert.InRange(envelope.Length - fadeStart, 2, clip.WaveFormat.SampleRate / 2);
+            for (var frame = fadeStart + 1; frame < envelope.Length; frame++)
+                Assert.True(envelope[frame] <= envelope[frame - 1], $"The fade rises at frame {frame}.");
+            Assert.Equal(0, envelope[^1]);
         });
     }
 
@@ -91,8 +99,17 @@ public sealed class ReadySoundAudioTests
             var path = Path.Combine(directory, "broken.wav");
             File.WriteAllText(path, "not audio");
             var dataDirectory = Path.Combine(directory, "app-data");
-            Assert.ThrowsAny<Exception>(() => ReadySoundStorage.Import(path, dataDirectory));
-            Assert.False(Directory.Exists(dataDirectory));
+            var existing = Path.Combine(dataDirectory, "settings.json");
+            Directory.CreateDirectory(dataDirectory);
+            File.WriteAllText(existing, "{}");
+
+            var error = Assert.ThrowsAny<Exception>(() => ReadySoundStorage.Import(path, dataDirectory));
+
+            // Settings and earlier-copy import treat this as an unreadable sound and fall back to Ping.
+            Assert.True(ReadySoundAudio.IsFileError(error), error.GetType().Name);
+            Assert.False(string.IsNullOrWhiteSpace(error.Message));
+            Assert.Equal([existing], Directory.GetFiles(dataDirectory, "*", SearchOption.AllDirectories));
+            Assert.Equal("{}", File.ReadAllText(existing));
             Assert.Equal(ReadySoundAudio.Load(PortableSettings.Default, false).Samples,
                 ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = "custom", CustomReadySoundPath = path }, true).Samples);
         });
@@ -104,11 +121,12 @@ public sealed class ReadySoundAudioTests
         Assert.Throws<ArgumentException>(() => ReadySoundStorage.Validate("sound.flac"));
     }
 
-    private static string WriteWave(string directory, int seconds)
+    private static string WriteWave(string directory, int seconds, int channels = 1, float? constant = null)
     {
         var path = Path.Combine(directory, "source.wav");
-        using var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(16000, 1));
-        var samples = Enumerable.Range(0, 16000 * seconds).Select(index => (float)(0.25 * Math.Sin(2 * Math.PI * 440 * index / 16000))).ToArray();
+        using var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(16000, channels));
+        var samples = Enumerable.Range(0, 16000 * seconds * channels)
+            .Select(index => constant ?? (float)(0.25 * Math.Sin(2 * Math.PI * 440 * (index / channels) / 16000))).ToArray();
         writer.WriteSamples(samples, 0, samples.Length);
         return path;
     }

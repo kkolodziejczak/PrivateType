@@ -21,8 +21,12 @@ public sealed class KeycapLegendsTests
     [Fact]
     public void Shows_a_recording_prompt_as_text_rather_than_a_keycap()
     {
-        var keycap = Assert.Single(KeycapLegendsConverter.Split("Press the new shortcut…"));
+        const string prompt = "Press the new shortcut…";
 
+        var keycaps = new KeycapLegendsConverter().Convert(prompt, typeof(object), null, System.Globalization.CultureInfo.InvariantCulture);
+
+        var keycap = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<Keycap>>(keycaps));
         Assert.True(keycap.IsPrompt);
+        Assert.Equal(prompt, keycap.Legend);
     }
 }

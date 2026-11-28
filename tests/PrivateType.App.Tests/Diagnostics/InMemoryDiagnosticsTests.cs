@@ -7,17 +7,33 @@ namespace PrivateType.App.Tests.Diagnostics;
 public sealed class InMemoryDiagnosticsTests
 {
     [Fact]
-    public void Keeps_only_sanitized_recent_diagnostics_in_memory()
+    public void Keeps_dictated_text_and_paths_out_of_a_recorded_failure()
     {
         var log = new InMemoryDiagnostics();
-        log.Record(new DictationDiagnostic("session-1", DateTimeOffset.UtcNow, "session.failed", new Dictionary<string, string> { ["phase"] = "text.inject", ["secret"] = "dictated secret" }, new InvalidOperationException("C:\\Users\\secret")));
-        for (var index = 0; index < 200; index++)
+        log.Record(new DictationDiagnostic("session-1", DateTimeOffset.UtcNow, "session.failed",
+            new Dictionary<string, string> { ["phase"] = "text.inject", ["secret"] = "dictated secret" },
+            new InvalidOperationException("C:\\Users\\secret")));
+
+        var entry = Assert.Single(log.Snapshot());
+        var row = DiagnosticRow.From(entry, TimeZoneInfo.Utc);
+
+        Assert.Equal(new Dictionary<string, string> { ["phase"] = "text.inject" }, entry.Details);
+        Assert.Equal("InvalidOperationException", entry.ErrorType);
+        Assert.Equal("session.failed phase=text.inject InvalidOperationException 0x80131509", row.Raw);
+        Assert.DoesNotContain("secret", row.SpokenName, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("C:\\Users", row.SpokenName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Keeps_the_newest_two_hundred_entries_until_cleared()
+    {
+        var log = new InMemoryDiagnostics();
+        for (var index = 0; index < 205; index++)
             log.Record(new DictationDiagnostic("session-1", DateTimeOffset.UtcNow, $"session.state.{index}", new Dictionary<string, string>()));
 
         var entries = log.Snapshot();
-        Assert.Equal(InMemoryDiagnostics.Capacity, entries.Count);
-        Assert.DoesNotContain(entries.SelectMany(entry => entry.Details.Values), value => value.Contains("secret", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(entries, entry => entry.ErrorType?.Contains("C:\\Users", StringComparison.OrdinalIgnoreCase) == true);
+
+        Assert.Equal(Enumerable.Range(5, 200).Reverse().Select(index => $"session.state.{index}"), entries.Select(entry => entry.EventName));
         log.Clear();
         Assert.Empty(log.Snapshot());
     }
@@ -38,9 +54,10 @@ public sealed class InMemoryDiagnosticsTests
             ["tookSeconds"] = "1.78"
         }));
 
-        var entries = log.Snapshot();
-        Assert.Equal(["recordedSeconds", "tookSeconds"], entries[0].Details.Keys.Order());
-        Assert.Equal(["announced", "predictedSeconds", "recordedSeconds"], entries[1].Details.Keys.Order());
+        var entries = log.Snapshot().ToDictionary(entry => entry.EventName, entry => entry.Details);
+
+        Assert.Equal(new Dictionary<string, string> { ["recordedSeconds"] = "21.4", ["predictedSeconds"] = "1.7", ["announced"] = "True" }, entries["cue.transcribing"]);
+        Assert.Equal(new Dictionary<string, string> { ["recordedSeconds"] = "21.4", ["tookSeconds"] = "1.78" }, entries["transcription.timed"]);
     }
 
     [Fact]

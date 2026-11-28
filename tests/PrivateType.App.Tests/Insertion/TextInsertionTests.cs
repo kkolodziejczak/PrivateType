@@ -47,4 +47,17 @@ public sealed class TextInsertionTests
         Assert.True(data.TryGetData<MemoryStream>("CanUploadToCloudClipboard", out var cloud));
         Assert.Equal(new byte[4], cloud!.ToArray());
     }
+
+    [Fact]
+    public void Opting_in_lets_pasted_text_into_clipboard_history_but_never_cloud_clipboard()
+    {
+        var data = ClipboardPasteInjector.CreatePasteData("przykładowy tekst", includeInClipboardHistory: true);
+
+        Assert.True(data.TryGetData<string>(System.Windows.Forms.DataFormats.UnicodeText, out var text));
+        Assert.Equal("przykładowy tekst", text);
+        Assert.False(data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing"));
+        Assert.False(data.GetDataPresent("CanIncludeInClipboardHistory"));
+        Assert.True(data.TryGetData<MemoryStream>("CanUploadToCloudClipboard", out var cloud));
+        Assert.Equal(new byte[4], cloud!.ToArray());
+    }
 }

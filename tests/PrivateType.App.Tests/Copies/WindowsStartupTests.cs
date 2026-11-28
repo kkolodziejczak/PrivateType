@@ -124,29 +124,49 @@ public sealed class WindowsStartupTests
         Assert.Equal(expected, StartupOwnershipPolicy.RemovesLegacy(hasPrivateTypeRegistration, hasLegacyRegistration, currentIsRelease));
     }
 
+    // Saving Settings applies the setting's change to the two Windows startup entries.
     [Theory]
-    [InlineData(false, false, "NoChange")]
-    [InlineData(true, true, "NoChange")]
-    [InlineData(false, true, "ClaimCurrent")]
-    [InlineData(true, false, "Disable")]
-    public void Changes_startup_ownership_only_when_the_user_changes_the_setting(
+    [InlineData(false, false, "private-before", "legacy-before")]
+    [InlineData(true, true, "private-before", "legacy-before")]
+    [InlineData(false, true, "\"C:\\Apps\\PrivateType\\PrivateType.exe\"", null)]
+    [InlineData(true, false, null, null)]
+    public void Changes_startup_entries_only_when_the_user_changes_the_setting(
         bool wasEnabled,
         bool requestedEnabled,
-        string expected)
+        string? expectedPrivateType,
+        string? expectedLegacy)
     {
-        Assert.Equal(expected, StartupPreferencePolicy.DecideUpdate(wasEnabled, requestedEnabled).ToString());
+        var registration = new FakeStartupRegistration("private-before", "legacy-before");
+        var saved = false;
+
+        StartupPreferenceTransaction.Apply(
+            StartupPreferencePolicy.DecideUpdate(wasEnabled, requestedEnabled),
+            registration,
+            "C:\\Apps\\PrivateType\\PrivateType.exe",
+            () => saved = true);
+
+        Assert.True(saved);
+        Assert.Equal(expectedPrivateType, registration.PrivateTypeCommand);
+        Assert.Equal(expectedLegacy, registration.LegacyCommand);
     }
 
     [Fact]
     public void Restores_both_startup_entries_exactly_when_settings_save_fails()
     {
         var registration = new FakeStartupRegistration("private-before", "legacy-before");
+        (string? PrivateType, string? Legacy) duringSave = default;
 
         Assert.Throws<InvalidOperationException>(() => StartupPreferenceTransaction.Apply(
             StartupPreferenceUpdate.ClaimCurrent,
             registration,
             "C:\\Apps\\PrivateType-new\\PrivateType.exe",
-            () => throw new InvalidOperationException("save failed")));
+            () =>
+            {
+                duringSave = (registration.PrivateTypeCommand, registration.LegacyCommand);
+                throw new InvalidOperationException("save failed");
+            }));
+
+        Assert.Equal(("\"C:\\Apps\\PrivateType-new\\PrivateType.exe\"", (string?)null), duringSave);
 
         Assert.Equal("private-before", registration.PrivateTypeCommand);
         Assert.Equal("legacy-before", registration.LegacyCommand);

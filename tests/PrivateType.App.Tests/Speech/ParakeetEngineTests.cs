@@ -2,7 +2,6 @@ using ParakeetRuntime.Net;
 using Xunit;
 using PrivateType.App.Speech;
 using PrivateType.Core.Model;
-using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Tests.Speech;
 
@@ -22,31 +21,38 @@ public sealed class ParakeetEngineTests
         Assert.Equal(loaded.Sha256, downloaded.Sha256, ignoreCase: true);
     }
 
-    [Fact]
-    public void Keeps_the_model_on_the_processor_when_the_processor_is_chosen()
+    // The device choice is stored in settings as "processor", "automatic" or "gpu:" and the adapter's name.
+    // Naming the adapter makes the engine use it even when it is integrated graphics; Automatic lets the engine choose.
+    [Theory]
+    [InlineData("processor", false, null)]
+    [InlineData("gpu:Intel(R) Arc(TM) Graphics", true, "Intel(R) Arc(TM) Graphics")]
+    [InlineData("automatic", true, null)]
+    public async Task Loads_the_downloaded_file_on_the_chosen_device(string devicePreference, bool useGpu, string? gpuNameContains)
     {
-        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Processor);
+        var modelPath = Path.Combine(Directory.CreateTempSubdirectory("privatetype-engine-").FullName, ParakeetModel.Manifest.FileName);
+        File.WriteAllBytes(modelPath, []);
+        (string Path, SpeechEngineOptions Options)? requested = null;
+        using var engine = new PrivateType.App.Speech.ParakeetEngine((_, _, _) => { }, (path, options, _) =>
+        {
+            requested = (path, options);
+            throw new StoppedBeforeLoadingException();
+        });
+        try
+        {
+            await Assert.ThrowsAsync<StoppedBeforeLoadingException>(() => engine.StartAsync(modelPath, devicePreference, TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(modelPath)!, recursive: true);
+        }
 
-        Assert.False(options.UseGpu);
-        Assert.Null(options.GpuNameContains);
+        var (path, options) = Assert.NotNull(requested);
+        Assert.Equal(modelPath, path);
+        Assert.Equal(useGpu, options.UseGpu);
+        Assert.Equal(gpuNameContains, options.GpuNameContains);
+        Assert.False(engine.IsReady);
     }
 
-    // Naming the adapter makes the engine use it even when it is integrated graphics.
-    [Fact]
-    public void Asks_the_engine_for_the_chosen_graphics_card_by_name()
-    {
-        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Adapter("Intel(R) Arc(TM) Graphics"));
-
-        Assert.True(options.UseGpu);
-        Assert.Equal("Intel(R) Arc(TM) Graphics", options.GpuNameContains);
-    }
-
-    [Fact]
-    public void Lets_the_engine_choose_the_graphics_card_when_set_to_automatic()
-    {
-        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Automatic);
-
-        Assert.True(options.UseGpu);
-        Assert.Null(options.GpuNameContains);
-    }
+    // A real load needs the real model, so the test's loader stops once it has seen the request.
+    private sealed class StoppedBeforeLoadingException : Exception;
 }

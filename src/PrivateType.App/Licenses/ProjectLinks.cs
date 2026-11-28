@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using PrivateType.App.Interop;
 
 namespace PrivateType.App.Licenses;
 
@@ -10,9 +10,7 @@ internal static class ProjectLinks
 
     public static Uri Releases { get; } = new("https://github.com/kkolodziejczak/privatetype/releases");
 
-    public static ProcessStartInfo CompleteZipBrowserStartInfo() => new(Releases.AbsoluteUri) { UseShellExecute = true };
-
-    public static void GetCompleteZip() => Process.Start(CompleteZipBrowserStartInfo());
+    public static void GetCompleteZip() => ShellLauncher.Open(Releases.AbsoluteUri);
 }
 
 // Windows pages the app sends the person to, written once beside the project's own.
@@ -24,7 +22,5 @@ internal static class SystemLinks
 
     public static Uri MicrophonePrivacy { get; } = new("ms-settings:privacy-microphone");
 
-    public static ProcessStartInfo MicrophonePrivacyStartInfo() => new(MicrophonePrivacy.OriginalString) { UseShellExecute = true };
-
-    public static void OpenMicrophoneSettings() => Process.Start(MicrophonePrivacyStartInfo());
+    public static void OpenMicrophoneSettings() => ShellLauncher.Open(MicrophonePrivacy.OriginalString);
 }

@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Navigation;
+using PrivateType.App.Interop;
 using PrivateType.App.Styles;
 using PrivateType.Core.Model;
 
@@ -63,8 +63,6 @@ public partial class ModelSetupWindow : Window
 
     internal static string StorageNotice(ModelStorageMode mode)
         => mode == ModelStorageMode.Portable ? PortableStorageNotice : SharedStorageNotice;
-
-    internal static ProcessStartInfo ModelTermsBrowserStartInfo() => new(ParakeetModel.LicenseUri.AbsoluteUri) { UseShellExecute = true };
 
     public void ShowProgress(long downloaded, long total)
     {
@@ -199,7 +197,7 @@ public partial class ModelSetupWindow : Window
 
     private void OpenModelTerms(object sender, RequestNavigateEventArgs e)
     {
-        Process.Start(ModelTermsBrowserStartInfo());
+        ShellLauncher.Open(ParakeetModel.LicenseUri.AbsoluteUri);
         e.Handled = true;
     }
 

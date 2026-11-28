@@ -1,11 +1,17 @@
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using Xunit;
 using PrivateType.App.Licenses;
 using PrivateType.Core.Model;
 
 namespace PrivateType.App.Tests.Licenses;
 
+[Collection(OpenedLinksCollection.Name)]
 public sealed class CreditsTests
 {
+    // These are the licenses the credits declare. That the ZIP ships nothing these credits leave out, at the
+    // credited versions, and every license text they name, is checked on the built ZIP by Test-PortableRelease.ps1.
     [Fact]
     public void Credits_every_component_the_portable_release_ships_with_its_license()
     {
@@ -39,11 +45,19 @@ public sealed class CreditsTests
     }
 
     [Fact]
-    public void Opens_the_releases_page_for_the_complete_zip_in_the_default_browser()
+    public void Get_the_complete_ZIP_opens_the_releases_page_in_the_default_browser()
     {
-        var startInfo = ProjectLinks.CompleteZipBrowserStartInfo();
+        var noLicensesFolder = Path.Combine(Path.GetTempPath(), $"privatetype-no-licenses-{Guid.NewGuid():N}");
 
-        Assert.Equal("https://github.com/kkolodziejczak/privatetype/releases", startInfo.FileName);
-        Assert.True(startInfo.UseShellExecute);
+        var opened = OpenedLinks.While(() =>
+        {
+            var window = new OpenSourceLicensesWindow(noLicensesFolder);
+            Assert.Equal(Visibility.Visible, window.GetCompleteZipButton.Visibility);
+            ((IInvokeProvider)new ButtonAutomationPeer(window.GetCompleteZipButton)).Invoke();
+        });
+
+        var link = Assert.Single(opened);
+        Assert.Equal("https://github.com/kkolodziejczak/privatetype/releases", link.FileName);
+        Assert.True(link.UseShellExecute);
     }
 }

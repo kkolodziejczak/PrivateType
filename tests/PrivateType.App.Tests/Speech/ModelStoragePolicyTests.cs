@@ -103,13 +103,6 @@ public sealed class ModelStoragePolicyTests : IDisposable
         Assert.Equal("PrivateType needs a writable portable folder.", exception.Message);
     }
 
-    [Fact]
-    public void Explains_shared_default_and_portable_local_override_in_setup_copy()
-    {
-        Assert.Contains("shared", ModelSetupWindow.StorageNotice(ModelStorageMode.Shared), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("app\\models", ModelSetupWindow.StorageNotice(ModelStorageMode.Portable), StringComparison.OrdinalIgnoreCase);
-    }
-
     public void Dispose()
     {
         if (Directory.Exists(root))

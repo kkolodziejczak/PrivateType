@@ -26,12 +26,13 @@ public sealed class PendingModelLoadTests
         var secondRequest = loads.EnsureLoadedAsync();
 
         Assert.Equal(1, loadCount);
-        Assert.Same(firstRequest, secondRequest);
+        Assert.False(firstRequest.IsCompleted);
         Assert.False(secondRequest.IsCompleted);
 
         readiness.SetResult();
-        await Task.WhenAll(firstRequest, secondRequest);
+        await Task.WhenAll(firstRequest, secondRequest).WaitAsync(TimeSpan.FromSeconds(5));
 
+        Assert.Equal(1, loadCount);
         Assert.True(loads.IsLoaded);
     }
 

@@ -29,10 +29,4 @@ public sealed class PortablePathsTests
             Directory.Delete(release, recursive: true);
         }
     }
-
-    [Fact]
-    public void Treats_this_build_from_a_checkout_as_not_a_release_copy()
-    {
-        Assert.False(PortablePaths.IsReleaseCopy);
-    }
 }

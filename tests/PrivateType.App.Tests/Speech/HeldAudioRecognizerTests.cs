@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Xunit;
 using PrivateType.App.Speech;
 using PrivateType.Core.Dictation;
@@ -6,11 +7,33 @@ namespace PrivateType.App.Tests.Speech;
 
 public sealed class HeldAudioRecognizerTests
 {
+    private const int SamplesPerSecond = 16_000;
+    private static readonly TimeSpan PreviewInterval = TimeSpan.FromMilliseconds(10);
+
+    // The bubble shows only the last few lines, so a preview covers the latest 20 seconds; the final pass covers all of it.
     [Fact]
-    public void Previews_only_the_latest_speech_of_a_long_dictation()
+    public async Task Previews_only_the_latest_twenty_seconds_and_commits_the_whole_hold()
     {
-        Assert.Equal(0, HeldAudioRecognizer.PreviewStart(HeldAudioRecognizer.PreviewWindowBytes / 2));
-        Assert.Equal(64_000, HeldAudioRecognizer.PreviewStart(HeldAudioRecognizer.PreviewWindowBytes + 64_000));
+        var engine = new FakeEngine();
+        var ticks = new PreviewTicks();
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, PreviewInterval, waitForPreview: ticks.WaitAsync);
+        await recognizer.StartAsync(CancellationToken.None);
+        var updates = CollectAsync(recognizer);
+
+        // Two seconds of older speech, the second of them in the same frame as the latest twenty seconds.
+        await recognizer.PushPcmAsync(Constant(8_192, SamplesPerSecond), CancellationToken.None);
+        await recognizer.PushPcmAsync(Constant(8_192, SamplesPerSecond).Concat(Constant(-16_384, 20 * SamplesPerSecond)).ToArray(), CancellationToken.None);
+        await ticks.TickAsync();
+        await recognizer.CompleteAsync(CancellationToken.None);
+
+        Assert.Equal([false, true], (await updates).Select(update => update.IsFinal));
+        var preview = engine.Received[0];
+        Assert.Equal(20 * SamplesPerSecond, preview.Length);
+        Assert.All(preview, sample => Assert.Equal(-0.5f, sample));
+        var final = engine.Received[1];
+        Assert.Equal(22 * SamplesPerSecond, final.Length);
+        Assert.All(final[..(2 * SamplesPerSecond)], sample => Assert.Equal(0.25f, sample));
+        Assert.Equal(preview, final[(2 * SamplesPerSecond)..]);
     }
 
     [Fact]
@@ -138,62 +161,62 @@ public sealed class HeldAudioRecognizerTests
     }
 
     [Fact]
-    public async Task Previews_the_audio_so_far_while_held_then_commits_one_final_pass()
+    public async Task Each_preview_covers_the_speech_so_far_then_one_final_pass_commits_it()
     {
         var engine = new FakeEngine();
-        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(20));
-        await recognizer.StartAsync(CancellationToken.None);
-        var received = new List<TranscriptUpdate>();
-        var twoPreviews = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var reader = Task.Run(async () =>
-        {
-            await foreach (var update in recognizer.ReadUpdatesAsync(CancellationToken.None))
-            {
-                lock (received)
-                {
-                    received.Add(update);
-                    if (received.Count(item => !item.IsFinal) >= 2)
-                        twoPreviews.TrySetResult();
-                }
-            }
-        });
-
-        await recognizer.PushPcmAsync(new byte[16000], CancellationToken.None);
-        await engine.WaitForCallsAsync(1);
-        await recognizer.PushPcmAsync(new byte[16000], CancellationToken.None);
-        await twoPreviews.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await recognizer.CompleteAsync(CancellationToken.None);
-        await reader;
-
-        Assert.True(received.Count >= 3, $"Expected previews before the final update; got {received.Count}.");
-        Assert.All(received[..^1], update => Assert.False(update.IsFinal));
-        Assert.True(received[^1].IsFinal);
-        Assert.Equal(16000, engine.Received[^1].Length);
-        Assert.Equal($"pass {engine.Count}", received[^1].Text);
-    }
-
-    [Fact]
-    public async Task Skips_previews_until_half_a_second_of_new_audio_arrives()
-    {
-        var engine = new FakeEngine();
-        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(10));
+        var ticks = new PreviewTicks();
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, PreviewInterval, waitForPreview: ticks.WaitAsync);
         await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
-        await recognizer.PushPcmAsync(new byte[15998], CancellationToken.None);
-        await Task.Delay(150);
-        Assert.Equal(0, engine.Count);
+        await recognizer.PushPcmAsync(Constant(8_192, SamplesPerSecond / 2), CancellationToken.None);
+        await ticks.TickAsync();
+        await recognizer.PushPcmAsync(Constant(-16_384, SamplesPerSecond / 2), CancellationToken.None);
+        await ticks.TickAsync();
         await recognizer.CompleteAsync(CancellationToken.None);
 
-        Assert.True(Assert.Single(await updates).IsFinal);
-        Assert.Equal(1, engine.Count);
+        Assert.Equal([("pass 1", false), ("pass 2", false), ("pass 3", true)], (await updates).Select(update => (update.Text, update.IsFinal)));
+        var firstPreview = engine.Received[0];
+        var laterPreview = engine.Received[1];
+        Assert.Equal(SamplesPerSecond / 2, firstPreview.Length);
+        Assert.All(firstPreview, sample => Assert.Equal(0.25f, sample));
+        Assert.Equal(SamplesPerSecond, laterPreview.Length);
+        Assert.Equal(firstPreview, laterPreview[..firstPreview.Length]);
+        Assert.All(laterPreview[firstPreview.Length..], sample => Assert.Equal(-0.5f, sample));
+        Assert.Equal(laterPreview, engine.Received[2]);
     }
 
-    // The preview is always on, and one still running on the engine's single worker delays the final pass.
     [Fact]
-    public void Gives_a_dictation_time_to_finish_a_running_preview_and_the_final_pass_after_release()
+    public async Task Previews_while_held_once_half_a_second_of_new_speech_has_arrived()
     {
-        Assert.Equal(TimeSpan.FromSeconds(120), DictationApplication.FinalizationTimeout);
+        var engine = new FakeEngine();
+        var ticks = new PreviewTicks();
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, PreviewInterval, waitForPreview: ticks.WaitAsync);
+        await recognizer.StartAsync(CancellationToken.None);
+        await using var updates = recognizer.ReadUpdatesAsync(CancellationToken.None).GetAsyncEnumerator();
+
+        await recognizer.PushPcmAsync(Constant(8_192, SamplesPerSecond / 2 - 1), CancellationToken.None);
+        await ticks.TickAsync();
+        Assert.Equal(0, engine.Count);
+
+        await recognizer.PushPcmAsync(Constant(8_192, 1), CancellationToken.None);
+        await ticks.TickAsync();
+        Assert.Equal(SamplesPerSecond / 2, Assert.Single(engine.Received).Length);
+        Assert.True(await updates.MoveNextAsync());
+        Assert.Equal(("pass 1", false), (updates.Current.Text, updates.Current.IsFinal));
+
+        await recognizer.CompleteAsync(CancellationToken.None);
+        Assert.True(await updates.MoveNextAsync());
+        Assert.True(updates.Current.IsFinal);
+    }
+
+    // The given 16-bit sample, repeated.
+    private static byte[] Constant(short sample, int samples)
+    {
+        var pcm = new byte[samples * 2];
+        for (var index = 0; index < samples; index++)
+            BitConverter.TryWriteBytes(pcm.AsSpan(index * 2), sample);
+        return pcm;
     }
 
     // 100 ms of a square wave at the given amplitude.
@@ -246,13 +269,31 @@ public sealed class HeldAudioRecognizerTests
             }
             return Task.FromResult(respond?.Invoke(pass) ?? $"pass {pass}");
         }
+    }
 
-        public async Task WaitForCallsAsync(int expected)
+    // The preview interval, elapsing only when the test says so.
+    private sealed class PreviewTicks
+    {
+        private readonly Channel<TaskCompletionSource> waits = Channel.CreateUnbounded<TaskCompletionSource>();
+        private TaskCompletionSource? waiting;
+
+        public Task WaitAsync(TimeSpan interval, CancellationToken cancellationToken)
         {
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-            while (Count < expected && DateTime.UtcNow < deadline)
-                await Task.Delay(5);
-            Assert.True(Count >= expected, $"Expected {expected} passes; got {Count}.");
+            var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            cancellationToken.Register(() => wait.TrySetCanceled(cancellationToken));
+            waits.Writer.TryWrite(wait);
+            return wait.Task;
         }
+
+        // Ends one interval, then waits until the recognizer has acted on it and waits for the next.
+        public async Task TickAsync()
+        {
+            var wait = waiting ?? await NextWaitAsync();
+            wait.SetResult();
+            waiting = await NextWaitAsync();
+        }
+
+        private async Task<TaskCompletionSource> NextWaitAsync() =>
+            await waits.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
     }
 }

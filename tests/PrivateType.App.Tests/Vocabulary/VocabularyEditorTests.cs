@@ -67,20 +67,32 @@ public sealed class VocabularyEditorTests
         Assert.True(editor.IsNameTaken(" Software development "));
     }
 
+    // The import dialog checks the pack with ValidateAdding and stays open with the error; once it closes, Settings adds the pack.
     [Fact]
-    public void Rejects_adding_a_pack_beyond_the_stored_phrase_limit()
+    public void Importing_refuses_a_pack_beyond_the_stored_phrase_limit_and_adds_one_that_fits()
     {
         var stored = Enumerable.Range(0, 990).Select(index => $"phrase {index}").ToArray();
         var editor = new VocabularyEditor([], [new("Large", false, stored)]);
+        var overflowing = new VocabularyPack("More", true, Enumerable.Range(0, 11).Select(index => $"more {index}").ToArray());
+        var fitting = new VocabularyPack("Fits", true, Enumerable.Range(0, 10).Select(index => $"fits {index}").ToArray());
 
-        Assert.NotNull(editor.ValidateAdding(new("More", false, Enumerable.Range(0, 11).Select(index => $"more {index}").ToArray())));
-        Assert.Null(editor.ValidateAdding(new("Fits", false, Enumerable.Range(0, 10).Select(index => $"fits {index}").ToArray())));
+        Assert.Equal("PrivateType can store at most 1,000 phrases across your vocabulary and packs.", editor.ValidateAdding(overflowing));
+        Assert.Equal(["Large"], editor.PackItems.Select(pack => pack.Name));
+        Assert.Equal("990 of 1,000 phrases stored.", editor.StoredText);
+
+        Assert.Null(editor.ValidateAdding(fitting));
+        editor.AddPack(fitting);
+        Assert.Equal(["Fits", "Large"], editor.PackItems.Select(pack => pack.Name));
+        Assert.Equal(fitting, editor.Packs[0]);
+        Assert.Equal("1,000 of 1,000 phrases stored.", editor.StoredText);
     }
 
     [Fact]
     public void Pack_edits_and_removal_change_only_the_local_copy()
     {
-        var editor = new VocabularyEditor([], [new("Dev", true, ["Kubernetes"])]);
+        string[] phrases = ["Kubernetes"];
+        var source = new VocabularyPack("Dev", true, phrases);
+        var editor = new VocabularyEditor([], [source]);
         var item = editor.PackItems.Single();
 
         editor.ReplacePack(item, new("Development", true, ["Kubernetes", "Nginx"]));
@@ -89,6 +101,9 @@ public sealed class VocabularyEditorTests
         editor.RemovePack(item);
         Assert.Empty(editor.Packs);
         Assert.True(editor.HasNoPacks);
+        Assert.Equal(new VocabularyPack("Dev", true, phrases), source);
+        Assert.Equal(["Kubernetes"], source.Phrases);
+        Assert.Equal(["Kubernetes"], phrases);
     }
 
     [Fact]

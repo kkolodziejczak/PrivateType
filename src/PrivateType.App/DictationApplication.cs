@@ -86,7 +86,7 @@ internal sealed class DictationApplication : IDisposable
         };
         copyStartup = new CopyStartup(windowsStartup, RecordDiagnostic,
             message => trayIcon.ShowBalloonTip(5000, "PrivateType", message, Forms.ToolTipIcon.Warning));
-        var versionItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add(TrayVersionText(ApplicationVersion.Current));
+        var versionItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add(TrayVersionText);
         versionItem.Enabled = false;
         statusItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Starting…");
         statusItem.Enabled = false;
@@ -125,7 +125,8 @@ internal sealed class DictationApplication : IDisposable
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
-    internal static string TrayVersionText(Version? version) => ApplicationVersion.Label(version);
+    // The tray menu's first, disabled item: the running copy's own version.
+    internal static string TrayVersionText => ApplicationVersion.Label(ApplicationVersion.Current);
 
     internal static readonly TimeSpan SessionShutdownTimeout = TimeSpan.FromSeconds(3);
 

@@ -5,8 +5,10 @@ namespace PrivateType.App.Tests.Hotkeys;
 
 public sealed class ShortcutTests
 {
+    // Product copy: the tray notice shown when another program holds the shortcut. Showing it needs
+    // the running app's tray icon, so only the wording is checked here.
     [Fact]
-    public void Reports_a_shortcut_conflict_without_unrelated_storage_guidance()
+    public void Taken_shortcut_notice_points_to_another_copy_without_storage_guidance()
     {
         var message = ShortcutHook.NoAvailableShortcutMessage;
 
@@ -14,18 +16,21 @@ public sealed class ShortcutTests
         Assert.DoesNotContain("writable", message, StringComparison.OrdinalIgnoreCase);
     }
 
+    // WM_KEYDOWN, WM_SYSKEYDOWN (Alt held), WM_KEYUP and WM_SYSKEYUP.
     [Theory]
-    [InlineData(HotkeyMessage.KeyDown, true, false)]
-    [InlineData(HotkeyMessage.SystemKeyDown, true, false)]
-    [InlineData(HotkeyMessage.KeyUp, false, true)]
-    [InlineData(HotkeyMessage.SystemKeyUp, false, true)]
+    [InlineData(0x0100, true, false)]
+    [InlineData(0x0104, true, false)]
+    [InlineData(0x0101, false, true)]
+    [InlineData(0x0105, false, true)]
+    [InlineData(0x0102, false, false)]
     public void Recognizes_standard_and_alt_hotkey_messages(int message, bool expectedDown, bool expectedUp)
     {
         Assert.Equal(expectedDown, HotkeyMessage.IsKeyDown(message));
         Assert.Equal(expectedUp, HotkeyMessage.IsKeyUp(message));
     }
 
-    private static readonly HotkeyDefinition Dictation = DictationHotkey.Dictation(0x52);
+    private const int VkR = 0x52, VkE = 0x45;
+    private static readonly HotkeyDefinition Dictation = DictationHotkey.Dictation(VkR);
 
     [Fact]
     public void Releases_a_held_shortcut_on_its_key_up()
@@ -34,8 +39,8 @@ public sealed class ShortcutTests
 
         Assert.True(tracker.TryPress(Dictation));
         Assert.False(tracker.TryPress(Dictation));
-        Assert.Equal(HeldKeyUpResult.PassThrough, tracker.KeyUp(0x45));
-        Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(0x52));
+        Assert.Equal(HeldKeyUpResult.PassThrough, tracker.KeyUp(VkE));
+        Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(VkR));
         Assert.Null(tracker.Held);
     }
 
@@ -46,7 +51,8 @@ public sealed class ShortcutTests
         tracker.TryPress(Dictation);
 
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => true));
-        Assert.Same(Dictation, tracker.Held);
+        Assert.False(tracker.TryPress(Dictation));
+        Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(VkR));
     }
 
     [Fact]
@@ -57,8 +63,8 @@ public sealed class ShortcutTests
 
         // The hook swallowed the key-down, so the async key state still reads up.
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => false));
-        Assert.Same(Dictation, tracker.Held);
         Assert.False(tracker.TryPress(Dictation));
+        Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(VkR));
     }
 
     [Fact]
@@ -67,11 +73,11 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
         tracker.TryPress(Dictation);
         tracker.ReleaseIfPhysicallyUp(_ => true);
-        tracker.KeyUp(0x52);
+        tracker.KeyUp(VkR);
         tracker.TryPress(Dictation);
 
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => false));
-        Assert.Same(Dictation, tracker.Held);
+        Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(VkR));
     }
 
     [Fact]
@@ -79,13 +85,14 @@ public sealed class ShortcutTests
     {
         var tracker = new HeldShortcutTracker();
         tracker.TryPress(Dictation);
-        tracker.ReleaseIfPhysicallyUp(_ => true);
+        // Only the shortcut's own key counts: another key reads the opposite way each time.
+        tracker.ReleaseIfPhysicallyUp(key => key == VkR);
 
-        Assert.True(tracker.ReleaseIfPhysicallyUp(_ => false));
+        Assert.True(tracker.ReleaseIfPhysicallyUp(key => key != VkR));
         Assert.Null(tracker.Held);
-        Assert.False(tracker.ReleaseIfPhysicallyUp(_ => false));
-        Assert.Equal(HeldKeyUpResult.Swallowed, tracker.KeyUp(0x52));
-        Assert.Equal(HeldKeyUpResult.PassThrough, tracker.KeyUp(0x52));
+        Assert.False(tracker.ReleaseIfPhysicallyUp(key => key != VkR));
+        Assert.Equal(HeldKeyUpResult.Swallowed, tracker.KeyUp(VkR));
+        Assert.Equal(HeldKeyUpResult.PassThrough, tracker.KeyUp(VkR));
     }
 
     [Fact]
@@ -94,11 +101,10 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
 
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
-        Assert.True(tracker.ToggleKeyUp(0x52));
-        Assert.Same(Dictation, tracker.Held);
+        Assert.True(tracker.ToggleKeyUp(VkR));
         Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
-        Assert.True(tracker.ToggleKeyUp(0x52));
-        Assert.Null(tracker.Held);
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
     }
 
     [Fact]
@@ -109,6 +115,7 @@ public sealed class ShortcutTests
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
-        Assert.Same(Dictation, tracker.Held);
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
     }
 }

@@ -7,15 +7,26 @@ namespace PrivateType.App.Tests.Bubble;
 public sealed class BubblePlacementTests
 {
     [Fact]
-    public void Installs_the_low_level_mouse_hook_for_bubble_dragging()
+    public void Pins_the_win32_low_level_mouse_hook_id()
     {
         Assert.Equal(14, NativeMethods.WhMouseLl);
     }
 
     [Fact]
-    public void Ends_bubble_dragging_on_left_button_release()
+    public void Follows_the_window_being_dictated_into()
     {
-        Assert.Equal(0x0202, NativeMethods.WmLButtonUp);
+        Assert.True(DictationBubble.FollowsForegroundWindow(0x1234, 42, 7, "Chrome_WidgetWin_1"));
+    }
+
+    [Theory]
+    [InlineData(0, 42u, "Chrome_WidgetWin_1")]
+    [InlineData(0x1234, 0u, "Chrome_WidgetWin_1")]
+    [InlineData(0x1234, 7u, "HwndWrapper")]
+    [InlineData(0x1234, 42u, "Progman")]
+    [InlineData(0x1234, 42u, "WorkerW")]
+    public void Falls_back_to_the_pointer_without_a_dictation_window(long foreground, uint processId, string className)
+    {
+        Assert.False(DictationBubble.FollowsForegroundWindow((nint)foreground, processId, 7, className));
     }
 
     [Fact]

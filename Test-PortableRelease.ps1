@@ -103,6 +103,31 @@ try {
         Assert-ReleaseFile (Join-Path $releaseDirectory "app\$noticeFile")
     }
 
+    # The Licenses window and the notices list Credits.json, so check it against what the ZIP ships: every package
+    # the app was built with is credited at the shipped version, and every license text the credits name is here.
+    $credits = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src\PrivateType.App\Credits.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    $dependencies = Get-Content -LiteralPath (Join-Path $releaseDirectory 'app\PrivateType.deps.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    foreach ($library in $dependencies.libraries.PSObject.Properties) {
+        $packageId, $packageVersion = $library.Name -split '/'
+        $credited = switch ($library.Value.type) {
+            'package' {
+                $credits.components | Where-Object {
+                    ($packageId -eq $_.name -or $packageId.StartsWith("$($_.name).") -or $_.release.Contains($packageId)) -and $_.release.Contains($packageVersion)
+                }
+            }
+            'runtimepack' { $credits.components | Where-Object name -EQ '.NET runtime' }
+            default { $true }
+        }
+        if (!$credited) {
+            throw "Portable release ships $($library.Name), which Credits.json does not credit at that version."
+        }
+    }
+    foreach ($component in $credits.components | Where-Object texts) {
+        foreach ($licenseText in $component.texts -split ' and ') {
+            Assert-ReleaseFile (Join-Path $releaseDirectory "app\licenses\$licenseText")
+        }
+    }
+
     if (Test-Path -LiteralPath (Join-Path $releaseDirectory 'app\models')) {
         throw 'Portable archive must not contain a downloaded model.'
     }

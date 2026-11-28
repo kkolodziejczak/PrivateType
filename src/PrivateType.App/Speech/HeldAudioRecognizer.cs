@@ -10,10 +10,12 @@ namespace PrivateType.App.Speech;
 // shown as provisional text, one pass at a time, so mistakes show up early.
 // transcribe is the in-process engine; it takes 16 kHz mono float samples and queues a pass behind
 // one still running, so the final pass waits for a preview rather than racing it.
+// waitForPreview waits out one preview interval; it is Task.Delay unless a test ticks the previews itself.
 internal sealed class HeldAudioRecognizer(
     Func<float[], CancellationToken, Task<string>> transcribe,
     TimeSpan? previewInterval = null,
-    Action<string, (string Name, object? Value)[]>? record = null) : ISpeechRecognizer
+    Action<string, (string Name, object? Value)[]>? record = null,
+    Func<TimeSpan, CancellationToken, Task>? waitForPreview = null) : ISpeechRecognizer
 {
     private const int SampleRate = 16000;
     private const int BytesPerSecond = SampleRate * 2;
@@ -27,6 +29,7 @@ internal sealed class HeldAudioRecognizer(
     private readonly List<byte[]> chunks = [];
     private readonly Channel<TranscriptUpdate> updates = Channel.CreateUnbounded<TranscriptUpdate>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource previewStop = new();
+    private readonly Func<TimeSpan, CancellationToken, Task> waitForPreview = waitForPreview ?? ((interval, token) => Task.Delay(interval, token));
     private Task previewLoop = Task.CompletedTask;
     private long pcmBytes;
 
@@ -92,7 +95,7 @@ internal sealed class HeldAudioRecognizer(
         {
             try
             {
-                await Task.Delay(interval, cancellationToken);
+                await waitForPreview(interval, cancellationToken);
                 var bytes = BufferedBytes;
                 if (bytes - previewedBytes < MinimumNewPreviewBytes)
                     continue;

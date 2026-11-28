@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using PrivateType.App.Interop;
 using Brush = System.Windows.Media.Brush;
 
 namespace PrivateType.App.Licenses;
@@ -112,7 +112,7 @@ public partial class OpenSourceLicensesWindow : Window
     private static void OpenIfPresent(string path, bool present)
     {
         if (present)
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            ShellLauncher.Open(path);
     }
 
     private void Close(object sender, RoutedEventArgs e) => Close();
