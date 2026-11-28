@@ -75,7 +75,14 @@ public sealed class SettingsWindowTests
     [Fact]
     public void Save_returns_the_choices_made_in_the_window()
     {
-        var settings = PortableSettings.Default with { InsertionMode = TextInsertionModes.Paste, StartWithWindows = false };
+        var settings = PortableSettings.Default with
+        {
+            InsertionMode = TextInsertionModes.Paste,
+            StartWithWindows = false,
+            Vocabulary = [new VocabularyEntry("Kubernetes")],
+            VocabularyPacks = [new VocabularyPack("Dev", true, ["Nginx"])],
+            VocabularyCorrections = [new VocabularyCorrection("kuber netes", "Kubernetes")]
+        };
         var (result, saved) = OnWindow(settings, window =>
         {
             window.HistoryRetentionBox.SelectedValue = DictationHistoryRetentions.Off;
@@ -86,13 +93,19 @@ public sealed class SettingsWindowTests
         });
 
         Assert.True(result);
+        // The lists are compared by content: the window hands back its own copies.
+        Assert.Equal(settings.Vocabulary, saved!.Vocabulary);
+        var pack = Assert.Single(saved.VocabularyPacks);
+        Assert.Equal(("Dev", true), (pack.Name, pack.IsEnabled));
+        Assert.Equal(["Nginx"], pack.Phrases);
+        Assert.Equal(settings.VocabularyCorrections, saved.VocabularyCorrections);
         Assert.Equal(settings with
         {
             DictationHistory = DictationHistoryRetentions.Off,
             InsertionMode = TextInsertionModes.Type,
             ModelIdleTimeoutMinutes = 30,
             StartWithWindows = true,
-            Vocabulary = saved!.Vocabulary,
+            Vocabulary = saved.Vocabulary,
             VocabularyPacks = saved.VocabularyPacks,
             VocabularyCorrections = saved.VocabularyCorrections
         }, saved);
@@ -185,7 +198,13 @@ public sealed class SettingsWindowTests
         window.Top = -32000;
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
-        window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => Click(window.SaveSettingsButton)));
+        window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            Click(window.SaveSettingsButton);
+            // A save that refuses leaves the dialog open; close it so the test fails instead of waiting forever.
+            if (window.DialogResult is null)
+                window.Close();
+        }));
         var result = window.ShowDialog();
         return (result, window.SavedSettings);
     }

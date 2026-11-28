@@ -17,6 +17,7 @@ public sealed class ModelSetupWindowTests
         {
             var window = new ModelSetupWindow();
             ((IInvokeProvider)new HyperlinkAutomationPeer(window.ModelTermsLink)).Invoke();
+            window.Close();
         });
 
         var link = Assert.Single(opened);

@@ -167,6 +167,7 @@ public sealed class ModelCacheTests : IDisposable
         if (!ready.Wait(TimeSpan.FromSeconds(30)) || ready.Result != "locked")
         {
             process.Kill();
+            process.Dispose();
             throw new InvalidOperationException("The other process did not take the lock.");
         }
 
@@ -177,7 +178,9 @@ public sealed class ModelCacheTests : IDisposable
     {
         public void Dispose()
         {
-            process.StandardInput.WriteLine();
+            // A child that already exited has closed its input; that must not hide the test's own result.
+            try { process.StandardInput.WriteLine(); }
+            catch (IOException) { }
             if (!process.WaitForExit(TimeSpan.FromSeconds(10)))
                 process.Kill();
             process.Dispose();

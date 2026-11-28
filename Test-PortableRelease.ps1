@@ -112,7 +112,7 @@ try {
         $credited = switch ($library.Value.type) {
             'package' {
                 $credits.components | Where-Object {
-                    ($packageId -eq $_.name -or $packageId.StartsWith("$($_.name).") -or $_.release.Contains($packageId)) -and $_.release.Contains($packageVersion)
+                    ($packageId -eq $_.name -or $packageId.StartsWith("$($_.name).") -or $_.release.Contains($packageId)) -and $_.release -match "(?<![\d.])$([regex]::Escape($packageVersion))(?![\d.])"
                 }
             }
             'runtimepack' { $credits.components | Where-Object name -EQ '.NET runtime' }

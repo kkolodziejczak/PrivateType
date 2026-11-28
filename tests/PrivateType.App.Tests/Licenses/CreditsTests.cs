@@ -54,6 +54,7 @@ public sealed class CreditsTests
             var window = new OpenSourceLicensesWindow(noLicensesFolder);
             Assert.Equal(Visibility.Visible, window.GetCompleteZipButton.Visibility);
             ((IInvokeProvider)new ButtonAutomationPeer(window.GetCompleteZipButton)).Invoke();
+            window.Close();
         });
 
         var link = Assert.Single(opened);
