@@ -55,7 +55,7 @@ internal sealed class HeldAudioRecognizer(
         {
             await StopPreviewAsync();
             var text = BufferedBytes == 0 ? string.Empty : await TranscribeAsync(0, cancellationToken);
-            updates.Writer.TryWrite(new TranscriptUpdate(text, true, "completed-0"));
+            updates.Writer.TryWrite(new TranscriptUpdate(text, IsFinal: true));
             updates.Writer.TryComplete();
         }
         catch (Exception exception)
@@ -70,7 +70,7 @@ internal sealed class HeldAudioRecognizer(
         await foreach (var update in updates.Reader.ReadAllAsync(cancellationToken))
         {
             yield return update;
-            if (update.IsCommitted)
+            if (update.IsFinal)
                 yield break;
         }
     }
@@ -104,7 +104,7 @@ internal sealed class HeldAudioRecognizer(
 
                 previewedBytes = bytes;
                 if (!cancellationToken.IsCancellationRequested)
-                    updates.Writer.TryWrite(new TranscriptUpdate(text, false));
+                    updates.Writer.TryWrite(new TranscriptUpdate(text, IsFinal: false));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

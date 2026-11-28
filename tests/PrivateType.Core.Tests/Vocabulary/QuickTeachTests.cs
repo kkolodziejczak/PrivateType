@@ -172,7 +172,7 @@ public sealed class QuickTeachTests
     public async Task Session_reports_the_recognized_text_even_when_insertion_is_skipped()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", IsFinal: true));
         var results = new List<FinalizedDictation>();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget(TargetEligibility.Changed)),
             new FakeInjector(), TimeSpan.FromSeconds(1));

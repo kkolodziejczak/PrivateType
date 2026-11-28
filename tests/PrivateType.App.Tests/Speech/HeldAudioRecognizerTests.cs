@@ -28,7 +28,7 @@ public sealed class HeldAudioRecognizerTests
 
         var update = Assert.Single(await updates);
         Assert.Equal("Hello from the runtime.", update.Text);
-        Assert.True(update.IsCommitted);
+        Assert.True(update.IsFinal);
         var samples = Assert.Single(engine.Received);
         Assert.Equal(3 * 1_600, samples.Length);
         Assert.Equal(0.5f, samples[0]);
@@ -152,7 +152,7 @@ public sealed class HeldAudioRecognizerTests
                 lock (received)
                 {
                     received.Add(update);
-                    if (received.Count(item => !item.IsCommitted) >= 2)
+                    if (received.Count(item => !item.IsFinal) >= 2)
                         twoPreviews.TrySetResult();
                 }
             }
@@ -166,8 +166,8 @@ public sealed class HeldAudioRecognizerTests
         await reader;
 
         Assert.True(received.Count >= 3, $"Expected previews before the final update; got {received.Count}.");
-        Assert.All(received[..^1], update => Assert.False(update.IsCommitted));
-        Assert.True(received[^1].IsCommitted);
+        Assert.All(received[..^1], update => Assert.False(update.IsFinal));
+        Assert.True(received[^1].IsFinal);
         Assert.Equal(16000, engine.Received[^1].Length);
         Assert.Equal($"pass {engine.Count}", received[^1].Text);
     }
@@ -185,7 +185,7 @@ public sealed class HeldAudioRecognizerTests
         Assert.Equal(0, engine.Count);
         await recognizer.CompleteAsync(CancellationToken.None);
 
-        Assert.True(Assert.Single(await updates).IsCommitted);
+        Assert.True(Assert.Single(await updates).IsFinal);
         Assert.Equal(1, engine.Count);
     }
 

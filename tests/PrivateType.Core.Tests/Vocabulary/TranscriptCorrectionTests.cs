@@ -160,7 +160,7 @@ public sealed class TranscriptCorrectionTests
     public async Task Session_inserts_and_reports_the_corrected_text()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("three d printing", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("three d printing", IsFinal: true));
         var injector = new FakeInjector();
         var results = new List<FinalizedDictation>();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
@@ -179,7 +179,7 @@ public sealed class TranscriptCorrectionTests
     public async Task Session_keeps_the_recognized_text_when_correction_fails()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", IsFinal: true));
         var injector = new FakeInjector();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
             injector, TimeSpan.FromSeconds(1),

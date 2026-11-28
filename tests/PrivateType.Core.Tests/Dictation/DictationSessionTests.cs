@@ -6,12 +6,12 @@ namespace PrivateType.Core.Tests.Dictation;
 public sealed class DictationSessionTests
 {
     [Fact]
-    public async Task Injects_overlapping_committed_text_once_when_the_original_target_is_still_eligible()
+    public async Task Injects_only_the_final_text_when_the_original_target_is_still_eligible()
     {
         var capture = new FakeCapture();
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("Ala ma ", true, "commit-1"));
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("ma kota", true, "commit-2", BoundaryOverlap: 3));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("Ala ma", IsFinal: false));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("Ala ma kota", IsFinal: true));
         var injector = new FakeInjector();
         await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), injector);
 
@@ -43,7 +43,7 @@ public sealed class DictationSessionTests
     public async Task Does_not_inject_when_the_captured_target_is_not_eligible(TargetEligibility eligibility)
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", IsFinal: true));
         var injector = new FakeInjector();
         await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(eligibility), injector);
 
@@ -58,7 +58,7 @@ public sealed class DictationSessionTests
     public async Task Publishes_a_non_modal_cancellation_message_when_the_target_changes()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", IsFinal: true));
         var presentations = new List<DictationPresentation>();
         await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(TargetEligibility.Changed), new FakeInjector());
         session.PresentationChanged += presentations.Add;
@@ -75,7 +75,7 @@ public sealed class DictationSessionTests
     public async Task Adds_the_kept_text_hint_to_the_cancellation_message()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", IsFinal: true));
         var presentations = new List<DictationPresentation>();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget(TargetEligibility.Changed)),
             new FakeInjector(), TimeSpan.FromSeconds(1), keptTextHint: "Press Win+Shift+V to paste it.");
@@ -91,7 +91,7 @@ public sealed class DictationSessionTests
     public async Task Reports_inserted_text_as_inserted()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("wstawiony tekst", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("wstawiony tekst", IsFinal: true));
         var results = new List<FinalizedDictation>();
         await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(), new FakeInjector());
         session.Finalized += results.Add;
@@ -196,7 +196,7 @@ public sealed class DictationSessionTests
     public async Task Records_the_injection_phase_when_Windows_rejects_the_final_text()
     {
         var recognizer = new FakeRecognizer();
-        recognizer.CompletionUpdates.Add(new TranscriptUpdate("final text", true, "commit-1"));
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("final text", IsFinal: true));
         var diagnostics = new FakeDiagnostics();
         var injector = new FakeInjector { Failure = new InvalidOperationException("SendInput failed") };
         await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(), injector, diagnostics: diagnostics);

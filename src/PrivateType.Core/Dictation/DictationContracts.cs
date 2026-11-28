@@ -8,7 +8,8 @@ public enum DictationState
     Error
 }
 
-public sealed record TranscriptUpdate(string Text, bool IsCommitted, string? CommitId = null, int BoundaryOverlap = 0);
+// A recognizer sends previews of the held audio while it is recorded, then one final text.
+public sealed record TranscriptUpdate(string Text, bool IsFinal);
 
 // A dictation that wasn't inserted carries why (NotInserted) and its whole text (ProvisionalText), so the bubble can show and copy it.
 public sealed record DictationPresentation(DictationState State, string ProvisionalText, string? Message = null, double AudioLevel = 0, TargetEligibility? NotInserted = null);

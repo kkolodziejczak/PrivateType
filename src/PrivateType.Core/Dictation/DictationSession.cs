@@ -24,7 +24,9 @@ public sealed class DictationSession : IAsyncDisposable
     });
     private readonly CancellationTokenSource cancellation = new();
     private readonly SemaphoreSlim operationGate = new(1, 1);
-    private readonly CommitCoordinator commits = new();
+    // The latest preview, shown while recording, and the final text the recognizer sends once.
+    private string previewText = string.Empty;
+    private string finalText = string.Empty;
     private Task? pcmPump;
     private Task? updatePump;
     private Exception? failure;
@@ -147,7 +149,7 @@ public sealed class DictationSession : IAsyncDisposable
                 phase = "recognizer.updates";
                 await AwaitPumpBeforeDeadlineAsync(updatePump, deadline);
                 phase = "text.inject";
-                InjectCommittedText();
+                InjectFinalText();
                 Diagnose("session.completed");
             }
         }
@@ -164,9 +166,11 @@ public sealed class DictationSession : IAsyncDisposable
         }
     }
 
-    private void InjectCommittedText()
+    private void InjectFinalText()
     {
-        var text = commits.TakeFinalText();
+        var text = finalText;
+        finalText = string.Empty;
+        previewText = string.Empty;
         if (text.Length == 0)
         {
             Diagnose("injection.skipped", ("reason", "empty-transcript"));
@@ -293,8 +297,16 @@ public sealed class DictationSession : IAsyncDisposable
         {
             await foreach (var update in recognizer.ReadUpdatesAsync(cancellation.Token))
             {
-                commits.Apply(update);
-                Publish(State, commits.ProvisionalText);
+                if (update.IsFinal)
+                {
+                    finalText = update.Text;
+                    previewText = string.Empty;
+                }
+                else
+                {
+                    previewText = update.Text;
+                }
+                Publish(State, previewText);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -388,7 +400,7 @@ public sealed class DictationSession : IAsyncDisposable
         State = state;
         if (state != DictationState.Recording)
             Diagnose("session.state", ("state", state));
-        PresentationChanged?.Invoke(new DictationPresentation(state, provisionalText ?? commits.ProvisionalText, message, Volatile.Read(ref audioLevel), notInserted));
+        PresentationChanged?.Invoke(new DictationPresentation(state, provisionalText ?? previewText, message, Volatile.Read(ref audioLevel), notInserted));
     }
 
     private void Diagnose(string eventName, params (string Name, object? Value)[] properties) =>
