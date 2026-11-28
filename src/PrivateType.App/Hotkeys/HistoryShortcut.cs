@@ -27,31 +27,34 @@ internal sealed class HistoryShortcut
         opened = false;
         if (key != chord.VirtualKey)
             return false;
-
         if (HotkeyMessage.IsKeyDown(message))
-        {
-            var combination = HeldModifiers.Read(isPressed, key) == chord;
-            // An auto-repeat arrives while the combination is still held. Without it, the key-up
-            // was missed (for example inside an elevated window), so this is an ordinary press.
-            if (keyDown && combination)
-                return true;
-            keyDown = false;
-            if (!combination)
-                return false;
+            return HandleKeyDown(key, isPressed, out opened);
+        return HotkeyMessage.IsKeyUp(message) && TakeKeyUp();
+    }
 
-            keyDown = true;
-            releaseMask.Arm(chord);
-            opened = true;
+    private bool HandleKeyDown(int key, Func<int, bool> isPressed, out bool opened)
+    {
+        opened = false;
+        var combination = HeldModifiers.Read(isPressed, key) == chord;
+        // An auto-repeat arrives while the combination is still held. Without it, the key-up
+        // was missed (for example inside an elevated window), so this is an ordinary press.
+        if (keyDown && combination)
             return true;
-        }
+        keyDown = combination;
+        if (!combination)
+            return false;
 
-        if (HotkeyMessage.IsKeyUp(message) && keyDown)
-        {
-            keyDown = false;
-            return true;
-        }
+        releaseMask.Arm(chord);
+        opened = true;
+        return true;
+    }
 
-        return false;
+    private bool TakeKeyUp()
+    {
+        if (!keyDown)
+            return false;
+        keyDown = false;
+        return true;
     }
 
     public bool TakeModifierRelease(nint message, int key) => releaseMask.Take(message, key);

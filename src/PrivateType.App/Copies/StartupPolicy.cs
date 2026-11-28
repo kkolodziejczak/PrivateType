@@ -31,16 +31,21 @@ internal static class StartupOwnershipPolicy
         if (!currentIsRelease)
             return StartupOwnershipDecision.KeepRegistered;
 
-        if (hasPrivateTypeRegistration
-            && string.Equals(registeredExecutablePath, currentExecutablePath, StringComparison.OrdinalIgnoreCase))
+        // Only the legacy entry is left.
+        if (!hasPrivateTypeRegistration)
+            return StartupOwnershipDecision.ClaimCurrent;
+
+        return DecideForRegisteredCopy(hasLegacyRegistration, registeredExecutablePath, currentExecutablePath);
+    }
+
+    private static StartupOwnershipDecision DecideForRegisteredCopy(bool hasLegacyRegistration, string? registeredExecutablePath, string currentExecutablePath)
+    {
+        if (string.Equals(registeredExecutablePath, currentExecutablePath, StringComparison.OrdinalIgnoreCase))
         {
             return hasLegacyRegistration
                 ? StartupOwnershipDecision.ClaimCurrent
                 : StartupOwnershipDecision.KeepRegistered;
         }
-
-        if (!hasPrivateTypeRegistration && hasLegacyRegistration)
-            return StartupOwnershipDecision.ClaimCurrent;
 
         // Another PrivateType copy, older or newer: the user chooses which one Windows starts.
         return StartupOwnershipDecision.ConfirmCurrent;

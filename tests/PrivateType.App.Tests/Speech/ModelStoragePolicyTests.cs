@@ -68,6 +68,34 @@ public sealed class ModelStoragePolicyTests : IDisposable
         Assert.Contains("not a directory", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    // Each folder of the shared cache path, LocalAppData\PrivateType\models\<sha>, must not be a file.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Rejects_a_file_anywhere_on_the_shared_model_cache_path(int depth)
+    {
+        var appBase = Path.Combine(root, "release", "app");
+        var localAppData = Path.Combine(root, "local-app-data");
+        var manifest = CreateManifest();
+        var file = Path.Combine([localAppData, .. new[] { "PrivateType", "models", manifest.Sha256.ToLowerInvariant() }.Take(depth)]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "not a directory");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => ModelStoragePolicy.Resolve(manifest, appBase, localAppData));
+
+        Assert.Contains("not a directory", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Uses_an_existing_portable_models_directory_even_without_local_app_data()
+    {
+        var appBase = Path.Combine(root, "release", "app");
+        Directory.CreateDirectory(Path.Combine(appBase, "models"));
+
+        Assert.Equal(ModelStorageMode.Portable, ModelStoragePolicy.Resolve(CreateManifest(), appBase, localAppData: null).Mode);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

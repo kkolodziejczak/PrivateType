@@ -12,8 +12,7 @@ internal sealed class ShortcutHook : IDisposable
 
     private readonly NativeMethods.HookProc callback;
     private nint hook;
-    private readonly HeldShortcutTracker held = new();
-    private readonly HistoryShortcut history = new();
+    private readonly ShortcutKeyRouter router = new();
     private HotkeyReservation? reservation;
 
     public ShortcutHook() => callback = HookCallback;
@@ -24,37 +23,21 @@ internal sealed class ShortcutHook : IDisposable
 
     public KeyChord HistoryShortcut
     {
-        get => history.Chord;
-        set => history.Chord = value;
+        get => router.HistoryShortcut;
+        set => router.HistoryShortcut = value;
     }
 
-    // The history shortcut is claimed only while dictation history is on; otherwise Windows keeps it.
     public bool HistoryShortcutEnabled
     {
-        get => historyShortcutEnabled;
-        set
-        {
-            historyShortcutEnabled = value;
-            if (!value)
-                history.Clear();
-        }
+        get => router.HistoryShortcutEnabled;
+        set => router.HistoryShortcutEnabled = value;
     }
 
-    private bool historyShortcutEnabled;
-
-    // Hold: dictate while the shortcut is down. Toggle: press to start, press again to stop.
     public bool ToggleMode
     {
-        get => toggleMode;
-        set
-        {
-            if (toggleMode != value)
-                held.Clear();
-            toggleMode = value;
-        }
+        get => router.ToggleMode;
+        set => router.ToggleMode = value;
     }
-
-    private bool toggleMode;
 
     // False when another program holds the shortcut: the hook still runs, and a later Resume can take another one.
     public bool Start(HotkeyDefinition hotkey)
@@ -71,13 +54,12 @@ internal sealed class ShortcutHook : IDisposable
     {
         reservation?.Dispose();
         reservation = null;
-        held.Clear();
-        history.Clear();
+        router.Clear();
     }
 
     public bool ReleaseIfKeyIsUp()
     {
-        if (!held.ReleaseIfPhysicallyUp(NativeMethods.IsKeyDown))
+        if (!router.ReleaseIfPhysicallyUp(NativeMethods.IsKeyDown))
             return false;
 
         Released?.Invoke();
@@ -101,7 +83,7 @@ internal sealed class ShortcutHook : IDisposable
         hook = nint.Zero;
         reservation?.Dispose();
         reservation = null;
-        held.Clear();
+        router.Clear();
     }
 
     private nint HookCallback(int code, nint wParam, nint lParam)
@@ -109,63 +91,25 @@ internal sealed class ShortcutHook : IDisposable
         if (code < 0)
             return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
         var key = Marshal.ReadInt32(lParam);
-        if (history.TakeModifierRelease(wParam, key))
-        {
-            ModifierReleaseMask.Replay((ushort)key);
-            return 1;
-        }
+        var route = router.Route(wParam, key, reservation?.Hotkey, NativeMethods.IsKeyDown);
+        if (route == KeyRoute.PassThrough)
+            return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
 
-        // Suspended along with the dictation shortcut while Settings or Teach is open.
-        if (HistoryShortcutEnabled && reservation is not null && history.Handle(wParam, key, NativeMethods.IsKeyDown, out var opened))
-        {
-            if (opened)
-                HistoryRequested?.Invoke();
-            return 1;
-        }
-
-        var hotkey = reservation?.Hotkey.VirtualKey == key ? reservation.Hotkey : null;
-
-        if (ToggleMode)
-            return HandleToggle(code, wParam, lParam, key, hotkey);
-
-        if (HotkeyMessage.IsKeyDown(wParam) && held.Held is null && hotkey is not null && NativeMethods.IsKeyDown(VirtualKeys.Control) && NativeMethods.IsKeyDown(VirtualKeys.Shift))
-        {
-            held.TryPress(hotkey);
-            Held?.Invoke();
-            return 1;
-        }
-        if (HotkeyMessage.IsKeyUp(wParam))
-        {
-            switch (held.KeyUp(key))
-            {
-                case HeldKeyUpResult.Released:
-                    Released?.Invoke();
-                    return 1;
-                case HeldKeyUpResult.Swallowed:
-                    return 1;
-            }
-        }
-        return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
+        Act(route, key);
+        return 1;
     }
 
-    private nint HandleToggle(int code, nint wParam, nint lParam, int key, HotkeyDefinition? hotkey)
+    private void Act(KeyRoute route, int key)
     {
-        if (HotkeyMessage.IsKeyDown(wParam) && hotkey is not null && NativeMethods.IsKeyDown(VirtualKeys.Control) && NativeMethods.IsKeyDown(VirtualKeys.Shift))
+        if (route == KeyRoute.ReplayModifierRelease)
+            ModifierReleaseMask.Replay((ushort)key);
+        var announce = route switch
         {
-            switch (held.ToggleKeyDown(hotkey))
-            {
-                case ToggleKeyResult.Started:
-                    Held?.Invoke();
-                    break;
-                case ToggleKeyResult.Stopped:
-                    Released?.Invoke();
-                    break;
-            }
-            return 1;
-        }
-        if (HotkeyMessage.IsKeyUp(wParam) && held.ToggleKeyUp(key))
-            return 1;
-        return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
+            KeyRoute.OpenHistory => HistoryRequested,
+            KeyRoute.StartDictation => Held,
+            KeyRoute.StopDictation => Released,
+            _ => null
+        };
+        announce?.Invoke();
     }
-
 }

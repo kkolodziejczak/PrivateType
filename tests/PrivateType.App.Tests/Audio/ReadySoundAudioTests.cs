@@ -115,6 +115,45 @@ public sealed class ReadySoundAudioTests
         });
     }
 
+    [Theory]
+    [InlineData(4000, 1)]
+    [InlineData(16000, 9)]
+    public void Audio_with_an_unsupported_rate_or_channel_count_is_rejected(int sampleRate, int channels)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => ReadySoundAudio.ReadWave(Wave(sampleRate, channels, Enumerable.Repeat(0.5f, channels).ToArray())));
+        Assert.Equal("The sound's audio format is not supported.", error.Message);
+    }
+
+    [Theory]
+    [InlineData(new float[0])]
+    [InlineData(new[] { 0.5f, float.NaN })]
+    [InlineData(new[] { float.PositiveInfinity })]
+    public void Empty_or_non_finite_audio_is_rejected(float[] samples)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => ReadySoundAudio.ReadWave(Wave(16000, 1, samples)));
+        Assert.Equal("The sound file contains no playable audio.", error.Message);
+    }
+
+    [Fact]
+    public void A_short_clip_keeps_its_length_and_fades_its_last_hundredth_of_a_second()
+    {
+        var clip = ReadySoundAudio.ReadWave(Wave(16000, 1, Enumerable.Repeat(0.5f, 1000).ToArray()));
+
+        Assert.Equal(1000, clip.Samples.Length);
+        Assert.All(clip.Samples.Take(840), sample => Assert.Equal(0.5f, sample));
+        Assert.Equal(0.5f * (159f / 160), clip.Samples[840]);
+        Assert.Equal(0, clip.Samples[^1]);
+    }
+
+    private static MemoryStream Wave(int sampleRate, int channels, float[] samples)
+    {
+        var stream = new MemoryStream();
+        using (var writer = new WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(stream), WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels)))
+            writer.WriteSamples(samples, 0, samples.Length);
+        stream.Position = 0;
+        return stream;
+    }
+
     [Fact]
     public void Unsupported_file_extension_is_rejected()
     {

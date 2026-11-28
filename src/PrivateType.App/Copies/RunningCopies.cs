@@ -44,14 +44,19 @@ internal static class RunningCopies
         {
             using (process)
             {
-                if (process.Id == self.Id || !InSession(process, self.SessionId))
-                    continue;
-                var copy = Identify(process);
-                if (copy is not null && !IsLauncher(copy.ExecutablePath) && StartedBefore(copy, self.StartTime, self.Id))
+                if (EarlierCopy(process, self) is { } copy)
                     copies.Add(copy);
             }
         }
         return copies;
+    }
+
+    private static RunningCopy? EarlierCopy(Process process, Process self)
+    {
+        if (process.Id == self.Id || !InSession(process, self.SessionId))
+            return null;
+        var copy = Identify(process);
+        return copy is not null && !IsLauncher(copy.ExecutablePath) && StartedBefore(copy, self.StartTime, self.Id) ? copy : null;
     }
 
     internal static bool StartedBefore(RunningCopy copy, DateTime startTime, int processId) =>

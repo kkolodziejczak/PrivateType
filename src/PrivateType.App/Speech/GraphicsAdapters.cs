@@ -24,23 +24,7 @@ internal static class GraphicsAdapters
                 return [];
             try
             {
-                var adapters = new List<GraphicsAdapter>();
-                for (uint index = 0; factory.EnumAdapters1(index, out var adapter) != NotFound; index++)
-                {
-                    try
-                    {
-                        if (adapter.GetDesc1(out var description) >= 0
-                            && (description.Flags & SoftwareAdapterFlag) == 0
-                            && description.Description.Trim() is { Length: > 0 } name
-                            && !adapters.Any(known => known.Name == name))
-                            adapters.Add(new GraphicsAdapter(name, description.DedicatedVideoMemory < IntegratedBelowBytes));
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(adapter);
-                    }
-                }
-                return adapters;
+                return ListHardware(factory);
             }
             finally
             {
@@ -52,6 +36,32 @@ internal static class GraphicsAdapters
             return [];
         }
     }
+
+    private static List<GraphicsAdapter> ListHardware(IDxgiFactory1 factory)
+    {
+        var adapters = new List<GraphicsAdapter>();
+        for (uint index = 0; factory.EnumAdapters1(index, out var adapter) != NotFound; index++)
+        {
+            try
+            {
+                if (Describe(adapter) is { } found && !adapters.Any(known => known.Name == found.Name))
+                    adapters.Add(found);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(adapter);
+            }
+        }
+        return adapters;
+    }
+
+    // Null for a software adapter, an unnamed one, or one that can't be described.
+    private static GraphicsAdapter? Describe(IDxgiAdapter1 adapter) =>
+        adapter.GetDesc1(out var description) >= 0
+        && (description.Flags & SoftwareAdapterFlag) == 0
+        && description.Description.Trim() is { Length: > 0 } name
+            ? new GraphicsAdapter(name, description.DedicatedVideoMemory < IntegratedBelowBytes)
+            : null;
 
     [DllImport("dxgi.dll")]
     private static extern int CreateDXGIFactory1(ref Guid interfaceId, [MarshalAs(UnmanagedType.Interface)] out IDxgiFactory1 factory);

@@ -59,7 +59,17 @@ internal static class ReadySoundAudio
         var format = source.WaveFormat;
         if (format.SampleRate is < 8000 or > 192000 || format.Channels is < 1 or > 8)
             throw new InvalidDataException("The sound's audio format is not supported.");
-        var samples = new float[format.SampleRate * format.Channels * 3];
+        var samples = ReadFirstSeconds(source, 3);
+        if (samples.Length == 0 || samples.Any(sample => !float.IsFinite(sample)))
+            throw new InvalidDataException("The sound file contains no playable audio.");
+        FadeOutEnd(samples, format);
+        return new CueClip(format, samples);
+    }
+
+    private static float[] ReadFirstSeconds(ISampleProvider source, int seconds)
+    {
+        var format = source.WaveFormat;
+        var samples = new float[format.SampleRate * format.Channels * seconds];
         var length = 0;
         while (length < samples.Length)
         {
@@ -68,14 +78,17 @@ internal static class ReadySoundAudio
                 break;
             length += count;
         }
-        if (length == 0 || samples.Take(length).Any(sample => !float.IsFinite(sample)))
-            throw new InvalidDataException("The sound file contains no playable audio.");
         Array.Resize(ref samples, length);
-        var fadeFrames = Math.Min(format.SampleRate / 100, length / format.Channels);
+        return samples;
+    }
+
+    // The last hundredth of a second ramps down to silence.
+    private static void FadeOutEnd(float[] samples, WaveFormat format)
+    {
+        var fadeFrames = Math.Min(format.SampleRate / 100, samples.Length / format.Channels);
         for (var frame = 0; frame < fadeFrames; frame++)
             for (var channel = 0; channel < format.Channels; channel++)
-                samples[length - (frame + 1) * format.Channels + channel] *= (float)frame / fadeFrames;
-        return new CueClip(format, samples);
+                samples[samples.Length - (frame + 1) * format.Channels + channel] *= (float)frame / fadeFrames;
     }
 
     private static CueClip ReadPing()

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using Input = System.Windows.Input;
+using static PrivateType.App.Styles.Visibilities;
 
 namespace PrivateType.App.Copies;
 
@@ -16,18 +17,19 @@ public partial class ChooseVersionWindow : Window
         InitializeComponent();
         var other = running is null ? registeredVersion : running.Version;
         TitleBlock.Text = TitleText(currentVersion);
-        RunningRow.Visibility = running is null ? Visibility.Collapsed : Visibility.Visible;
+        RunningRow.Visibility = Shown(running is not null);
         RunningVersionText.Text = VersionLabel(running?.Version);
-        StartupRow.Visibility = claimsStartup ? Visibility.Visible : Visibility.Collapsed;
+        StartupRow.Visibility = Shown(claimsStartup);
         RegisteredVersionText.Text = VersionLabel(registeredVersion);
         CurrentVersionText.Text = VersionLabel(currentVersion);
         ExplanationBlock.Text = ExplanationText(other, running is not null, claimsStartup, currentVersion);
-        ForcedCloseNotice.Visibility = running is not null && !quitsCleanly ? Visibility.Visible : Visibility.Collapsed;
+        ForcedCloseNotice.Visibility = Shown(running is not null && !quitsCleanly);
         ForcedCloseBlock.Text = ForcedCloseText(running?.Version);
         KeepButton.Content = KeepText(other);
         UseButton.Content = UseText(currentVersion);
         AutomationProperties.SetName(CloseButton, KeepText(other));
     }
+
 
     internal static string VersionLabel(Version? version) => ApplicationVersion.Label(version);
 

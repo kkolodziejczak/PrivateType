@@ -29,29 +29,39 @@ internal sealed class CopyStartup(
                 return false;
 
             case CopyStartDecision.Ask:
-                // The copy the choice names: one that can only be ended, if any, so its warning names the right copy.
-                var running = others.FirstOrDefault(copy => !CopyQuitSignal.IsListening(copy.ProcessId)) ?? others.FirstOrDefault();
-                var claimsStartup = startup is StartupOwnershipDecision.ClaimCurrent or StartupOwnershipDecision.ConfirmCurrent;
-                var quitsCleanly = others.All(copy => CopyQuitSignal.IsListening(copy.ProcessId));
-                if (new ChooseVersionWindow(running, registeredVersion, claimsStartup, currentVersion, quitsCleanly).ShowDialog() != true)
-                {
-                    record("copy.kept.other", null, null);
-                    // The other copy may have quit while the choice was open; then this one runs.
-                    return !others.Any(RunningCopies.IsRunning);
-                }
-
-                foreach (var other in others)
-                    RunningCopies.Close(other);
-                record("copy.used.this", null, [("closed", others.Count)]);
-                if (claimsStartup)
-                    ClaimStartup(currentExecutablePath);
-                return true;
+                return AskWhichCopy(currentExecutablePath, currentVersion, registeredVersion, startup, others);
 
             default:
                 if (startup == StartupOwnershipDecision.ClaimCurrent)
                     ClaimStartup(currentExecutablePath);
                 return true;
         }
+    }
+
+    private bool AskWhichCopy(string currentExecutablePath, Version? currentVersion, Version? registeredVersion, StartupOwnershipDecision startup, IReadOnlyList<RunningCopy> others)
+    {
+        // The copy the choice names: one that can only be ended, if any, so its warning names the right copy.
+        var running = others.FirstOrDefault(copy => !CopyQuitSignal.IsListening(copy.ProcessId)) ?? others.FirstOrDefault();
+        var claimsStartup = startup is StartupOwnershipDecision.ClaimCurrent or StartupOwnershipDecision.ConfirmCurrent;
+        var quitsCleanly = others.All(copy => CopyQuitSignal.IsListening(copy.ProcessId));
+        if (new ChooseVersionWindow(running, registeredVersion, claimsStartup, currentVersion, quitsCleanly).ShowDialog() != true)
+        {
+            record("copy.kept.other", null, null);
+            // The other copy may have quit while the choice was open; then this one runs.
+            return !others.Any(RunningCopies.IsRunning);
+        }
+
+        UseThisCopy(currentExecutablePath, others, claimsStartup);
+        return true;
+    }
+
+    private void UseThisCopy(string currentExecutablePath, IReadOnlyList<RunningCopy> others, bool claimsStartup)
+    {
+        foreach (var other in others)
+            RunningCopies.Close(other);
+        record("copy.used.this", null, [("closed", others.Count)]);
+        if (claimsStartup)
+            ClaimStartup(currentExecutablePath);
     }
 
     // Reading the Windows startup entries can fail; this copy then starts without changing them.

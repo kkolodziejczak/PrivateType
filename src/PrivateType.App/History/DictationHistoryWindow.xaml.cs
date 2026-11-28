@@ -118,14 +118,21 @@ public partial class DictationHistoryWindow : Window
     // Off: the title says so and the line says where to turn it on. Empty: how to make the first dictation.
     private void ShowEmptyMessage()
     {
-        var on = history.IsEnabled;
-        EmptyTitle.Text = on ? EmptyListText : OffText;
-        EmptyVerb.Text = on ? shortcutVerb : string.Empty;
-        EmptyShortcutKeys.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        EmptyRest.Text = on ? shortcutRest : OffStep;
-        var keys = on && shortcutLabel is not null ? $" {shortcutLabel}" : string.Empty;
-        AutomationProperties.SetName(EmptyPanel, $"{EmptyTitle.Text}. {EmptyVerb.Text}{keys} {EmptyRest.Text}");
+        var message = history.IsEnabled ? FirstDictationMessage() : OffMessage;
+        EmptyTitle.Text = message.Title;
+        EmptyVerb.Text = message.Verb;
+        EmptyShortcutKeys.Visibility = message.ShowsKeys ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRest.Text = message.Rest;
+        AutomationProperties.SetName(EmptyPanel, $"{message.Title}. {message.Verb}{message.SpokenKeys} {message.Rest}");
     }
+
+    // SpokenKeys is what a screen reader reads for the shown keys: empty while the shortcut is unknown.
+    private readonly record struct EmptyListMessage(string Title, string Verb, bool ShowsKeys, string SpokenKeys, string Rest);
+
+    private static readonly EmptyListMessage OffMessage = new(OffText, string.Empty, ShowsKeys: false, string.Empty, OffStep);
+
+    private EmptyListMessage FirstDictationMessage() =>
+        new(EmptyListText, shortcutVerb, ShowsKeys: true, shortcutLabel is null ? string.Empty : $" {shortcutLabel}", shortcutRest);
 
     internal void Refresh(int selectIndex)
     {

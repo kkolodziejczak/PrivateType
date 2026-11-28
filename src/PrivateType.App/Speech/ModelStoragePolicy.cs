@@ -23,6 +23,11 @@ internal static class ModelStoragePolicy
         if (Directory.Exists(portableDirectory))
             return new ModelStorageLocation(ModelStorageMode.Portable, portableDirectory);
 
+        return ResolveShared(manifest, localAppData);
+    }
+
+    private static ModelStorageLocation ResolveShared(ModelManifest manifest, string? localAppData)
+    {
         if (string.IsNullOrWhiteSpace(localAppData) || !Path.IsPathRooted(localAppData))
             throw new InvalidOperationException("Windows LocalAppData is unavailable. Restore that folder or create the app\\models folder in the extracted release before launch to select portable-local storage.");
 

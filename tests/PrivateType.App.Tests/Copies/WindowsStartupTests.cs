@@ -110,6 +110,23 @@ public sealed class WindowsStartupTests
                 currentExecutablePath: "c:\\apps\\privatetype\\PrivateType.exe"));
     }
 
+    // With the old entry still beside the current one, the running copy takes over only when it is the one registered.
+    [Theory]
+    [InlineData("C:\\Apps\\PrivateType\\PrivateType.exe", true)]
+    [InlineData("C:\\Apps\\PrivateType 1.5.3\\app\\PrivateType.exe", false)]
+    [InlineData(null, false)]
+    public void Weighs_the_registered_copy_when_both_startup_entries_remain(string? registeredExecutablePath, bool claims)
+    {
+        Assert.Equal(
+            claims ? StartupOwnershipDecision.ClaimCurrent : StartupOwnershipDecision.ConfirmCurrent,
+            StartupOwnershipPolicy.Decide(
+                hasPrivateTypeRegistration: true,
+                hasLegacyRegistration: true,
+                registeredExecutablePath,
+                currentIsRelease: true,
+                currentExecutablePath: "C:\\Apps\\PrivateType\\PrivateType.exe"));
+    }
+
     [Theory]
     [InlineData(true, true, true, true)]
     [InlineData(true, true, false, false)]

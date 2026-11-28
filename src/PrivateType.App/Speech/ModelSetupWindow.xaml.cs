@@ -6,6 +6,7 @@ using System.Windows.Navigation;
 using PrivateType.App.Interop;
 using PrivateType.App.Styles;
 using PrivateType.Core.Model;
+using static PrivateType.App.Styles.Visibilities;
 
 namespace PrivateType.App.Speech;
 
@@ -133,18 +134,7 @@ public partial class ModelSetupWindow : Window
     {
         var changed = shownView != view;
         shownView = view;
-        HeadingText.Text = view switch
-        {
-            SetupView.Review => ReviewHeading,
-            SetupView.Downloading => DownloadingHeading,
-            SetupView.Checking => CheckingHeading,
-            _ => failure switch
-            {
-                SetupFailure.CheckFailed => CheckFailedHeading,
-                SetupFailure.DiskFull => DiskFullHeading,
-                _ => FailureHeading
-            }
-        };
+        HeadingText.Text = Heading(view, failure);
         ReviewPane.Visibility = Shown(view == SetupView.Review);
         ProgressPane.Visibility = Shown(view is SetupView.Downloading or SetupView.Checking);
         StoppedPane.Visibility = Shown(view == SetupView.Failed);
@@ -154,20 +144,39 @@ public partial class ModelSetupWindow : Window
         CheckingPanel.Visibility = Shown(view == SetupView.Checking);
         StatusText.Text = failureCause;
         NextStepText.Text = failure == SetupFailure.DiskFull ? DiskFullStep : StartsOverNotice;
-        FooterNoteText.Text = view switch
-        {
-            SetupView.Review => LocalProcessingNote,
-            SetupView.Downloading => QuitStopsDownloadNote,
-            _ => string.Empty
-        };
+        FooterNoteText.Text = FooterNote(view);
         DownloadButton.Visibility = Shown(view == SetupView.Review);
         DownloadAgainButton.Visibility = Shown(view == SetupView.Failed);
         // Alone in the footer, Quit's text ends where a key's face would, so the right edge holds still between steps.
         var quitIsLast = view is SetupView.Downloading or SetupView.Checking;
         QuitButton.Margin = new Thickness(0, 0, quitIsLast ? -QuitButton.Padding.Right : 0, 0);
         ShowDownloadReadiness();
-        if (!changed)
-            return;
+        if (changed)
+            AnnounceNewView(view);
+    }
+
+    private static string Heading(SetupView view, SetupFailure failure) => view switch
+    {
+        SetupView.Review => ReviewHeading,
+        SetupView.Downloading => DownloadingHeading,
+        SetupView.Checking => CheckingHeading,
+        _ => failure switch
+        {
+            SetupFailure.CheckFailed => CheckFailedHeading,
+            SetupFailure.DiskFull => DiskFullHeading,
+            _ => FailureHeading
+        }
+    };
+
+    private static string FooterNote(SetupView view) => view switch
+    {
+        SetupView.Review => LocalProcessingNote,
+        SetupView.Downloading => QuitStopsDownloadNote,
+        _ => string.Empty
+    };
+
+    private void AnnounceNewView(SetupView view)
+    {
         UIElementAutomationPeer.CreatePeerForElement(HeadingText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         // Work under way breathes: the bar while it fills, the words while the file is checked. Nothing moves with animations off.
         if (view == SetupView.Downloading)
@@ -180,7 +189,6 @@ public partial class ModelSetupWindow : Window
             CalmMotion.Still(CheckingText, 1);
     }
 
-    private static Visibility Shown(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     public void CloseAfterSuccess() { completed = true; Close(); }
 

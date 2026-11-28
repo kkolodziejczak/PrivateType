@@ -153,6 +153,23 @@ public sealed class HistoryShortcutTests
         Assert.True(recorder.TakeModifierRelease(HotkeyMessage.KeyUp, VkLeftWindows));
     }
 
+    [Fact]
+    public void Recorder_passes_other_key_ups_and_records_the_same_combination_again_after_its_release()
+    {
+        var recorder = new KeyChordRecorder();
+        var pressed = Pressed(VkControl, VkShift);
+
+        Assert.True(recorder.Handle(HotkeyMessage.KeyDown, VkH, pressed, out _));
+        Assert.False(recorder.Handle(HotkeyMessage.KeyUp, VkShift, pressed, out _));
+        Assert.False(recorder.Handle(HotkeyMessage.KeyUp, VkV, pressed, out _));
+        Assert.True(recorder.Handle(HotkeyMessage.KeyUp, VkH, pressed, out _));
+        Assert.False(recorder.Handle(HotkeyMessage.KeyUp, VkH, pressed, out _));
+        Assert.True(recorder.Handle(HotkeyMessage.KeyDown, VkH, pressed, out var again));
+        Assert.Equal(new KeyChord(true, true, false, false, VkH), again);
+        Assert.False(recorder.Handle(HotkeyMessage.KeyDown, VkControl, pressed, out var modifier));
+        Assert.Null(modifier);
+    }
+
     [Theory]
     [InlineData(0x09)]
     [InlineData(0x1B)]

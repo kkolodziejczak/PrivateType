@@ -11,6 +11,7 @@ using PrivateType.App.Styles;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using Forms = System.Windows.Forms;
+using static PrivateType.App.Styles.Visibilities;
 
 namespace PrivateType.App.Bubble;
 
@@ -316,10 +317,16 @@ public partial class DictationBubble : Window
         if (heldText is null)
             return;
 
-        SetStateLine(copied ? CardMark.Success : CardMark.Failure, copied ? CopiedTitle : CopyFailedTitle, copied ? CopiedDetail : CopyFailedDetail);
-        AnnounceState(copied ? CopiedTitle : CopyFailedTitle);
-        AnnounceMessage(copied ? $"{CopiedTitle}. Press Ctrl+V to paste it." : $"{CopyFailedTitle}: the clipboard is busy. Try again.");
+        var result = copied ? CopiedResult : CopyFailedResult;
+        SetStateLine(result.Mark, result.Title, result.Detail);
+        AnnounceState(result.Title);
+        AnnounceMessage(result.Announcement);
     }
+
+    private readonly record struct CopyResult(CardMark Mark, string Title, string Detail, string Announcement);
+
+    private static readonly CopyResult CopiedResult = new(CardMark.Success, CopiedTitle, CopiedDetail, $"{CopiedTitle}. Press Ctrl+V to paste it.");
+    private static readonly CopyResult CopyFailedResult = new(CardMark.Failure, CopyFailedTitle, CopyFailedDetail, $"{CopyFailedTitle}: the clipboard is busy. Try again.");
 
     // A short notice about a recent dictation handed back: copied instead of pasted, or neither.
     public void ShowNotice(bool succeeded, string title, string message)
@@ -421,17 +428,18 @@ public partial class DictationBubble : Window
     {
         StateWord.Text = title;
         StateDetail.Text = string.IsNullOrEmpty(detail) ? string.Empty : $"  ·  {detail}";
-        StateDot.Visibility = mark == CardMark.Listening ? Visibility.Visible : Visibility.Collapsed;
-        StateRing.Visibility = mark == CardMark.Working ? Visibility.Visible : Visibility.Collapsed;
-        WarningGlyph.Visibility = mark is CardMark.Warning or CardMark.Failure ? Visibility.Visible : Visibility.Collapsed;
+        StateDot.Visibility = Shown(mark == CardMark.Listening);
+        StateRing.Visibility = Shown(mark == CardMark.Working);
+        WarningGlyph.Visibility = Shown(mark is CardMark.Warning or CardMark.Failure);
         WarningGlyph.Foreground = Brush(mark == CardMark.Failure ? "ColorDanger" : "ColorWarning");
-        SuccessGlyph.Visibility = mark == CardMark.Success ? Visibility.Visible : Visibility.Collapsed;
+        SuccessGlyph.Visibility = Shown(mark == CardMark.Success);
         // Work under way breathes; with animations off the ring and the state word say it, still.
         if (mark == CardMark.Working)
             CalmMotion.Breathe(StateRing, full: 1, low: 0.25);
         else
             CalmMotion.Still(StateRing, 1);
     }
+
 
     private void ShowHint(string text)
     {
@@ -515,12 +523,14 @@ public partial class DictationBubble : Window
     private bool IsScreenPointOverIcon(PointInt cursor) =>
         Card.Visibility == Visibility.Visible ? !active && IsScreenPointOver(CardHeader, cursor) : IsScreenPointOver(IconTile, cursor);
 
-    private static bool IsScreenPointOver(FrameworkElement element, PointInt cursor)
-    {
-        if (!element.IsVisible || element.ActualWidth <= 0 || element.ActualHeight <= 0)
-            return false;
+    private static bool IsScreenPointOver(FrameworkElement element, PointInt cursor) =>
+        element.IsVisible && !HasNoArea(element) && Contains(element, cursor);
 
-        var local = element.PointFromScreen(new System.Windows.Point(cursor.X, cursor.Y));
+    private static bool HasNoArea(FrameworkElement element) => element.ActualWidth <= 0 || element.ActualHeight <= 0;
+
+    private static bool Contains(FrameworkElement element, PointInt screenPoint)
+    {
+        var local = element.PointFromScreen(new System.Windows.Point(screenPoint.X, screenPoint.Y));
         return local.X >= 0 && local.X < element.ActualWidth
             && local.Y >= 0 && local.Y < element.ActualHeight;
     }
@@ -644,36 +654,18 @@ public partial class DictationBubble : Window
 
         if (Menu.IsOpen && !dragActive)
         {
-            if (DismissesMenu(true, wParam, IsCursorOverMenu(lParam)))
-                CloseMenu();
+            CloseMenuOnClickOutside(wParam, lParam);
             // Never start a drag from a click that closes or targets the menu.
             return NativeMethods.CallNextHookEx(mouseHook, code, wParam, lParam);
         }
 
-        switch (ClassifyDragHookAction(dragActive, wParam))
-        {
-            case DragHookAction.Start when active || !IsCursorOverIcon(lParam):
-                return NativeMethods.CallNextHookEx(mouseHook, code, wParam, lParam);
-            case DragHookAction.Start:
-                StartDrag(lParam);
-                return 1;
-            case DragHookAction.Recover:
-                // The button-up never reached the hook; a new press ends the stale drag
-                // and passes through untouched.
-                dragActive = false;
-                ReportPosition();
-                break;
-            case DragHookAction.Move:
-                MoveDrag(lParam);
-                break;
-            case DragHookAction.End:
-                dragActive = false;
-                ReportPosition();
-                // We suppressed the matching button-down, so suppress the up too.
-                return 1;
-        }
+        return TrackDrag(wParam, lParam) ? 1 : NativeMethods.CallNextHookEx(mouseHook, code, wParam, lParam);
+    }
 
-        return NativeMethods.CallNextHookEx(mouseHook, code, wParam, lParam);
+    private void CloseMenuOnClickOutside(nint message, nint lParam)
+    {
+        if (DismissesMenu(true, message, IsCursorOverMenu(lParam)))
+            CloseMenu();
     }
 
     internal static bool DismissesMenu(bool menuOpen, nint message, bool overMenu) =>
@@ -682,13 +674,35 @@ public partial class DictationBubble : Window
     private bool IsCursorOverMenu(nint lParam)
     {
         var menu = Menu;
-        if (!menu.IsOpen || PresentationSource.FromVisual(menu) is not HwndSource popup || menu.ActualWidth <= 0 || menu.ActualHeight <= 0)
+        if (!menu.IsOpen || PresentationSource.FromVisual(menu) is not HwndSource popup || HasNoArea(menu))
             return false;
 
         // The menu is its own window and can sit on another monitor than the bubble.
-        var cursor = CursorInWindowSpace(lParam, popup.Handle);
-        var local = menu.PointFromScreen(new System.Windows.Point(cursor.X, cursor.Y));
-        return local.X >= 0 && local.X < menu.ActualWidth && local.Y >= 0 && local.Y < menu.ActualHeight;
+        return Contains(menu, CursorInWindowSpace(lParam, popup.Handle));
+    }
+
+    // True when the mouse event belongs to a drag and must be swallowed.
+    private bool TrackDrag(nint message, nint lParam)
+    {
+        switch (ClassifyDragHookAction(dragActive, message))
+        {
+            case DragHookAction.Start:
+                return TryStartDrag(lParam);
+            case DragHookAction.Recover:
+                // The button-up never reached the hook; a new press ends the stale drag
+                // and passes through untouched.
+                EndDrag();
+                return false;
+            case DragHookAction.Move:
+                MoveDrag(lParam);
+                return false;
+            case DragHookAction.End:
+                EndDrag();
+                // We suppressed the matching button-down, so suppress the up too.
+                return true;
+            default:
+                return false;
+        }
     }
 
     internal static DragHookAction ClassifyDragHookAction(bool dragActive, nint message) =>
@@ -701,13 +715,24 @@ public partial class DictationBubble : Window
             _ => DragHookAction.None
         };
 
-    private void StartDrag(nint lParam)
+    // While dictating the bubble stays put; a press anywhere but the drag handle passes through.
+    private bool TryStartDrag(nint lParam)
     {
+        if (active || !IsCursorOverIcon(lParam))
+            return false;
+
         var handle = new WindowInteropHelper(this).Handle;
         var cursor = CursorInWindowSpace(lParam, handle);
         NativeMethods.GetWindowRect(handle, out var window);
         dragGrabOffset = new PointInt(cursor.X - window.Left, cursor.Y - window.Top);
         dragActive = true;
+        return true;
+    }
+
+    private void EndDrag()
+    {
+        dragActive = false;
+        ReportPosition();
     }
 
     // This app's coordinates do not line up across monitors scaled differently, and Windows alone

@@ -72,18 +72,27 @@ internal sealed class KeyChordRecorder
     public bool Handle(nint message, int key, Func<int, bool> isPressed, out KeyChord? recorded)
     {
         recorded = null;
-        if (HotkeyMessage.IsKeyUp(message) && key == swallowedKey)
-        {
-            swallowedKey = null;
-            return true;
-        }
-
+        if (HotkeyMessage.IsKeyUp(message))
+            return TakeSwallowedKeyUp(key);
         if (!HotkeyMessage.IsKeyDown(message) || IsModifier(key))
             return false;
+        return RecordKeyDown(key, isPressed, out recorded);
+    }
 
+    private bool TakeSwallowedKeyUp(int key)
+    {
+        if (key != swallowedKey)
+            return false;
+        swallowedKey = null;
+        return true;
+    }
+
+    private bool RecordKeyDown(int key, Func<int, bool> isPressed, out KeyChord? recorded)
+    {
+        recorded = null;
         var chord = HeldModifiers.Read(isPressed, key);
         // Plain keys and Shift+key pass through, so Tab moves on and Esc closes Settings.
-        if (!chord.Control && !chord.Alt && !chord.Windows)
+        if (IsPlainOrShiftOnly(chord))
             return false;
         if (swallowedKey == key)
             return true;
@@ -93,6 +102,8 @@ internal sealed class KeyChordRecorder
         recorded = chord;
         return true;
     }
+
+    private static bool IsPlainOrShiftOnly(KeyChord chord) => !chord.Control && !chord.Alt && !chord.Windows;
 
     public bool TakeModifierRelease(nint message, int key) => releaseMask.Take(message, key);
 
