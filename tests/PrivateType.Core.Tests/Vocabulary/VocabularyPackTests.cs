@@ -97,6 +97,14 @@ public sealed class VocabularyPackTests : IDisposable
     }
 
     [Fact]
+    public void Refuses_to_write_the_same_phrase_twice()
+    {
+        var error = Assert.Throws<ArgumentException>(() => VocabularyPackCodec.Serialize(["GitHub", " GitHub "]));
+
+        Assert.StartsWith("A vocabulary pack cannot contain the same phrase twice.", error.Message);
+    }
+
+    [Fact]
     public void Serializes_a_canonical_sorted_indented_array_that_parses_back()
     {
         var json = VocabularyPackCodec.Serialize(["zeta", "Alpha", "Żółw"]);

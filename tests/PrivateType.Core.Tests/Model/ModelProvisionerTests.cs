@@ -8,14 +8,23 @@ public sealed class ModelProvisionerTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), $"private-type-model-provisioner-tests-{Guid.NewGuid():N}");
 
-    [Fact]
-    public async Task Rejects_corrupt_download_and_leaves_no_active_or_partial_model()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rejects_corrupt_download_and_leaves_no_active_or_partial_model(bool corruptModelAlreadyThere)
     {
         // Same length as the expected model, one byte different, so only the hash can tell them apart.
         var manifest = CreateManifest("expected model"u8.ToArray());
         var provisioner = new ModelProvisioner(directory, manifest, new FakeDownloader("expected modem"u8.ToArray()));
+        if (corruptModelAlreadyThere)
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllBytes(provisioner.ModelPath, "corrupt"u8.ToArray());
+        }
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => provisioner.EnsureAvailableAsync(null, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => provisioner.EnsureAvailableAsync(null, CancellationToken.None));
+
+        Assert.Equal("Downloaded model did not match the pinned size and SHA-256 hash.", error.Message);
 
         Assert.False(provisioner.IsAvailable());
         Assert.False(File.Exists(provisioner.ModelPath));

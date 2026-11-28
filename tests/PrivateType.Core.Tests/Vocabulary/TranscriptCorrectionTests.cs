@@ -63,11 +63,108 @@ public sealed class TranscriptCorrectionTests
         Assert.Equal(expected, Corrector([new(phrase)]).Correct(heard));
     }
 
-    // A leading zero is read digit by digit, round thousands have no paired reading, and numbers
-    // of five digits or more are read digit by digit only.
+    [Theory]
+    [InlineData(1, "one")]
+    [InlineData(2, "two")]
+    [InlineData(3, "three")]
+    [InlineData(4, "four")]
+    [InlineData(5, "five")]
+    [InlineData(6, "six")]
+    [InlineData(7, "seven")]
+    [InlineData(8, "eight")]
+    [InlineData(9, "nine")]
+    [InlineData(10, "ten")]
+    [InlineData(10, "one zero")]
+    [InlineData(11, "eleven")]
+    [InlineData(12, "twelve")]
+    [InlineData(13, "thirteen")]
+    [InlineData(14, "fourteen")]
+    [InlineData(15, "fifteen")]
+    [InlineData(16, "sixteen")]
+    [InlineData(17, "seventeen")]
+    [InlineData(18, "eighteen")]
+    [InlineData(19, "nineteen")]
+    [InlineData(20, "twenty")]
+    [InlineData(30, "thirty")]
+    [InlineData(40, "forty")]
+    [InlineData(50, "fifty")]
+    [InlineData(60, "sixty")]
+    [InlineData(70, "seventy")]
+    [InlineData(80, "eighty")]
+    [InlineData(90, "ninety")]
+    [InlineData(100, "one hundred")]
+    [InlineData(310, "three ten")]
+    [InlineData(1000, "one thousand")]
+    [InlineData(1100, "one thousand one hundred")]
+    [InlineData(1984, "nineteen eighty four")]
+    [InlineData(2005, "twenty oh five")]
+    public void Every_english_number_word_becomes_the_number(int number, string spoken)
+    {
+        Assert.Equal($"take Route {number}", Corrector([new($"Route {number}")]).Correct($"take route {spoken}"));
+    }
+
+    [Theory]
+    [InlineData(1, "jeden")]
+    [InlineData(2, "dwa")]
+    [InlineData(3, "trzy")]
+    [InlineData(4, "cztery")]
+    [InlineData(5, "pięć")]
+    [InlineData(6, "sześć")]
+    [InlineData(7, "siedem")]
+    [InlineData(8, "osiem")]
+    [InlineData(9, "dziewięć")]
+    [InlineData(10, "dziesięć")]
+    [InlineData(10, "jeden zero")]
+    [InlineData(11, "jedenaście")]
+    [InlineData(12, "dwanaście")]
+    [InlineData(13, "trzynaście")]
+    [InlineData(14, "czternaście")]
+    [InlineData(15, "piętnaście")]
+    [InlineData(16, "szesnaście")]
+    [InlineData(17, "siedemnaście")]
+    [InlineData(18, "osiemnaście")]
+    [InlineData(19, "dziewiętnaście")]
+    [InlineData(20, "dwadzieścia")]
+    [InlineData(30, "trzydzieści")]
+    [InlineData(40, "czterdzieści")]
+    [InlineData(50, "pięćdziesiąt")]
+    [InlineData(60, "sześćdziesiąt")]
+    [InlineData(70, "siedemdziesiąt")]
+    [InlineData(80, "osiemdziesiąt")]
+    [InlineData(90, "dziewięćdziesiąt")]
+    [InlineData(100, "sto")]
+    [InlineData(200, "dwieście")]
+    [InlineData(300, "trzysta")]
+    [InlineData(400, "czterysta")]
+    [InlineData(500, "pięćset")]
+    [InlineData(600, "sześćset")]
+    [InlineData(700, "siedemset")]
+    [InlineData(800, "osiemset")]
+    [InlineData(900, "dziewięćset")]
+    public void Every_polish_number_word_becomes_the_number(int number, string spoken)
+    {
+        Assert.Equal($"wpisz Kod {number}", Corrector([new($"Kod {number}")]).Correct($"wpisz kod {spoken}"));
+    }
+
+    [Theory]
+    [InlineData("ABCDE", "a be ce de e")]
+    [InlineData("FGHIJ", "ef gie ha i jot")]
+    [InlineData("KLMNO", "ka el em en o")]
+    [InlineData("PQRST", "pe ku er es te")]
+    [InlineData("UVWXY", "u fau wu iks igrek")]
+    [InlineData("Plan Z", "plan zet")]
+    public void Every_letter_spelled_out_in_polish_becomes_the_acronym(string phrase, string spoken)
+    {
+        Assert.Equal($"to {phrase}", Corrector([new(phrase)]).Correct($"to {spoken}"));
+    }
+
+    // A leading zero is read digit by digit, round thousands have no paired reading, numbers of five
+    // digits or more are read digit by digit only, and "oh" for zero is English only.
     [Theory]
     [InlineData("Agent 007", "agent seven")]
     [InlineData("Year 2000", "year twenty hundred")]
+    [InlineData("Model 1000", "model ten hundred")]
+    [InlineData("Kod 10", "kod jeden oh")]
     [InlineData("Zip 12345", "zip twelve thousand three hundred forty five")]
     public void Readings_that_numbers_never_have_are_left_alone(string phrase, string heard)
     {
@@ -80,6 +177,7 @@ public sealed class TranscriptCorrectionTests
         var corrector = Corrector([new("ABCDEF"), new("X")]);
 
         Assert.Equal("a b c d e f and x", corrector.Correct("a b c d e f and x"));
+        Assert.Equal("say ABCDE", Corrector([new("ABCDE")]).Correct("say a b c d e"));
         Assert.Equal("say API", Corrector([new("API")]).Correct("say a pe i"));
     }
 
@@ -89,6 +187,14 @@ public sealed class TranscriptCorrectionTests
         Assert.Equal("open Visual Studio Code", Corrector([new("Visual Studio"), new("Visual Studio Code")]).Correct("open visual studio code"));
         Assert.Equal("3D printing", Corrector([new("3D printing"), new("3-D printing")]).Correct("three d printing"));
         Assert.Equal("3-D printing", Corrector([new("3-D printing"), new("3D printing")]).Correct("three d printing"));
+        // A phrase written as its own spoken form does not beat an earlier phrase it reads like.
+        Assert.Equal("3D printing", Corrector([new("3D printing"), new("Three D Printing")]).Correct("three d printing"));
+    }
+
+    [Fact]
+    public void A_phrase_without_letters_or_digits_rewrites_nothing()
+    {
+        Assert.Equal("c ++ code", Corrector([new("++")]).Correct("c ++ code"));
     }
 
     [Fact]
@@ -128,9 +234,9 @@ public sealed class TranscriptCorrectionTests
     [Fact]
     public void Capitalization_is_fixed_only_for_multi_word_or_mixed_case_phrases()
     {
-        var corrector = Corrector([new("Visual Studio"), new("PostgreSQL"), new("Kubernetes")]);
+        var corrector = Corrector([new("Visual studio"), new("PostgreSQL"), new("Kubernetes")]);
 
-        Assert.Equal("open Visual Studio with PostgreSQL on kubernetes", corrector.Correct("open visual studio with postgresql on kubernetes"));
+        Assert.Equal("open Visual studio with PostgreSQL on kubernetes", corrector.Correct("open visual studio with postgresql on kubernetes"));
     }
 
     [Fact]
@@ -166,7 +272,7 @@ public sealed class TranscriptCorrectionTests
     [Fact]
     public void An_empty_corrector_returns_the_text_unchanged()
     {
-        Assert.Equal("anything at all", TranscriptCorrector.Empty.Correct("anything at all"));
+        Assert.Equal(" anything at all ", TranscriptCorrector.Empty.Correct(" anything at all "));
     }
 
     [Fact]

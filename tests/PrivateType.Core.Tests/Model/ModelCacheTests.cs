@@ -188,6 +188,33 @@ public sealed class ModelCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_request_neither_waits_for_the_cache_nor_downloads()
+    {
+        var payload = "verified synthetic model"u8.ToArray();
+        var manifest = CreateManifest(payload);
+        var coordinator = new ModelCacheCoordinator(directory, manifest, TimeSpan.FromSeconds(2));
+        var downloader = new CountingDownloader(payload);
+        var provisioner = new ModelProvisioner(directory, manifest, downloader);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => coordinator.AcquireAsync(new CancellationToken(canceled: true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provisioner.EnsureAvailableAsync(null, new CancellationToken(canceled: true)));
+
+        Assert.Equal(0, downloader.CallCount);
+        Assert.False(provisioner.IsAvailable());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Rejects_a_wait_timeout_that_is_not_positive(int milliseconds)
+    {
+        var manifest = CreateManifest("verified synthetic model"u8.ToArray());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ModelCacheCoordinator(directory, manifest, TimeSpan.FromMilliseconds(milliseconds)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ModelProvisioner(directory, manifest, new CountingDownloader([]), TimeSpan.FromMilliseconds(milliseconds)));
+    }
+
+    [Fact]
     public async Task Acquires_a_persistent_read_only_lock_sentinel()
     {
         var payload = "verified synthetic model"u8.ToArray();

@@ -54,21 +54,198 @@ public sealed class DictationSessionTests
         Assert.Equal(DictationState.Ready, session.State);
     }
 
-    [Fact]
-    public async Task Publishes_a_non_modal_cancellation_message_when_the_target_changes()
+    [Theory]
+    [InlineData(TargetEligibility.Changed, "Text not inserted: the active window changed.")]
+    [InlineData(TargetEligibility.Ineligible, "Text not inserted: the window does not accept input from PrivateType.")]
+    [InlineData(TargetEligibility.Invalid, "Text not inserted: the original window is no longer available.")]
+    public async Task Publishes_a_non_modal_cancellation_message_when_the_target_is_not_eligible(TargetEligibility eligibility, string message)
     {
         var recognizer = new FakeRecognizer();
         recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", IsFinal: true));
         var presentations = new List<DictationPresentation>();
-        await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(TargetEligibility.Changed), new FakeInjector());
+        await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(eligibility), new FakeInjector());
         session.PresentationChanged += presentations.Add;
 
         await session.StartAsync();
         await session.StopAsync();
 
-        Assert.Contains(presentations, presentation => presentation.Message == "Text not inserted: the active window changed.");
         // The notice carries the cause and the whole text, so the bubble can show and copy it.
-        Assert.Contains(presentations, presentation => presentation.NotInserted == TargetEligibility.Changed && presentation.ProvisionalText == "bezpieczny tekst");
+        Assert.Contains(presentations, presentation =>
+            presentation.Message == message && presentation.NotInserted == eligibility && presentation.ProvisionalText == "bezpieczny tekst");
+    }
+
+    [Fact]
+    public async Task Inserts_the_recognized_text_when_the_correction_returns_nothing()
+    {
+        var recognizer = new FakeRecognizer();
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", IsFinal: true));
+        var injector = new FakeInjector();
+        await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
+            injector, TimeSpan.FromSeconds(1), correctText: _ => string.Empty);
+
+        await session.StartAsync();
+        await session.StopAsync();
+
+        Assert.Equal(["synthetic sentence"], injector.Texts);
+    }
+
+    [Fact]
+    public async Task Shows_the_preview_while_recording_and_clears_it_once_the_final_text_arrives()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer();
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("Ala ma kota", IsFinal: true));
+        await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector());
+        var presentations = new System.Collections.Concurrent.ConcurrentQueue<DictationPresentation>();
+        session.PresentationChanged += presentations.Enqueue;
+        var preview = NextPresentation(session, presentation => presentation.ProvisionalText == "Ala ma");
+
+        await session.StartAsync();
+        await capture.EmitAsync(TestAudio.Tone(1_000));
+        recognizer.Preview("Ala ma");
+
+        var shown = await preview.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(DictationState.Recording, shown.State);
+        Assert.True(shown.AudioLevel > 0);
+        Assert.Equal("", presentations.First().ProvisionalText);
+
+        await session.StopAsync();
+
+        var afterPreview = presentations.Reverse().TakeWhile(presentation => presentation.ProvisionalText != "Ala ma").Reverse().ToArray();
+        Assert.Equal([DictationState.Finalizing, DictationState.Ready], afterPreview.Select(presentation => presentation.State));
+        Assert.All(afterPreview, presentation => Assert.Equal("", presentation.ProvisionalText));
+    }
+
+    [Fact]
+    public async Task Cannot_be_started_twice()
+    {
+        await using var session = CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        await session.StartAsync();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.StartAsync());
+
+        Assert.Equal("A dictation session can be started only once.", error.Message);
+    }
+
+    [Fact]
+    public async Task A_microphone_that_fails_to_start_fails_the_start_and_shows_why()
+    {
+        var failure = new InvalidOperationException("microphone unavailable");
+        await using var session = CreateSession(new FakeCapture { StartFailure = failure }, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        var error = NextPresentation(session, presentation => presentation.State == DictationState.Error);
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => session.StartAsync()));
+
+        Assert.Equal("microphone unavailable", (await error.WaitAsync(TimeSpan.FromSeconds(1))).Message);
+    }
+
+    [Fact]
+    public async Task Stopping_finishes_the_dictation_once_and_only_after_it_started()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer();
+        var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector());
+
+        await session.StopAsync();
+        Assert.False(capture.Stopped);
+        Assert.Empty(recognizer.Calls);
+
+        await session.StartAsync();
+        await session.StopAsync();
+        await session.StopAsync();
+        await session.DisposeAsync();
+
+        Assert.Equal(["complete", "dispose"], recognizer.Calls);
+    }
+
+    [Fact]
+    public async Task Disposing_a_dictation_still_recording_stops_the_microphone_and_inserts_nothing()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer();
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("never inserted", IsFinal: true));
+        var injector = new FakeInjector();
+        var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), injector);
+        await session.StartAsync();
+
+        await session.DisposeAsync();
+
+        Assert.True(capture.Stopped);
+        Assert.True(capture.Disposed);
+        Assert.True(recognizer.Disposed);
+        Assert.Empty(injector.Texts);
+    }
+
+    [Fact]
+    public async Task A_capture_fault_shows_the_error_at_once_frees_the_recognizer_and_takes_no_more_audio()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer { BlockPushUntilCancellation = true };
+        // Long enough that only cancelling the stalled push, not the deadline, can free the recognizer in time.
+        await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector(), TimeSpan.FromSeconds(30));
+        bool? microphoneStoppedBeforeError = null;
+        session.PresentationChanged += presentation =>
+        {
+            if (presentation.State == DictationState.Error)
+                microphoneStoppedBeforeError ??= capture.Stopped;
+        };
+        var error = NextPresentation(session, presentation => presentation.State == DictationState.Error);
+
+        await session.StartAsync();
+        await capture.EmitAsync(TestAudio.Tone(1_000));
+        await recognizer.PushStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        capture.Fail(new InvalidOperationException("microphone failed"));
+
+        Assert.Equal("microphone failed", (await error.WaitAsync(TimeSpan.FromSeconds(1))).Message);
+        Assert.False(microphoneStoppedBeforeError);
+        await recognizer.DisposedSignal.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(capture.Stopped);
+
+        var recorded = session.RecordedDuration;
+        var meters = 0;
+        session.AudioMeterChanged += _ => meters++;
+        await capture.EmitAsync(TestAudio.Tone(1_000));
+        Assert.Equal(recorded, session.RecordedDuration);
+        Assert.Equal(0, meters);
+    }
+
+    [Fact]
+    public async Task A_recognizer_that_rejects_audio_ends_the_dictation_with_its_error_without_a_release()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer { PushFailure = new InvalidOperationException("recognizer rejected audio") };
+        await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector());
+        var error = NextPresentation(session, presentation => presentation.State == DictationState.Error);
+
+        await session.StartAsync();
+        await capture.EmitAsync(1, 2, 3);
+
+        Assert.Equal("recognizer rejected audio", (await error.WaitAsync(TimeSpan.FromSeconds(1))).Message);
+        await capture.DisposedSignal.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.True(capture.Stopped);
+    }
+
+    [Fact]
+    public async Task A_microphone_failing_as_the_shortcut_is_released_plays_no_cue_and_teaches_no_timing()
+    {
+        var capture = new FakeCapture();
+        await using var session = CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        session.PresentationChanged += presentation =>
+        {
+            if (presentation.State == DictationState.Finalizing)
+                capture.Fail(new InvalidOperationException("microphone failed"));
+        };
+        var started = 0;
+        var completed = 0;
+        session.FinalizingStarted += _ => started++;
+        session.FinalizingCompleted += (_, _) => completed++;
+
+        await session.StartAsync();
+        await session.StopAsync();
+
+        Assert.Equal(DictationState.Error, session.State);
+        Assert.Equal(0, started);
+        Assert.Equal(0, completed);
     }
 
     [Fact]
@@ -480,6 +657,124 @@ public sealed class DictationSessionTests
 
         Assert.Equal(TimeSpan.FromSeconds(1), session.RecordedDuration);
         Assert.Equal(DictationSession.PcmBytesPerSecond, recognizer.ReceivedPcmBytes);
+    }
+
+    [Fact]
+    public async Task A_session_fault_during_a_hold_frees_the_coordinator_and_the_next_hold_starts_afresh()
+    {
+        var firstCapture = new FakeCapture();
+        var nextCapture = new FakeCapture();
+        var sessions = new Queue<DictationSession>(
+        [
+            CreateSession(firstCapture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()),
+            CreateSession(nextCapture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector())
+        ]);
+        await using var coordinator = new DictationSessionCoordinator(sessions.Dequeue);
+        await coordinator.HoldAsync();
+
+        firstCapture.Fail(new InvalidOperationException("capture failed"));
+
+        // Idle before the shortcut is released, so the model can be freed after a failure.
+        await coordinator.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.True(firstCapture.Disposed);
+        await coordinator.ReleaseAsync();
+        await coordinator.HoldAsync();
+        Assert.True(nextCapture.Started);
+        Assert.True(coordinator.IsRecording);
+    }
+
+    [Fact]
+    public async Task Holding_again_while_already_holding_keeps_the_one_dictation()
+    {
+        var created = 0;
+        await using var coordinator = new DictationSessionCoordinator(() =>
+        {
+            created++;
+            return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        });
+
+        await coordinator.HoldAsync();
+        await coordinator.HoldAsync();
+
+        Assert.Equal(1, created);
+    }
+
+    [Fact]
+    public async Task A_new_hold_reports_recording_only_once_its_own_dictation_records()
+    {
+        var firstRecognizer = new FakeRecognizer
+        {
+            CompleteGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        var sessions = new Queue<DictationSession>(
+        [
+            CreateSession(new FakeCapture(), firstRecognizer, new FakeForegroundTarget(), new FakeInjector()),
+            CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector())
+        ]);
+        await using var coordinator = new DictationSessionCoordinator(sessions.Dequeue);
+        await coordinator.HoldAsync();
+
+        var release = coordinator.ReleaseAsync();
+        var nextHold = coordinator.HoldAsync();
+        await firstRecognizer.CompleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
+
+        // The shortcut is down again, but the earlier dictation is still finishing.
+        Assert.False(coordinator.IsRecording);
+        firstRecognizer.CompleteGate.SetResult();
+        await release.WaitAsync(TimeSpan.FromSeconds(1));
+        await nextHold.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.True(coordinator.IsRecording);
+    }
+
+    [Fact]
+    public async Task Waiting_for_idle_while_a_hold_is_starting_ends_once_that_dictation_is_released()
+    {
+        var factoryEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factoryGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var coordinator = new DictationSessionCoordinator(() =>
+        {
+            factoryEntered.SetResult();
+            factoryGate.Task.Wait();
+            return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        });
+
+        var hold = coordinator.HoldAsync();
+        await factoryEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        var idle = coordinator.WhenIdleAsync();
+        factoryGate.SetResult();
+        await hold.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.False(idle.IsCompleted);
+
+        await coordinator.ReleaseAsync();
+        await idle.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Disposing_ends_the_held_dictation_and_refuses_new_holds()
+    {
+        var capture = new FakeCapture();
+        var coordinator = new DictationSessionCoordinator(() =>
+            CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()));
+        await coordinator.HoldAsync();
+
+        await coordinator.DisposeAsync();
+
+        Assert.True(capture.Disposed);
+        Assert.False(coordinator.IsRecording);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => coordinator.HoldAsync());
+        await coordinator.ReleaseAsync();
+        await coordinator.DisposeAsync();
+    }
+
+    private static Task<DictationPresentation> NextPresentation(DictationSession session, Func<DictationPresentation, bool> match)
+    {
+        var shown = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.PresentationChanged += presentation =>
+        {
+            if (match(presentation))
+                shown.TrySetResult(presentation);
+        };
+        return shown.Task;
     }
 
     private static DictationSession CreateSession(

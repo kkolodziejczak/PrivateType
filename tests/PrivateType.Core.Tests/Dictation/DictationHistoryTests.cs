@@ -121,6 +121,37 @@ public sealed class DictationHistoryTests
     }
 
     [Fact]
+    public void Keeps_an_entry_exactly_as_old_as_the_retention()
+    {
+        var history = new DictationHistory(clock) { Retention = DictationHistoryRetentions.OneHour };
+        history.Add(new FinalizedDictation("an hour old"));
+
+        clock.Advance(TimeSpan.FromHours(1));
+
+        Assert.Equal(["an hour old"], history.Snapshot().Select(entry => entry.Text));
+    }
+
+    // The history window refreshes on Changed, so it must hear about every addition and expiry.
+    [Fact]
+    public void Reports_an_addition_and_an_expiry_but_not_a_prune_that_drops_nothing()
+    {
+        var history = new DictationHistory(clock) { Retention = DictationHistoryRetentions.FifteenMinutes };
+        var changes = 0;
+        history.Changed += () => changes++;
+
+        history.Add(new FinalizedDictation("expires"));
+        Assert.Equal(1, changes);
+
+        history.Prune();
+        Assert.Equal(1, changes);
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        history.Prune();
+        Assert.Equal(2, changes);
+        Assert.Empty(history.Snapshot());
+    }
+
+    [Fact]
     public void Rejects_an_unknown_retention()
     {
         var history = new DictationHistory(clock);

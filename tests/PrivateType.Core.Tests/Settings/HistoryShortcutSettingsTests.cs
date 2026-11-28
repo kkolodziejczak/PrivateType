@@ -71,6 +71,27 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
         Assert.Equal(error, HistoryShortcutRules.Validate(null, DictationKeys.Default));
     }
 
+    [Theory]
+    [InlineData(0x2F, false, "VK-2F")]
+    [InlineData(0x30, true, "0")]
+    [InlineData(0x39, true, "9")]
+    [InlineData(0x3A, false, "VK-3A")]
+    [InlineData(0x40, false, "VK-40")]
+    [InlineData(0x41, true, "A")]
+    [InlineData(0x5A, true, "Z")]
+    [InlineData(0x5B, false, "VK-5B")]
+    [InlineData(0x6F, false, "VK-6F")]
+    [InlineData(0x70, true, "F1")]
+    [InlineData(0x87, true, "F24")]
+    [InlineData(0x88, false, "VK-88")]
+    public void Accepts_and_names_only_letters_numbers_and_function_keys(int key, bool accepted, string keyLabel)
+    {
+        var chord = new KeyChord(Control: false, Shift: true, Alt: false, Windows: true, key);
+
+        Assert.Equal(accepted, HistoryShortcutRules.Validate(chord, DictationKeys.Default) is null);
+        Assert.Equal($"Win+Shift+{keyLabel}", chord.Label);
+    }
+
     [Fact]
     public void Refuses_the_exact_combination_of_the_dictation_shortcut()
     {

@@ -58,7 +58,7 @@ public sealed class PortableSettingsStoreTests : IDisposable
 
         Assert.True(loaded.Unreadable);
         Assert.Equal(PortableSettings.Default, loaded.Settings);
-        Assert.NotNull(loaded.Warning);
+        Assert.Equal("Saved settings could not be read; safe defaults were restored.", loaded.Warning);
     }
 
     [Fact]

@@ -122,16 +122,77 @@ public sealed class SettingsMigrationTests : IDisposable
     [Fact]
     public void Saving_a_schema_one_file_leaves_its_shortcuts_readable_by_one_six()
     {
-        var store = Write("""{ "MicrophoneId": "default", "Shortcuts": [{ "Language": 1, "VirtualKey": 69 }, { "Language": 0, "VirtualKey": 84 }, { "Language": 9, "VirtualKey": 65 }] }""");
+        var store = Write("""
+            { "MicrophoneId": "default", "Shortcuts": [
+              { "Language": 1, "VirtualKey": 69 }, { "Language": 0, "VirtualKey": 84 }, { "Language": 2, "VirtualKey": 65 },
+              { "Language": 3, "VirtualKey": 66 }, { "Language": 9, "VirtualKey": 67 }] }
+            """);
         var loaded = store.Load();
 
         store.Save(loaded.Settings);
 
         Assert.Equal(69, loaded.Settings.DictationKey);
         var shortcuts = JsonNode.Parse(File.ReadAllText(store.SettingsPath))!["Shortcuts"]!.AsArray();
-        Assert.Equal(["en-US", "pl-PL", ""], shortcuts.Select(shortcut => shortcut!["LocaleCode"]!.GetValue<string>()));
+        Assert.Equal(["en-US", "pl-PL", "auto", "", ""], shortcuts.Select(shortcut => shortcut!["LocaleCode"]!.GetValue<string>()));
         Assert.All(shortcuts, shortcut => Assert.False(shortcut!.AsObject().ContainsKey("Language")));
-        Assert.Equal([69, 84, 65], shortcuts.Select(shortcut => shortcut!["VirtualKey"]!.GetValue<int>()));
+        Assert.Equal([69, 84, 65, 66, 67], shortcuts.Select(shortcut => shortcut!["VirtualKey"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public void Saving_a_one_six_file_leaves_its_shortcuts_exactly_as_they_were()
+    {
+        var shortcuts = """[{ "LocaleCode": "pl-PL", "VirtualKey": 84 }, { "LocaleCode": "en-US", "VirtualKey": 69 }]""";
+        var store = Write($$"""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": {{shortcuts}} }""");
+
+        store.Save(store.Load().Settings);
+
+        var saved = JsonNode.Parse(File.ReadAllText(store.SettingsPath))!["Shortcuts"]!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(shortcuts), saved), saved.ToJsonString());
+    }
+
+    // A file already in the 2.0 shape is read as saved: the 1.x fields beside it are only for older copies.
+    [Fact]
+    public void A_current_file_is_not_converted_again_from_the_one_x_fields()
+    {
+        var result = Write("""
+            {
+              "SchemaVersion": 3,
+              "MicrophoneId": "default",
+              "Shortcuts": [{ "LocaleCode": "en-US", "VirtualKey": 69 }],
+              "Vocabulary": [{ "Phrase": "Kubernetes", "Scope": "shared" }],
+              "VocabularyPacks": [{ "Name": "Work", "Scope": "en", "IsEnabled": true, "Phrases": ["GitHub"] }],
+              "VocabularyCorrections": [{ "Heard": "three d", "Phrase": "3D", "Scope": "en" }]
+            }
+            """).Load();
+
+        Assert.Null(result.Warning);
+        Assert.Equal(PortableSettings.Default.DictationKey, result.Settings.DictationKey);
+        Assert.Empty(result.Settings.Vocabulary);
+        Assert.Empty(result.Settings.VocabularyPacks);
+        Assert.Empty(result.Settings.VocabularyCorrections);
+    }
+
+    [Fact]
+    public void An_older_file_that_already_has_the_new_fields_keeps_them()
+    {
+        var result = Write("""
+            {
+              "SchemaVersion": 2,
+              "MicrophoneId": "default",
+              "Phrases": [{ "Phrase": "Wrocław" }],
+              "Vocabulary": [{ "Phrase": "Kubernetes", "Scope": "shared" }],
+              "PhrasePacks": [{ "Name": "Home", "IsEnabled": false, "Phrases": ["Fusion 360"] }],
+              "VocabularyPacks": [{ "Name": "Work", "Scope": "en", "IsEnabled": true, "Phrases": ["GitHub"] }],
+              "Corrections": [{ "Heard": "free the", "Phrase": "3-D" }],
+              "VocabularyCorrections": [{ "Heard": "three d", "Phrase": "3D", "Scope": "en" }]
+            }
+            """).Load();
+
+        Assert.Null(result.Warning);
+        Assert.Equal(PortableSettingsMigration.CurrentSchemaVersion, result.Settings.SchemaVersion);
+        Assert.Equal([new VocabularyEntry("Wrocław")], result.Settings.Vocabulary);
+        Assert.Equal("Home", Assert.Single(result.Settings.VocabularyPacks).Name);
+        Assert.Equal([new VocabularyCorrection("free the", "3-D")], result.Settings.VocabularyCorrections);
     }
 
     // 1.x accepts only its own device values and resets anything else, so a named graphics adapter is

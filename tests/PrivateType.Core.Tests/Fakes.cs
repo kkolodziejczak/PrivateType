@@ -76,6 +76,7 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
     public TaskCompletionSource? CompleteGate { get; set; }
     public TimeSpan CompletionDelay { get; set; }
     public Exception? StartFailure { get; set; }
+    public Exception? PushFailure { get; set; }
     private readonly List<string> calls = [];
 
     // Pushes ("push 1,2,3"), "complete" and "dispose", in the order they began.
@@ -108,6 +109,8 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
             calls.Add($"push {string.Join(',', pcm16KhzMono.ToArray())}");
         }
         PushStarted.TrySetResult();
+        if (PushFailure is not null)
+            throw PushFailure;
         if (first && FirstPushGate is not null)
             await FirstPushGate.Task.WaitAsync(cancellationToken);
         if (BlockPushUntilCancellation)
@@ -132,6 +135,12 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
     {
         await foreach (var update in updates.Reader.ReadAllAsync(cancellationToken))
             yield return update;
+    }
+
+    // A preview of the audio held so far, as a recognizer sends while the user is still speaking.
+    public void Preview(string text)
+    {
+        updates.Writer.TryWrite(new TranscriptUpdate(text, IsFinal: false));
     }
 
     public void Fail(Exception exception)

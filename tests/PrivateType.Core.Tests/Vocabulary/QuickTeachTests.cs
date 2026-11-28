@@ -147,6 +147,19 @@ public sealed class QuickTeachTests
         Assert.True(fixes.TryAdd(new TeachFix(4, 6, new VocabularyEntry("other"))));
     }
 
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public void Fix_list_marks_every_word_of_a_fix_from_its_first_to_its_last(int word, bool fixedWord)
+    {
+        var fixes = new TeachFixList();
+        fixes.TryAdd(new TeachFix(3, 5, new VocabularyEntry("MVVM")));
+
+        Assert.Equal(fixedWord, fixes.Covers(word));
+    }
+
     [Fact]
     public void Fix_list_saves_a_repeated_phrase_once()
     {
