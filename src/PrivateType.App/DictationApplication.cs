@@ -56,8 +56,6 @@ internal sealed class DictationApplication : IDisposable
     private DateTimeOffset cancellationVisibleUntil;
     private long dictationSequence;
     private PortableSettingsStore? settingsStore;
-    private readonly ModelStorageLocation modelStorage = ModelStoragePolicy.Resolve(ParakeetModel.Manifest);
-    private readonly ModelProvisioner modelProvisioner;
     private PortableSettings settings = PortableSettings.Default;
     private CancellationTokenSource? provisioningCancellation;
     private string? modelPath;
@@ -76,7 +74,6 @@ internal sealed class DictationApplication : IDisposable
 
     public DictationApplication()
     {
-        modelProvisioner = new ModelProvisioner(modelStorage.Directory, ParakeetModel.Manifest, downloader);
         runtime = new ParakeetEngine((eventName, error, details) => RecordDiagnostic(eventName, error, details));
         modelLoad = new PendingModelLoad(LoadEngineAsync, () => runtime.IsReady && runtime.LoadedDevicePreference == settings.ModelDevice);
         sessions = new DictationSessionCoordinator(CreateSession);
@@ -257,10 +254,13 @@ internal sealed class DictationApplication : IDisposable
             if (!microphones.Any(microphone => microphone.Id == settings.MicrophoneId))
                 trayIcon.ShowBalloonTip(5000, "PrivateType", "The saved microphone is unavailable; the system default will be used until you choose another microphone.", Forms.ToolTipIcon.Warning);
 
+            // Resolved here, so a model folder that can't be used shows as a setup error.
+            var modelStorage = ModelStoragePolicy.Resolve(ParakeetModel.Manifest);
+            var modelProvisioner = new ModelProvisioner(modelStorage.Directory, ParakeetModel.Manifest, downloader);
             if (modelProvisioner.IsAvailable())
                 await ConfigureReadyAsync(modelProvisioner.ModelPath);
             else
-                ShowModelSetup();
+                ShowModelSetup(modelStorage, modelProvisioner);
         }
         catch (Exception exception)
         {
@@ -279,6 +279,7 @@ internal sealed class DictationApplication : IDisposable
                 return;
             if (new ImportSettingsPromptWindow(copy).ShowDialog() != true)
             {
+                store.Save(PortableSettings.Default);
                 RecordDiagnostic("settings.import.declined");
                 return;
             }
@@ -295,23 +296,31 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    // The status shows as the first tray menu item and in the tray icon's tooltip.
+    // The status shows as the first tray menu item and in the tray icon's tooltip. While another program
+    // holds the dictation shortcut, that is what they say instead.
     private void SetStatus(string status)
     {
-        statusItem.Text = status;
-        trayIcon.Text = $"PrivateType — {status}";
+        this.status = status;
+        var shown = shortcutUnavailable ? ShortcutUnavailableStatus : status;
+        statusItem.Text = shown;
+        trayIcon.Text = $"PrivateType — {shown}";
     }
 
-    private void ShowModelSetup()
+    private string status = "Starting…";
+    // Another program held the dictation shortcut when it was last reserved.
+    private bool shortcutUnavailable;
+    internal const string ShortcutUnavailableStatus = "Shortcut in use — choose another in Settings";
+
+    private void ShowModelSetup(ModelStorageLocation modelStorage, ModelProvisioner modelProvisioner)
     {
         SetStatus("Model setup required");
         var window = new ModelSetupWindow(modelStorage.Mode);
-        window.DownloadRequested += () => _ = ProvisionModelAsync(window);
+        window.DownloadRequested += () => _ = ProvisionModelAsync(window, modelStorage, modelProvisioner);
         window.CancelRequested += () => Wpf.Application.Current.Shutdown();
         window.Show();
     }
 
-    private async Task ProvisionModelAsync(ModelSetupWindow window)
+    private async Task ProvisionModelAsync(ModelSetupWindow window, ModelStorageLocation modelStorage, ModelProvisioner modelProvisioner)
     {
         if (settingsStore is null || provisioningCancellation is not null)
             return;
@@ -413,7 +422,9 @@ internal sealed class DictationApplication : IDisposable
         this.modelPath = modelPath;
         hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
         ApplyHistorySettings();
-        hotkey.Start(DictationHotkey.Dictation(settings.DictationKey));
+        shortcutUnavailable = !hotkey.Start(DictationHotkey.Dictation(settings.DictationKey));
+        if (shortcutUnavailable)
+            ReportShortcutUnavailable();
         settingsItem.Enabled = true;
         vocabularyItem.Enabled = true;
         SetStatus($"{ReadyStatus} — loading local model");
@@ -470,6 +481,7 @@ internal sealed class DictationApplication : IDisposable
             RestoreHotkey();
             return;
         }
+        shortcutUnavailable = false;
 
         var startupUpdate = StartupPreferencePolicy.DecideUpdate(settings.StartWithWindows, newSettings.StartWithWindows);
         try
@@ -542,8 +554,16 @@ internal sealed class DictationApplication : IDisposable
 
     private void RestoreHotkey()
     {
-        if (!hotkey.Resume(DictationHotkey.Dictation(settings.DictationKey)))
-            ShowStartupFailure("The dictation shortcut could not be registered again after closing Settings.");
+        shortcutUnavailable = !hotkey.Resume(DictationHotkey.Dictation(settings.DictationKey));
+        if (shortcutUnavailable)
+            ReportShortcutUnavailable();
+        SetStatus(status);
+    }
+
+    private void ReportShortcutUnavailable()
+    {
+        RecordDiagnostic("shortcut.unavailable");
+        trayIcon.ShowBalloonTip(5000, "PrivateType", ShortcutHook.NoAvailableShortcutMessage, Forms.ToolTipIcon.Warning);
     }
 
     // From Settings it opens over Settings; from the bubble it opens on its own.
@@ -1078,7 +1098,7 @@ internal sealed class DictationApplication : IDisposable
             return;
         }
 
-        if (!modelLoad.IsLoaded)
+        if (!runtime.IsReady)
             return;
 
         modelIdleTimer.Interval = TimeSpan.FromMinutes(settings.ModelIdleTimeoutMinutes);

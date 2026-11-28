@@ -8,7 +8,7 @@ namespace PrivateType.App.Hotkeys;
 
 internal sealed class ShortcutHook : IDisposable
 {
-    internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, then try again.";
+    internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, or choose another shortcut in Settings.";
 
     private readonly NativeMethods.HookProc callback;
     private nint hook;
@@ -56,17 +56,15 @@ internal sealed class ShortcutHook : IDisposable
 
     private bool toggleMode;
 
-    public void Start(HotkeyDefinition hotkey)
+    // False when another program holds the shortcut: the hook still runs, and a later Resume can take another one.
+    public bool Start(HotkeyDefinition hotkey)
     {
-        reservation = HotkeyReservation.TryReserve(hotkey) ?? throw new Win32Exception(NoAvailableShortcutMessage);
-
         hook = NativeMethods.SetWindowsHookExW(NativeMethods.WhKeyboardLl, callback, NativeMethods.GetModuleHandleW(Process.GetCurrentProcess().MainModule?.ModuleName), 0);
         if (hook == nint.Zero)
-        {
-            reservation.Dispose();
-            reservation = null;
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not register the global dictation shortcut.");
-        }
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not register the global dictation shortcut.");
+
+        reservation = HotkeyReservation.TryReserve(hotkey);
+        return reservation is not null;
     }
 
     public void Suspend()

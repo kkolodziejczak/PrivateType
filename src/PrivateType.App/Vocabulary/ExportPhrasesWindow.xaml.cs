@@ -39,7 +39,7 @@ public partial class ExportPhrasesWindow : Window
     private void UpdateSummary()
     {
         var count = SelectedPhrases.Count;
-        SummaryText.Text = $"{count} {(count == 1 ? "phrase" : "phrases")} will be written. Language, name, and strength are not included.";
+        SummaryText.Text = $"{count} {(count == 1 ? "phrase" : "phrases")} will be written. The pack name is not included.";
         SaveAsButton.IsEnabled = count > 0;
     }
 
