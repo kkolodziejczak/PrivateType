@@ -9,19 +9,6 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- In a form, a dropdown keeps the same visible field as the text box beside it. -->
-      <!-- 29.6 is 37 whole pixels at 125 %: between two row hairlines a 30 field (37.5, drawn as 38) leaves an odd 11 pixels and
-           sits a pixel off centre; 37 leaves 6 above and 6 below. -->
-      <Style x:Key="FieldFrame" TargetType="Border">
-        <Setter Property="Height" Value="29.6" />
-        <Setter Property="Background" Value="{DynamicResource ColorBg}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ColorDivider}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Style.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource ColorNeutral800}" /></Trigger>
-        </Style.Triggers>
-      </Style>
       <!-- A flat list of phrases with hairlines between them. -->
       <Style x:Key="PhraseRow" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource ColorText}" />

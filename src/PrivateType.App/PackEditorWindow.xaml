@@ -9,17 +9,6 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- In a form, a dropdown keeps the same visible field as the text box beside it. -->
-      <Style x:Key="FieldFrame" TargetType="Border">
-        <Setter Property="Height" Value="30" />
-        <Setter Property="Background" Value="{DynamicResource ColorBg}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ColorDivider}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Style.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource ColorNeutral800}" /></Trigger>
-        </Style.Triggers>
-      </Style>
     </ResourceDictionary>
   </Window.Resources>
   <Border Margin="8" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="12">

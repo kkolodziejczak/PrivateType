@@ -19,14 +19,11 @@
   <SolidColorBrush x:Key="ColorKeycapEdge" Color="#0E0F12" />
   <SolidColorBrush x:Key="ColorAccent" Color="#5B9EE0" />
   <SolidColorBrush x:Key="ColorAccentText" Color="#0E1116" />
-  <SolidColorBrush x:Key="ColorAccent100" Color="#EEF6FD" />
   <SolidColorBrush x:Key="ColorAccent300" Color="#B8DDF5" />
   <SolidColorBrush x:Key="ColorAccent400" Color="#8AC3EA" />
   <SolidColorBrush x:Key="ColorAccent700" Color="#3A6390" />
-  <SolidColorBrush x:Key="ColorAccent800" Color="#2A4868" />
   <SolidColorBrush x:Key="ColorAccent900" Color="#1C3148" />
   <SolidColorBrush x:Key="ColorDanger" Color="#E0808C" />
-  <SolidColorBrush x:Key="ColorDangerSurface" Color="#48232C" />
   <SolidColorBrush x:Key="ColorSuccess" Color="#6CC28A" />
   <SolidColorBrush x:Key="ColorWarning" Color="#E3A948" />
 
@@ -54,7 +51,6 @@
     </Setter>
   </Style>
   <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{DynamicResource ColorAccent}"/><Setter Property="BorderBrush" Value="{DynamicResource ColorAccent700}"/><Setter Property="Foreground" Value="{DynamicResource ColorAccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-  <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{DynamicResource ColorDangerSurface}"/><Setter Property="Foreground" Value="{DynamicResource ColorDanger}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
 
   <!-- A microphone on a 32x32 grid: the capsule is filled, the cradle and stand are stroked. -->
   <PathGeometry x:Key="MicrophoneCapsuleGlyph">
