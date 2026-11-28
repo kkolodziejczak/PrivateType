@@ -16,6 +16,7 @@ using PrivateType.App.Settings;
 using PrivateType.App.Vocabulary;
 using PrivateType.App.History;
 using PrivateType.App.Diagnostics;
+using PrivateType.App.Copies;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

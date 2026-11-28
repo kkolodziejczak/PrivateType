@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Copies;
 
 internal sealed record StartupRegistrationTarget(string? ExecutablePath, Version? Version);
 

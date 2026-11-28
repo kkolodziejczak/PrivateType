@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Copies;
 
 // Another PrivateType application running in this Windows session. Its start time tells it apart from a later
 // process that happens to reuse its id.

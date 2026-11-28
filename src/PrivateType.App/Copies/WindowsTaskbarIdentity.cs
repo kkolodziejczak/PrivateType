@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Copies;
 
 internal static class WindowsTaskbarIdentity
 {

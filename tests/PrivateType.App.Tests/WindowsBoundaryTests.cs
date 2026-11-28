@@ -8,6 +8,7 @@ using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
 using PrivateType.App.Bubble;
 using PrivateType.App.Settings;
+using PrivateType.App.Copies;
 
 namespace PrivateType.App.Tests;
 

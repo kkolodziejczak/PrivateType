@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using Input = System.Windows.Input;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Copies;
 
 // Asks which copy to use when another copy is running, or when Windows starts a different copy. True means use this one.
 public partial class ChooseVersionWindow : Window

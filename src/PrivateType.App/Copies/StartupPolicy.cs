@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Copies;
 
 internal enum StartupOwnershipDecision
 {
