@@ -57,11 +57,18 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Allows_ctrl_alt_with_win_because_altgr_never_includes_win()
+    {
+        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(Control: true, Shift: false, Alt: true, Windows: true, KeyH), DictationKeys.Default));
+    }
+
+    [Fact]
     public void Refuses_a_key_that_is_not_a_letter_number_or_function_key()
     {
         var error = HistoryShortcutRules.Validate(new KeyChord(false, true, false, true, 0x20), DictationKeys.Default);
 
         Assert.Equal("Use a letter, number, or function key for the recent dictations shortcut.", error);
+        Assert.Equal(error, HistoryShortcutRules.Validate(null, DictationKeys.Default));
     }
 
     [Fact]

@@ -41,52 +41,65 @@ public static class VocabularyPackCodec
         if (bytes.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
             bytes = bytes[3..];
 
-        string text;
+        using var document = ParseJson(DecodeUtf8(bytes));
+        return Phrases(document.RootElement);
+    }
+
+    private static string DecodeUtf8(ReadOnlySpan<byte> bytes)
+    {
         try
         {
-            text = StrictUtf8.GetString(bytes);
+            return StrictUtf8.GetString(bytes);
         }
         catch (DecoderFallbackException)
         {
             throw new VocabularyPackFormatException("The file is not UTF-8 text.");
         }
+    }
 
-        JsonDocument document;
+    private static JsonDocument ParseJson(string text)
+    {
         try
         {
-            document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 2 });
+            return JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 2 });
         }
         catch (JsonException)
         {
             throw new VocabularyPackFormatException("The file is not valid JSON.");
         }
+    }
 
-        using (document)
+    private static List<string> Phrases(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Array)
+            throw new VocabularyPackFormatException("A vocabulary pack must be a list of phrases in square brackets.");
+        if (root.GetArrayLength() > VocabularyRules.MaximumStoredPhrases)
+            throw new VocabularyPackFormatException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"A vocabulary pack can hold at most {VocabularyRules.MaximumStoredPhrases:N0} phrases."));
+
+        var phrases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var position = 0;
+        foreach (var item in root.EnumerateArray())
         {
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-                throw new VocabularyPackFormatException("A vocabulary pack must be a list of phrases in square brackets.");
-            if (document.RootElement.GetArrayLength() > VocabularyRules.MaximumStoredPhrases)
-                throw new VocabularyPackFormatException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"A vocabulary pack can hold at most {VocabularyRules.MaximumStoredPhrases:N0} phrases."));
-
-            var phrases = new List<string>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var position = 0;
-            foreach (var item in document.RootElement.EnumerateArray())
-            {
-                position++;
-                if (item.ValueKind != JsonValueKind.String)
-                    throw new VocabularyPackFormatException($"Item {position} is not a phrase in quotes. Packs contain phrases only.");
-
-                var phrase = VocabularyRules.Normalize(item.GetString()!);
-                if (VocabularyRules.ValidatePhrase(phrase) is { } error)
-                    throw new VocabularyPackFormatException($"Item {position}: {error}");
-                if (!seen.Add(phrase))
-                    throw new VocabularyPackFormatException($"Item {position} repeats an earlier phrase.");
-                phrases.Add(phrase);
-            }
-
-            return phrases;
+            position++;
+            var phrase = Phrase(item, position);
+            if (!seen.Add(phrase))
+                throw new VocabularyPackFormatException($"Item {position} repeats an earlier phrase.");
+            phrases.Add(phrase);
         }
+
+        return phrases;
+    }
+
+    private static string Phrase(JsonElement item, int position)
+    {
+        if (item.ValueKind != JsonValueKind.String)
+            throw new VocabularyPackFormatException($"Item {position} is not a phrase in quotes. Packs contain phrases only.");
+
+        var phrase = VocabularyRules.Normalize(item.GetString()!);
+        if (VocabularyRules.ValidatePhrase(phrase) is { } error)
+            throw new VocabularyPackFormatException($"Item {position}: {error}");
+        return phrase;
     }
 
     // Canonical form: normalized, ordinal-sorted, two-space indented, LF line endings.

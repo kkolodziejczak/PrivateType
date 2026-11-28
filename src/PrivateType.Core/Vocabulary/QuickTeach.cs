@@ -46,16 +46,20 @@ public static class WordSpans
         var index = 0;
         while (index < text.Length)
         {
-            while (index < text.Length && char.IsWhiteSpace(text[index]))
-                index++;
-            var start = index;
-            while (index < text.Length && !char.IsWhiteSpace(text[index]))
-                index++;
+            var start = EndOfRun(text, index, whitespace: true);
+            index = EndOfRun(text, start, whitespace: false);
             if (index > start)
                 spans.Add(new WordSpan(start, index - start));
         }
 
         return spans;
+    }
+
+    private static int EndOfRun(string text, int index, bool whitespace)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]) == whitespace)
+            index++;
+        return index;
     }
 }
 
@@ -84,7 +88,15 @@ public sealed class WordRangeSelection
         {
             Select(range.First, index);
         }
-        else if (range.First == range.Last)
+        else
+        {
+            ShrinkOrStartOver(range, index);
+        }
+    }
+
+    private void ShrinkOrStartOver((int First, int Last) range, int index)
+    {
+        if (range.First == range.Last)
         {
             Clear();
         }

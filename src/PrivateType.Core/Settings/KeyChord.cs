@@ -45,18 +45,26 @@ public static class HistoryShortcutRules
         if (chord is null || !KeyNames.IsLetterNumberOrFunctionKey(chord.VirtualKey))
             return "Use a letter, number, or function key for the recent dictations shortcut.";
 
-        // One modifier would swallow ordinary typing, or the Ctrl+V that PrivateType itself sends to paste.
-        var modifiers = (chord.Control ? 1 : 0) + (chord.Shift ? 1 : 0) + (chord.Alt ? 1 : 0);
-        if (!chord.Windows && modifiers < 2)
+        if (BlocksTyping(chord))
             return "Use Win, or two of Ctrl, Alt, and Shift, so the recent dictations shortcut doesn't block typing or pasting.";
 
         if (chord is { Control: true, Alt: true, Windows: false })
             return "Ctrl+Alt is AltGr on many keyboards and types letters such as ą. Choose another recent dictations shortcut.";
 
-        // The dictation shortcut is Ctrl+Shift plus a key; the history shortcut wins only on an exact match.
-        if (chord is { Control: true, Shift: true, Alt: false, Windows: false } && chord.VirtualKey == dictationKey)
+        if (IsDictationShortcut(chord, dictationKey))
             return $"{chord.Label} is already the dictation shortcut.";
 
         return null;
     }
+
+    // One modifier would swallow ordinary typing, or the Ctrl+V that PrivateType itself sends to paste.
+    private static bool BlocksTyping(KeyChord chord)
+    {
+        var modifiers = (chord.Control ? 1 : 0) + (chord.Shift ? 1 : 0) + (chord.Alt ? 1 : 0);
+        return !chord.Windows && modifiers < 2;
+    }
+
+    // The dictation shortcut is Ctrl+Shift plus a key; the history shortcut wins only on an exact match.
+    private static bool IsDictationShortcut(KeyChord chord, int dictationKey) =>
+        chord is { Control: true, Shift: true, Alt: false, Windows: false } && chord.VirtualKey == dictationKey;
 }

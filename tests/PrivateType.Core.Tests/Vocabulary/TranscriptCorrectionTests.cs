@@ -47,6 +47,73 @@ public sealed class TranscriptCorrectionTests
     }
 
     [Theory]
+    [InlineData("Fusion 360", "open fusion three six oh", "open Fusion 360")]
+    [InlineData("Model 1005", "model one thousand five", "Model 1005")]
+    [InlineData("Model 1005", "model one thousand and five", "Model 1005")]
+    [InlineData("Model 1905", "model nineteen oh five", "Model 1905")]
+    [InlineData("Model 1950", "model nineteen fifty", "Model 1950")]
+    [InlineData("Year 2000", "year two thousand", "Year 2000")]
+    [InlineData("Route 300", "route three hundred", "Route 300")]
+    [InlineData("Kanał 0", "kanał zero", "Kanał 0")]
+    [InlineData("Kod 4040", "kod cztery tysiące czterdzieści", "Kod 4040")]
+    [InlineData("Kod 12", "kod dwanaście", "Kod 12")]
+    [InlineData("Mazda 6", "mazda six", "Mazda 6")]
+    public void More_number_readings_in_english_and_polish(string phrase, string heard, string expected)
+    {
+        Assert.Equal(expected, Corrector([new(phrase)]).Correct(heard));
+    }
+
+    // A leading zero is read digit by digit, round thousands have no paired reading, and numbers
+    // of five digits or more are read digit by digit only.
+    [Theory]
+    [InlineData("Agent 007", "agent seven")]
+    [InlineData("Year 2000", "year twenty hundred")]
+    [InlineData("Zip 12345", "zip twelve thousand three hundred forty five")]
+    public void Readings_that_numbers_never_have_are_left_alone(string phrase, string heard)
+    {
+        Assert.Equal(heard, Corrector([new(phrase)]).Correct(heard));
+    }
+
+    [Fact]
+    public void Acronyms_are_spelled_out_only_when_two_to_five_letters_long()
+    {
+        var corrector = Corrector([new("ABCDEF"), new("X")]);
+
+        Assert.Equal("a b c d e f and x", corrector.Correct("a b c d e f and x"));
+        Assert.Equal("say API", Corrector([new("API")]).Correct("say a pe i"));
+    }
+
+    [Fact]
+    public void The_longest_match_wins_and_the_first_phrase_wins_a_tie()
+    {
+        Assert.Equal("open Visual Studio Code", Corrector([new("Visual Studio"), new("Visual Studio Code")]).Correct("open visual studio code"));
+        Assert.Equal("3D printing", Corrector([new("3D printing"), new("3-D printing")]).Correct("three d printing"));
+        Assert.Equal("3-D printing", Corrector([new("3-D printing"), new("3D printing")]).Correct("three d printing"));
+    }
+
+    [Fact]
+    public void Text_already_in_its_corrected_form_and_taught_wordings_without_words_are_left_alone()
+    {
+        Assert.Equal("open Fusion 360.", Corrector([new("Fusion 360")]).Correct("open Fusion 360."));
+        Assert.Equal("?! ok", Corrector(corrections: [new("?!", "x")]).Correct("?! ok"));
+        Assert.Equal("", Corrector([new("Fusion 360")]).Correct(""));
+    }
+
+    [Fact]
+    public void Validation_names_each_problem_without_quoting_the_wording()
+    {
+        Assert.Equal("Vocabulary corrections are missing.", VocabularyCorrectionRules.Validate(null));
+        Assert.Equal("PrivateType can keep at most 500 corrections.",
+            VocabularyCorrectionRules.Validate(Enumerable.Range(0, 501).Select(index => new VocabularyCorrection($"heard {index}", "x")).ToArray()));
+        Assert.Null(VocabularyCorrectionRules.Validate(Enumerable.Range(0, 500).Select(index => new VocabularyCorrection($"heard {index}", "x")).ToArray()));
+        Assert.Equal("A correction is empty.", VocabularyCorrectionRules.Validate([null!]));
+        Assert.Equal("Heard wording: Vocabulary phrases cannot be empty.", VocabularyCorrectionRules.Validate([new(" ", " ")]));
+        Assert.Equal("Heard wording: Vocabulary phrases cannot be empty.", VocabularyCorrectionRules.Validate([new(null!, "x")]));
+        Assert.Equal("Correction: Vocabulary phrases must be on one line without control characters.", VocabularyCorrectionRules.Validate([new("a", "b\nc")]));
+        Assert.Equal("Heard wording needs at least one letter or digit.", VocabularyCorrectionRules.Validate([new("?!", "3D")]));
+    }
+
+    [Theory]
     [InlineData("three. D printing")]
     [InlineData("three, d printing")]
     [InlineData("threefold d printing")]

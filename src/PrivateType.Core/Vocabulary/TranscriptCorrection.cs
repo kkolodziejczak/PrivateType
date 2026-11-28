@@ -22,21 +22,36 @@ public static class VocabularyCorrectionRules
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var correction in corrections)
         {
-            if (correction is null)
-                return "A correction is empty.";
-            if (VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Heard ?? string.Empty)) is { } heardError)
-                return $"Heard wording: {heardError}";
-            if (VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Phrase ?? string.Empty)) is { } phraseError)
-                return $"Correction: {phraseError}";
-
-            var key = Key(correction.Heard!);
-            if (key.Length == 0)
-                return "Heard wording needs at least one letter or digit.";
-            if (!seen.Add(key))
-                return "The same heard wording appears twice.";
+            if (ValidateCorrection(correction, seen) is { } error)
+                return error;
         }
 
         return null;
+    }
+
+    // Adds the heard wording's key to the keys already seen.
+    private static string? ValidateCorrection(VocabularyCorrection? correction, HashSet<string> seen)
+    {
+        if (correction is null)
+            return "A correction is empty.";
+        if (ValidateWordings(correction) is { } wordingError)
+            return wordingError;
+
+        var key = Key(correction.Heard);
+        if (key.Length == 0)
+            return "Heard wording needs at least one letter or digit.";
+        if (!seen.Add(key))
+            return "The same heard wording appears twice.";
+        return null;
+    }
+
+    private static string? ValidateWordings(VocabularyCorrection correction)
+    {
+        if (VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Heard ?? string.Empty)) is { } heardError)
+            return $"Heard wording: {heardError}";
+        return VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Phrase ?? string.Empty)) is { } phraseError
+            ? $"Correction: {phraseError}"
+            : null;
     }
 
     // Keeps individually valid corrections; used only to repair a damaged file.
@@ -47,13 +62,16 @@ public static class VocabularyCorrectionRules
         {
             if (correction is null)
                 continue;
-            var candidate = correction with { Heard = VocabularyRules.Normalize(correction.Heard ?? string.Empty), Phrase = VocabularyRules.Normalize(correction.Phrase ?? string.Empty) };
+            var candidate = Normalized(correction);
             if (Validate([.. kept, candidate]) is null)
                 kept.Add(candidate);
         }
 
         return kept;
     }
+
+    private static VocabularyCorrection Normalized(VocabularyCorrection correction) =>
+        correction with { Heard = VocabularyRules.Normalize(correction.Heard ?? string.Empty), Phrase = VocabularyRules.Normalize(correction.Phrase ?? string.Empty) };
 
     // A newly taught wording replaces an older rule for the same wording.
     public static IReadOnlyList<VocabularyCorrection> Merge(IReadOnlyList<VocabularyCorrection> existing, IEnumerable<VocabularyCorrection> taught)
@@ -161,38 +179,35 @@ internal static class SpokenForms
     {
         List<string[]> readings = [[key]];
         if (key.All(char.IsAsciiDigit))
-        {
-            foreach (var language in languages)
-                readings.AddRange(NumberReadings(key, language).Select(reading => reading.Split(' ')));
-        }
+            readings.AddRange(languages.SelectMany(language => NumberReadings(key, language)).Select(reading => reading.Split(' ')));
         else if (original.Length <= 5 && original.All(character => char.IsAsciiLetterUpper(character)))
-        {
-            // Acronyms may be heard letter by letter: "API" as "a p i", "3D" in Polish as "trzy de".
-            var letters = key.Select(letter => letter.ToString()).ToArray();
-            if (letters.Length > 1)
-                readings.Add(letters);
-            if (languages.Contains("pl"))
-                readings.Add(key.Select(letter => PolishLetters[letter]).ToArray());
-        }
+            readings.AddRange(LetterReadings(key, languages));
 
         return readings.DistinctBy(reading => string.Join(' ', reading)).ToList();
     }
 
     public static IEnumerable<string> NumberReadings(string digits, string language)
     {
-        var ones = language == "pl" ? PolishOnes : EnglishOnes;
-        var readings = new List<string> { string.Join(' ', digits.Select(digit => ones[digit - '0'])) };
-        if (language == "en" && digits.Contains('0'))
-            readings.Add(string.Join(' ', digits.Select(digit => digit == '0' ? "oh" : ones[digit - '0'])));
-
-        if (digits.Length <= 4 && (digits.Length == 1 || digits[0] != '0'))
-        {
-            var number = int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
-            readings.AddRange(language == "pl" ? [PolishCardinal(number)] : EnglishCardinal(number).Concat(EnglishPaired(number)));
-        }
+        var readings = DigitReadings(digits, language).ToList();
+        if (HasNumberReading(digits))
+            readings.AddRange(NumberWords(int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture), language));
 
         return readings.Distinct();
     }
+
+    private static IEnumerable<string> DigitReadings(string digits, string language)
+    {
+        var ones = language == "pl" ? PolishOnes : EnglishOnes;
+        yield return string.Join(' ', digits.Select(digit => ones[digit - '0']));
+        if (language == "en" && digits.Contains('0'))
+            yield return string.Join(' ', digits.Select(digit => digit == '0' ? "oh" : ones[digit - '0']));
+    }
+
+    // "007" and numbers of five digits or more are read digit by digit only.
+    private static bool HasNumberReading(string digits) => digits.Length <= 4 && (digits.Length == 1 || digits[0] != '0');
+
+    private static IEnumerable<string> NumberWords(int number, string language) =>
+        language == "pl" ? [PolishCardinal(number)] : EnglishCardinal(number).Concat(EnglishPaired(number));
 
     private static string EnglishBelowHundred(int number) =>
         number < 20 ? EnglishOnes[number] : EnglishTens[number / 10] + (number % 10 > 0 ? " " + EnglishOnes[number % 10] : string.Empty);
@@ -223,17 +238,19 @@ internal static class SpokenForms
     private static IEnumerable<string> EnglishPaired(int number)
     {
         if (number is >= 100 and < 1000 && number % 100 != 0)
-        {
-            var rest = number % 100;
-            yield return $"{EnglishOnes[number / 100]} {(rest < 10 ? "oh " + EnglishOnes[rest] : EnglishBelowHundred(rest))}";
-        }
+            yield return $"{EnglishOnes[number / 100]} {SecondPair(number % 100)}";
         // Round thousands have no paired reading: 2000 is not "twenty hundred".
         else if (number >= 1000 && number % 1000 != 0)
-        {
-            var rest = number % 100;
-            yield return $"{EnglishBelowHundred(number / 100)} {(rest == 0 ? "hundred" : rest < 10 ? "oh " + EnglishOnes[rest] : EnglishBelowHundred(rest))}";
-        }
+            yield return $"{EnglishBelowHundred(number / 100)} {SecondPair(number % 100)}";
     }
+
+    // 1900 -> "hundred", 305 -> "oh five", 360 -> "sixty".
+    private static string SecondPair(int rest) => rest switch
+    {
+        0 => "hundred",
+        < 10 => "oh " + EnglishOnes[rest],
+        _ => EnglishBelowHundred(rest)
+    };
 
     // 360 -> "trzysta sześćdziesiąt", 2024 -> "dwa tysiące dwadzieścia cztery".
     private static string PolishCardinal(int number)
@@ -241,25 +258,33 @@ internal static class SpokenForms
         if (number == 0)
             return PolishOnes[0];
 
-        var words = new List<string>();
-        var thousands = number / 1000;
-        if (thousands == 1)
-            words.Add("tysiąc");
-        else if (thousands is >= 2 and <= 4)
-            words.Add($"{PolishOnes[thousands]} tysiące");
-        else if (thousands >= 5)
-            words.Add($"{PolishOnes[thousands]} tysięcy");
+        string[] words = [PolishThousands(number / 1000), PolishHundreds[number % 1000 / 100], PolishBelowHundred(number % 100)];
+        return string.Join(' ', words.Where(word => word.Length > 0));
+    }
 
-        var rest = number % 1000;
-        if (rest >= 100)
-            words.Add(PolishHundreds[rest / 100]);
-        rest %= 100;
-        if (rest >= 20)
-            words.Add(PolishTens[rest / 10] + (rest % 10 > 0 ? " " + PolishOnes[rest % 10] : string.Empty));
-        else if (rest > 0)
-            words.Add(PolishOnes[rest]);
+    private static string PolishThousands(int thousands) => thousands switch
+    {
+        0 => string.Empty,
+        1 => "tysiąc",
+        <= 4 => $"{PolishOnes[thousands]} tysiące",
+        _ => $"{PolishOnes[thousands]} tysięcy"
+    };
 
-        return string.Join(' ', words);
+    private static string PolishBelowHundred(int number) => number switch
+    {
+        0 => string.Empty,
+        < 20 => PolishOnes[number],
+        _ => PolishTens[number / 10] + (number % 10 > 0 ? " " + PolishOnes[number % 10] : string.Empty)
+    };
+
+    // Acronyms may be heard letter by letter: "API" as "a p i", "3D" in Polish as "trzy de".
+    private static IEnumerable<string[]> LetterReadings(string key, IReadOnlyCollection<string> languages)
+    {
+        var letters = key.Select(letter => letter.ToString()).ToArray();
+        if (letters.Length > 1)
+            yield return letters;
+        if (languages.Contains("pl"))
+            yield return key.Select(letter => PolishLetters[letter]).ToArray();
     }
 }
 
@@ -286,25 +311,29 @@ public sealed class TranscriptCorrector
         var corrector = new TranscriptCorrector();
         var phrases = entries.Select(entry => entry.Phrase)
             .Concat(packs.Where(pack => pack.IsEnabled).SelectMany(pack => pack.Phrases));
-        foreach (var raw in phrases)
-        {
-            var phrase = VocabularyRules.Normalize(raw);
-            var variants = SpokenForms.Variants(phrase, SpokenLanguages);
-            if (variants[0].Length > 0 && ChangesCaseOnlySafely(phrase, variants[0]))
-                corrector.Add(new Rule(variants[0], phrase, Taught: false));
-            // A single spoken word ("de", "three") is too common to rewrite on its own.
-            foreach (var variant in variants.Skip(1).Where(variant => variant.Length > 1))
-                corrector.Add(new Rule(variant, phrase, Taught: false));
-        }
-
+        foreach (var phrase in phrases)
+            corrector.AddPhrase(VocabularyRules.Normalize(phrase));
         foreach (var correction in corrections)
-        {
-            var words = MatchText.Tokens(VocabularyRules.Normalize(correction.Heard)).Select(token => token.Key).ToArray();
-            if (words.Length > 0)
-                corrector.Add(new Rule(words, VocabularyRules.Normalize(correction.Phrase), Taught: true));
-        }
+            corrector.AddTaught(correction);
 
         return corrector;
+    }
+
+    private void AddPhrase(string phrase)
+    {
+        var variants = SpokenForms.Variants(phrase, SpokenLanguages);
+        if (variants[0].Length > 0 && ChangesCaseOnlySafely(phrase, variants[0]))
+            Add(new Rule(variants[0], phrase, Taught: false));
+        // A single spoken word ("de", "three") is too common to rewrite on its own.
+        foreach (var variant in variants.Skip(1).Where(variant => variant.Length > 1))
+            Add(new Rule(variant, phrase, Taught: false));
+    }
+
+    private void AddTaught(VocabularyCorrection correction)
+    {
+        var words = MatchText.Tokens(VocabularyRules.Normalize(correction.Heard)).Select(token => token.Key).ToArray();
+        if (words.Length > 0)
+            Add(new Rule(words, VocabularyRules.Normalize(correction.Phrase), Taught: true));
     }
 
     public string Correct(string text)
@@ -313,33 +342,38 @@ public sealed class TranscriptCorrector
             return text;
 
         text = VocabularyRules.Normalize(text);
-        var tokens = MatchText.Tokens(text);
         var output = new System.Text.StringBuilder(text.Length);
         var copied = 0;
-        var index = 0;
-        while (index < tokens.Count)
+        foreach (var (start, end, replacement) in Matches(text))
         {
-            var best = BestMatch(text, tokens, index);
-            if (best is null)
-            {
-                index++;
+            if (string.Equals(text[start..end], replacement, StringComparison.Ordinal))
                 continue;
-            }
-
-            var start = tokens[index].Start;
-            var end = tokens[index + best.Words.Length - 1].End;
-            if (!string.Equals(text[start..end], best.Replacement, StringComparison.Ordinal))
-            {
-                output.Append(text, copied, start - copied).Append(best.Replacement);
-                copied = end;
-            }
-            index += best.Words.Length;
+            output.Append(text, copied, start - copied).Append(replacement);
+            copied = end;
         }
 
         return copied == 0 ? text : output.Append(text, copied, text.Length - copied).ToString();
     }
 
-    // The longest match wins; on a tie a taught wording beats a generated one.
+    // Matches from left to right; a match never overlaps the one before it.
+    private IEnumerable<(int Start, int End, string Replacement)> Matches(string text)
+    {
+        var tokens = MatchText.Tokens(text);
+        var index = 0;
+        while (index < tokens.Count)
+        {
+            if (BestMatch(text, tokens, index) is { } best)
+            {
+                yield return (tokens[index].Start, tokens[index + best.Words.Length - 1].End, best.Replacement);
+                index += best.Words.Length;
+            }
+            else
+            {
+                index++;
+            }
+        }
+    }
+
     private Rule? BestMatch(string text, IReadOnlyList<MatchText.Token> tokens, int index)
     {
         if (!rulesByFirstWord.TryGetValue(tokens[index].Key, out var rules))
@@ -348,23 +382,34 @@ public sealed class TranscriptCorrector
         Rule? best = null;
         foreach (var rule in rules)
         {
-            if (index + rule.Words.Length > tokens.Count)
-                continue;
-            if (best is not null && (rule.Words.Length < best.Words.Length || (rule.Words.Length == best.Words.Length && (best.Taught || !rule.Taught))))
-                continue;
-
-            var matches = true;
-            for (var offset = 0; offset < rule.Words.Length && matches; offset++)
-            {
-                var token = tokens[index + offset];
-                matches = token.Key == rule.Words[offset]
-                    && (offset == 0 || MatchText.IsJoiner(text.AsSpan(tokens[index + offset - 1].End, token.Start - tokens[index + offset - 1].End)));
-            }
-            if (matches)
+            if (Beats(rule, best) && MatchesAt(rule, text, tokens, index))
                 best = rule;
         }
 
         return best;
+    }
+
+    // The longest match wins; on a tie a taught wording beats a generated one.
+    private static bool Beats(Rule rule, Rule? best) =>
+        best is null
+        || rule.Words.Length > best.Words.Length
+        || (rule.Words.Length == best.Words.Length && rule.Taught && !best.Taught);
+
+    private static bool MatchesAt(Rule rule, string text, IReadOnlyList<MatchText.Token> tokens, int index)
+    {
+        if (index + rule.Words.Length > tokens.Count)
+            return false;
+
+        for (var offset = 0; offset < rule.Words.Length; offset++)
+        {
+            var token = tokens[index + offset];
+            if (token.Key != rule.Words[offset])
+                return false;
+            if (offset > 0 && !MatchText.IsJoiner(text.AsSpan(tokens[index + offset - 1].End, token.Start - tokens[index + offset - 1].End)))
+                return false;
+        }
+
+        return true;
     }
 
     private void Add(Rule rule)

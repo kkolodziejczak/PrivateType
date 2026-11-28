@@ -61,6 +61,19 @@ public sealed class PortableSettingsStoreTests : IDisposable
         Assert.NotNull(loaded.Warning);
     }
 
+    [Fact]
+    public void A_file_holding_only_null_restores_safe_defaults_with_a_warning()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "settings.json"), "null");
+
+        var loaded = new PortableSettingsStore(directory).Load();
+
+        Assert.True(loaded.Unreadable);
+        Assert.Equal(PortableSettings.Default, loaded.Settings);
+        Assert.Equal("Saved settings were ignored: Settings file is empty.", loaded.Warning);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(directory))

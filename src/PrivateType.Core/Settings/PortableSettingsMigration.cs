@@ -18,50 +18,76 @@ internal static class PortableSettingsMigration
         if (root is not JsonObject settings)
             return root;
 
-        // Not tied to a schema version: 2.0 previews saved the device under 1.x's name.
-        if (!settings.ContainsKey("Device") && settings["ModelDevice"] is JsonValue device)
-            settings["Device"] = device.DeepClone();
-
-        var version = settings["SchemaVersion"] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 1;
+        KeepPreviewDevice(settings);
+        var version = Integer(settings["SchemaVersion"]) ?? 1;
         if (version >= CurrentSchemaVersion)
             return settings;
 
-        // Converted as 1.6 would, since a file stamped schema 3 is not converted again by 1.6.
         if (version < 2)
-            foreach (var shortcut in Objects(settings["Shortcuts"]))
-            {
-                var language = shortcut["Language"] is JsonValue languageValue && languageValue.TryGetValue<int>(out var index) ? index : -1;
-                shortcut.Remove("Language");
-                // An unknown value becomes an invalid code, which 1.6 resets with a warning, as it always did.
-                shortcut["LocaleCode"] = language >= 0 && language < SchemaOneLocaleCodes.Length ? SchemaOneLocaleCodes[language] : string.Empty;
-            }
-
-        // 1.x had a shortcut per language; the first one becomes the dictation shortcut.
-        if (!settings.ContainsKey("DictationKey") && FirstShortcutKey(settings["Shortcuts"]) is { } key)
-            settings["DictationKey"] = key;
-        if (!settings.ContainsKey("Phrases"))
-            settings["Phrases"] = new JsonArray([.. DistinctBy(Objects(settings["Vocabulary"]), "Phrase", VocabularyRules.Normalize)
-                .Select(entry => new JsonObject { ["Phrase"] = entry["Phrase"]!.DeepClone() })]);
-        if (!settings.ContainsKey("PhrasePacks"))
-            settings["PhrasePacks"] = new JsonArray([.. Objects(settings["VocabularyPacks"]).Select(pack => new JsonObject
-            {
-                ["Name"] = pack["Name"]?.DeepClone(),
-                // 1.x read a missing switch as off.
-                ["IsEnabled"] = pack["IsEnabled"]?.DeepClone() ?? false,
-                ["Phrases"] = pack["Phrases"]?.DeepClone()
-            })]);
-        // One rule per heard wording: the first one saved, whatever its language, is kept.
-        if (!settings.ContainsKey("Corrections"))
-            settings["Corrections"] = new JsonArray([.. DistinctBy(Objects(settings["VocabularyCorrections"]), "Heard", VocabularyCorrectionRules.Key)
-                .Select(correction => new JsonObject { ["Heard"] = correction["Heard"]!.DeepClone(), ["Phrase"] = correction["Phrase"]?.DeepClone() })]);
+            NameShortcutLocales(settings);
+        AddLanguageFreeFields(settings);
 
         settings["SchemaVersion"] = CurrentSchemaVersion;
         return settings;
     }
 
+    // Not tied to a schema version: 2.0 previews saved the device under 1.x's name.
+    private static void KeepPreviewDevice(JsonObject settings)
+    {
+        if (!settings.ContainsKey("Device") && settings["ModelDevice"] is JsonValue device)
+            settings["Device"] = device.DeepClone();
+    }
+
+    // Converted as 1.6 would, since a file stamped schema 3 is not converted again by 1.6.
+    private static void NameShortcutLocales(JsonObject settings)
+    {
+        foreach (var shortcut in Objects(settings["Shortcuts"]))
+        {
+            var language = Integer(shortcut["Language"]);
+            shortcut.Remove("Language");
+            shortcut["LocaleCode"] = SchemaOneLocaleCode(language);
+        }
+    }
+
+    // An unknown value becomes an invalid code, which 1.6 resets with a warning, as it always did.
+    private static string SchemaOneLocaleCode(int? language) =>
+        language is >= 0 and var index && index < SchemaOneLocaleCodes.Length ? SchemaOneLocaleCodes[index] : string.Empty;
+
+    private static void AddLanguageFreeFields(JsonObject settings)
+    {
+        // 1.x had a shortcut per language; the first one becomes the dictation shortcut.
+        if (!settings.ContainsKey("DictationKey") && FirstShortcutKey(settings["Shortcuts"]) is { } key)
+            settings["DictationKey"] = key;
+        if (!settings.ContainsKey("Phrases"))
+            settings["Phrases"] = Phrases(settings["Vocabulary"]);
+        if (!settings.ContainsKey("PhrasePacks"))
+            settings["PhrasePacks"] = PhrasePacks(settings["VocabularyPacks"]);
+        if (!settings.ContainsKey("Corrections"))
+            settings["Corrections"] = Corrections(settings["VocabularyCorrections"]);
+    }
+
     private static int? FirstShortcutKey(JsonNode? shortcuts) =>
-        Objects(shortcuts).Select(shortcut => shortcut["VirtualKey"] is JsonValue key && key.TryGetValue<int>(out var virtualKey) ? virtualKey : (int?)null)
-            .FirstOrDefault(key => key is not null);
+        Objects(shortcuts).Select(shortcut => Integer(shortcut["VirtualKey"])).FirstOrDefault(key => key is not null);
+
+    private static JsonArray Phrases(JsonNode? vocabulary) =>
+        new([.. DistinctBy(Objects(vocabulary), "Phrase", VocabularyRules.Normalize)
+            .Select(entry => new JsonObject { ["Phrase"] = entry["Phrase"]!.DeepClone() })]);
+
+    private static JsonArray PhrasePacks(JsonNode? packs) =>
+        new([.. Objects(packs).Select(pack => new JsonObject
+        {
+            ["Name"] = pack["Name"]?.DeepClone(),
+            // 1.x read a missing switch as off.
+            ["IsEnabled"] = pack["IsEnabled"]?.DeepClone() ?? false,
+            ["Phrases"] = pack["Phrases"]?.DeepClone()
+        })]);
+
+    // One rule per heard wording: the first one saved, whatever its language, is kept.
+    private static JsonArray Corrections(JsonNode? corrections) =>
+        new([.. DistinctBy(Objects(corrections), "Heard", VocabularyCorrectionRules.Key)
+            .Select(correction => new JsonObject { ["Heard"] = correction["Heard"]!.DeepClone(), ["Phrase"] = correction["Phrase"]?.DeepClone() })]);
+
+    private static int? Integer(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
 
     private static IEnumerable<JsonObject> Objects(JsonNode? list) => list is JsonArray array ? array.OfType<JsonObject>() : [];
 

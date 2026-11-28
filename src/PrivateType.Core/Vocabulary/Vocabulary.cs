@@ -34,46 +34,64 @@ public static class VocabularyRules
     public static string? Validate(IReadOnlyList<VocabularyEntry> entries, IReadOnlyList<VocabularyPack>? packs = null)
     {
         packs ??= [];
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in entries)
-        {
-            var phrase = Normalize(entry?.Phrase ?? string.Empty);
-            if (ValidatePhrase(phrase) is { } error)
-                return error;
-            if (!seen.Add(phrase))
-                return "The same phrase appears twice in your vocabulary.";
-        }
+        if (ValidateUniquePhrases(entries.Select(entry => entry?.Phrase), "The same phrase appears twice in your vocabulary.") is { } entryError)
+            return entryError;
 
         if (packs.Count > MaximumPacks)
             return $"PrivateType can keep at most {MaximumPacks} vocabulary packs.";
 
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pack in packs)
+        if (ValidatePacks(packs) is { } packError)
+            return packError;
+
+        return ValidateStoredTotal(entries, packs);
+    }
+
+    private static string? ValidateUniquePhrases(IEnumerable<string?> phrases, string duplicateError)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in phrases)
         {
-            var name = (pack?.Name ?? string.Empty).Trim();
-            if (name.Length == 0)
-                return "Every vocabulary pack needs a name.";
-            if (name.Length > MaximumPackNameLength || name.Any(char.IsControl))
-                return $"Pack names must be one line of at most {MaximumPackNameLength} characters.";
-            if (!names.Add(name))
-                return "Two vocabulary packs have the same name.";
-
-            var packPhrases = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var raw in pack!.Phrases ?? [])
-            {
-                var phrase = Normalize(raw ?? string.Empty);
-                if (ValidatePhrase(phrase) is { } error)
-                    return error;
-                if (!packPhrases.Add(phrase))
-                    return "A vocabulary pack contains the same phrase twice.";
-            }
+            var phrase = Normalize(raw ?? string.Empty);
+            if (ValidatePhrase(phrase) is { } error)
+                return error;
+            if (!seen.Add(phrase))
+                return duplicateError;
         }
-
-        if (entries.Count + packs.Sum(pack => pack.Phrases?.Count ?? 0) > MaximumStoredPhrases)
-            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"PrivateType can store at most {MaximumStoredPhrases:N0} phrases across your vocabulary and packs.");
 
         return null;
     }
+
+    private static string? ValidatePacks(IReadOnlyList<VocabularyPack> packs)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pack in packs)
+        {
+            if (ValidatePackName(pack?.Name, names) is { } nameError)
+                return nameError;
+            if (ValidateUniquePhrases(pack!.Phrases ?? [], "A vocabulary pack contains the same phrase twice.") is { } phraseError)
+                return phraseError;
+        }
+
+        return null;
+    }
+
+    // Adds the trimmed name to the names already seen.
+    private static string? ValidatePackName(string? raw, HashSet<string> names)
+    {
+        var name = (raw ?? string.Empty).Trim();
+        if (name.Length == 0)
+            return "Every vocabulary pack needs a name.";
+        if (name.Length > MaximumPackNameLength || name.Any(char.IsControl))
+            return $"Pack names must be one line of at most {MaximumPackNameLength} characters.";
+        if (!names.Add(name))
+            return "Two vocabulary packs have the same name.";
+        return null;
+    }
+
+    private static string? ValidateStoredTotal(IReadOnlyList<VocabularyEntry> entries, IReadOnlyList<VocabularyPack> packs) =>
+        entries.Count + packs.Sum(pack => pack.Phrases?.Count ?? 0) > MaximumStoredPhrases
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"PrivateType can store at most {MaximumStoredPhrases:N0} phrases across your vocabulary and packs.")
+            : null;
 
     // Keeps individually valid entries and packs within the limits; used only to repair a damaged file.
     public static IReadOnlyList<VocabularyEntry> KeepValid(IReadOnlyList<VocabularyEntry>? entries)
@@ -98,11 +116,14 @@ public static class VocabularyRules
         {
             if (pack is null)
                 continue;
-            var candidate = pack with { Name = (pack.Name ?? string.Empty).Trim(), Phrases = (pack.Phrases ?? []).Select(phrase => Normalize(phrase ?? string.Empty)).ToArray() };
+            var candidate = Normalized(pack);
             if (Validate(personal, [.. kept, candidate]) is null)
                 kept.Add(candidate);
         }
 
         return kept;
     }
+
+    private static VocabularyPack Normalized(VocabularyPack pack) =>
+        pack with { Name = (pack.Name ?? string.Empty).Trim(), Phrases = (pack.Phrases ?? []).Select(phrase => Normalize(phrase ?? string.Empty)).ToArray() };
 }

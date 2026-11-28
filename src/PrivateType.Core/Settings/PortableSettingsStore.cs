@@ -20,23 +20,35 @@ public sealed class PortableSettingsStore(string dataDirectory)
             if (!File.Exists(SettingsPath))
                 return new SettingsLoadResult(PortableSettings.Default);
 
-            var root = JsonNode.Parse(File.ReadAllText(SettingsPath));
-            var migrated = root is null ? null : PortableSettingsMigration.MigrateToCurrent(root);
-            var shortcutUnreadable = migrated is not null && DropUnreadableHistoryShortcut(migrated);
-            var settings = migrated?.Deserialize<PortableSettings>(JsonOptions);
-            if (settings is null)
-                return new SettingsLoadResult(PortableSettings.Default, "Saved settings were ignored: Settings file is empty.", Unreadable: true);
-
-            var (repaired, repairedNames) = PortableSettingsValidator.Repair(settings);
-            IReadOnlyList<string> resetNames = shortcutUnreadable ? ["recent dictations shortcut", .. repairedNames] : repairedNames;
-            return resetNames.Count == 0
-                ? new SettingsLoadResult(settings)
-                : new SettingsLoadResult(repaired, $"Some saved settings were invalid and have been reset: {string.Join(", ", resetNames)}.");
+            return FromJson(JsonNode.Parse(File.ReadAllText(SettingsPath)));
         }
         catch (Exception exception) when (exception is JsonException or IOException)
         {
             return new SettingsLoadResult(PortableSettings.Default, "Saved settings could not be read; safe defaults were restored.", Unreadable: true);
         }
+    }
+
+    private static readonly SettingsLoadResult EmptyFile =
+        new(PortableSettings.Default, "Saved settings were ignored: Settings file is empty.", Unreadable: true);
+
+    private static SettingsLoadResult FromJson(JsonNode? root)
+    {
+        if (root is null)
+            return EmptyFile;
+
+        var migrated = PortableSettingsMigration.MigrateToCurrent(root);
+        var shortcutUnreadable = DropUnreadableHistoryShortcut(migrated);
+        var settings = migrated.Deserialize<PortableSettings>(JsonOptions);
+        return settings is null ? EmptyFile : Repaired(settings, shortcutUnreadable);
+    }
+
+    private static SettingsLoadResult Repaired(PortableSettings settings, bool shortcutUnreadable)
+    {
+        var (repaired, repairedNames) = PortableSettingsValidator.Repair(settings);
+        IReadOnlyList<string> resetNames = shortcutUnreadable ? ["recent dictations shortcut", .. repairedNames] : repairedNames;
+        return resetNames.Count == 0
+            ? new SettingsLoadResult(settings)
+            : new SettingsLoadResult(repaired, $"Some saved settings were invalid and have been reset: {string.Join(", ", resetNames)}.");
     }
 
     // Every copy shares one file, and the settings being saved may come from elsewhere (an import) or
@@ -45,8 +57,7 @@ public sealed class PortableSettingsStore(string dataDirectory)
     private JsonObject MergeWithSavedFile(PortableSettings settings)
     {
         var saved = ReadSavedFile();
-        var savedSchema = saved?[nameof(PortableSettings.SchemaVersion)] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 0;
-        var schemaVersion = Math.Max(Math.Max(settings.SchemaVersion, savedSchema), PortableSettingsMigration.CurrentSchemaVersion);
+        var schemaVersion = Math.Max(Math.Max(settings.SchemaVersion, SchemaVersionOf(saved)), PortableSettingsMigration.CurrentSchemaVersion);
         var merged = JsonSerializer.SerializeToNode(settings with { SchemaVersion = schemaVersion }, JsonOptions)!.AsObject();
         foreach (var (name, savedValue) in saved ?? [])
         {
@@ -67,6 +78,9 @@ public sealed class PortableSettingsStore(string dataDirectory)
             return null;
         }
     }
+
+    private static int SchemaVersionOf(JsonObject? saved) =>
+        saved?[nameof(PortableSettings.SchemaVersion)] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 0;
 
     // A hand-edited shortcut of the wrong shape would otherwise fail the whole file and reset every setting.
     private static bool DropUnreadableHistoryShortcut(JsonNode root)

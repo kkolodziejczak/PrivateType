@@ -38,6 +38,21 @@ public sealed class VocabularyPackTests : IDisposable
         Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(Encoding.UTF8.GetBytes(json)));
     }
 
+    [Theory]
+    [InlineData("""{"phrases": ["a"]}""", "A vocabulary pack must be a list of phrases in square brackets.")]
+    [InlineData("""["ok", 5, ""]""", "Item 2 is not a phrase in quotes. Packs contain phrases only.")]
+    [InlineData("""["ok", "", "ok"]""", "Item 2: Vocabulary phrases cannot be empty.")]
+    [InlineData("""["Same", " Same ", ""]""", "Item 2 repeats an earlier phrase.")]
+    [InlineData("""["unterminated""", "The file is not valid JSON.")]
+    [InlineData("""[["nested"]]""", "Item 1 is not a phrase in quotes. Packs contain phrases only.")]
+    [InlineData("""[[["deeper"]]]""", "The file is not valid JSON.")]
+    public void Names_the_first_problem_and_the_item_it_is_in(string json, string message)
+    {
+        var exception = Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(Encoding.UTF8.GetBytes(json)));
+
+        Assert.Equal(message, exception.Message);
+    }
+
     [Fact]
     public void Errors_never_quote_file_content()
     {
@@ -51,7 +66,8 @@ public sealed class VocabularyPackTests : IDisposable
     [Fact]
     public void Rejects_invalid_utf8_and_oversized_files()
     {
-        Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse([(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']']));
+        var notUtf8 = Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse([(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']']));
+        Assert.Equal("The file is not UTF-8 text.", notUtf8.Message);
 
         // A valid pack padded with JSON whitespace: 512 KB is accepted, one byte more is refused for its size.
         static byte[] PaddedTo(int length) => Encoding.UTF8.GetBytes("[\"MVVM\"]".PadRight(length));
@@ -61,7 +77,8 @@ public sealed class VocabularyPackTests : IDisposable
 
         static byte[] PackOf(int count) => Encoding.UTF8.GetBytes("[" + string.Join(",", Enumerable.Range(0, count).Select(index => $"\"p{index}\"")) + "]");
         Assert.Equal(VocabularyRules.MaximumStoredPhrases, VocabularyPackCodec.Parse(PackOf(VocabularyRules.MaximumStoredPhrases)).Count);
-        Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(PackOf(VocabularyRules.MaximumStoredPhrases + 1)));
+        var tooMany = Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(PackOf(VocabularyRules.MaximumStoredPhrases + 1)));
+        Assert.Equal("A vocabulary pack can hold at most 1,000 phrases.", tooMany.Message);
     }
 
     // Three UTF-8 bytes per character is the most a phrase can take, so this is the largest pack an export writes.
@@ -125,6 +142,38 @@ public sealed class VocabularyPackTests : IDisposable
         Assert.NotNull(VocabularyRules.Validate([], [new("Dup", true, ["a", "a"])]));
         Assert.Null(VocabularyRules.Validate([], Enumerable.Range(0, 50).Select(index => new VocabularyPack($"P{index}", false, ["a"])).ToArray()));
         Assert.NotNull(VocabularyRules.Validate([], Enumerable.Range(0, 51).Select(index => new VocabularyPack($"P{index}", false, ["a"])).ToArray()));
+    }
+
+    // Personal phrases are checked first, then the pack count, then each pack in order, then the stored total.
+    [Fact]
+    public void Reports_the_first_problem_in_the_order_the_settings_are_read()
+    {
+        var tooMany = Enumerable.Range(0, 51).Select(index => new VocabularyPack($"P{index}", false, ["a"])).ToArray();
+        Assert.Equal("Vocabulary phrases cannot be empty.", VocabularyRules.Validate([new(" ")], tooMany));
+        Assert.Equal("Vocabulary phrases cannot be empty.", VocabularyRules.Validate([null!]));
+        Assert.Equal("PrivateType can keep at most 50 vocabulary packs.", VocabularyRules.Validate([], tooMany));
+
+        Assert.Equal("Every vocabulary pack needs a name.", VocabularyRules.Validate([], [new(" ", true, ["a", "a"])]));
+        Assert.Equal("Every vocabulary pack needs a name.", VocabularyRules.Validate([], [null!]));
+        Assert.Equal("Pack names must be one line of at most 80 characters.", VocabularyRules.Validate([], [new(new string('n', 81), true, ["a"])]));
+        Assert.Equal("Pack names must be one line of at most 80 characters.", VocabularyRules.Validate([], [new("two\nlines", true, ["a"])]));
+        Assert.Null(VocabularyRules.Validate([], [new($" {new string('n', 80)} ", true, ["a"])]));
+        Assert.Equal("Two vocabulary packs have the same name.", VocabularyRules.Validate([], [new("Same", true, ["a"]), new(" Same ", true, ["b"])]));
+        Assert.Equal("Vocabulary phrases must be on one line without control characters.", VocabularyRules.Validate([], [new("Pack", true, ["a", "b\nc", "a"])]));
+        Assert.Equal("A vocabulary pack contains the same phrase twice.", VocabularyRules.Validate([], [new("Pack", true, ["a", " a "])]));
+        // The same phrase in two packs, or in a pack and the personal list, is allowed.
+        Assert.Null(VocabularyRules.Validate([new("a")], [new("One", true, ["a"]), new("Two", true, ["a"]), new("None", true, null!)]));
+    }
+
+    [Fact]
+    public void Repair_keeps_the_valid_packs_normalized_and_drops_the_rest()
+    {
+        var kept = VocabularyRules.KeepValidPacks([new("a")], [null!, new(" Work ", true, [" b "]), new("", true, ["c"]), new("Work", false, ["d"]), new("Null", false, null!)]);
+
+        Assert.Equal(["Work", "Null"], kept.Select(pack => pack.Name));
+        Assert.Equal(["b"], kept[0].Phrases);
+        Assert.True(kept[0].IsEnabled);
+        Assert.Empty(kept[1].Phrases);
     }
 
     [Fact]

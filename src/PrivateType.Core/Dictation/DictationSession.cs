@@ -130,27 +130,7 @@ public sealed class DictationSession : IAsyncDisposable
         var finalizingSince = Stopwatch.GetTimestamp();
         try
         {
-            var deadline = DateTimeOffset.UtcNow + finalizationTimeout;
-            Diagnose("session.finalizing", ("timeoutMilliseconds", finalizationTimeout.TotalMilliseconds));
-            phase = "capture.stop";
-            await capture.StopAsync(CancellationToken.None);
-            capturing = false;
-            pcmFrames.Writer.TryComplete();
-            if (finalizing && failure is null)
-                FinalizingStarted?.Invoke(RecordedDuration);
-            phase = "pcm.drain";
-            await AwaitPumpBeforeDeadlineAsync(pcmPump, deadline);
-
-            if (failure is null)
-            {
-                phase = "recognizer.complete";
-                await recognizer.CompleteAsync(cancellation.Token).WaitAsync(GetRemainingTime(deadline));
-                phase = "recognizer.updates";
-                await AwaitPumpBeforeDeadlineAsync(updatePump, deadline);
-                phase = "text.inject";
-                InjectFinalText();
-                Diagnose("session.completed");
-            }
+            await FinishDictationAsync(finalizing);
         }
         catch (Exception exception)
         {
@@ -159,10 +139,43 @@ public sealed class DictationSession : IAsyncDisposable
         finally
         {
             await CleanupAsync();
-            if (finalizing && failure is null)
-                FinalizingCompleted?.Invoke(RecordedDuration, Stopwatch.GetElapsedTime(finalizingSince));
-            Publish(failure is null ? DictationState.Ready : DictationState.Error, failure?.Message);
+            PublishStopped(finalizing, finalizingSince);
         }
+    }
+
+    private async Task FinishDictationAsync(bool finalizing)
+    {
+        var deadline = DateTimeOffset.UtcNow + finalizationTimeout;
+        Diagnose("session.finalizing", ("timeoutMilliseconds", finalizationTimeout.TotalMilliseconds));
+        phase = "capture.stop";
+        await capture.StopAsync(CancellationToken.None);
+        capturing = false;
+        pcmFrames.Writer.TryComplete();
+        if (finalizing && failure is null)
+            FinalizingStarted?.Invoke(RecordedDuration);
+        phase = "pcm.drain";
+        await AwaitPumpBeforeDeadlineAsync(pcmPump, deadline);
+
+        if (failure is null)
+            await CompleteRecognitionAsync(deadline);
+    }
+
+    private async Task CompleteRecognitionAsync(DateTimeOffset deadline)
+    {
+        phase = "recognizer.complete";
+        await recognizer.CompleteAsync(cancellation.Token).WaitAsync(GetRemainingTime(deadline));
+        phase = "recognizer.updates";
+        await AwaitPumpBeforeDeadlineAsync(updatePump, deadline);
+        phase = "text.inject";
+        InjectFinalText();
+        Diagnose("session.completed");
+    }
+
+    private void PublishStopped(bool finalizing, long finalizingSince)
+    {
+        if (finalizing && failure is null)
+            FinalizingCompleted?.Invoke(RecordedDuration, Stopwatch.GetElapsedTime(finalizingSince));
+        Publish(failure is null ? DictationState.Ready : DictationState.Error, failure?.Message);
     }
 
     private void InjectFinalText()
