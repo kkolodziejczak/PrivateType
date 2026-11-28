@@ -1,4 +1,5 @@
 using PrivateType.Core.Settings;
+using PrivateType.App.Interop;
 
 namespace PrivateType.App;
 

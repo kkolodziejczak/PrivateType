@@ -5,7 +5,7 @@ using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Styles;
 
 // The outline of an empty key: four solid rounded corners joined by dashes spaced evenly along each side, so every side
 // starts and ends the same way and no dash is cut by a corner. The line is a whole number of pixels thick, on whole pixels.

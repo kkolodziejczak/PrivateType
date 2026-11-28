@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Xunit;
 using PrivateType.Core.Dictation;
+using PrivateType.App.Interop;
+using PrivateType.App.Styles;
 
 namespace PrivateType.App.Tests;
 

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Windows.Data;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Styles;
 
 // One keycap of a shortcut such as "Ctrl+Shift+R". The final key is the main one; text that is not a chord is a prompt.
 public sealed record Keycap(string Legend, bool IsMain, bool IsPrompt);

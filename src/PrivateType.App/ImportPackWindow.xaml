@@ -7,7 +7,7 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FormStyles.xaml" />
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- A flat list of phrases with hairlines between them. -->
       <Style x:Key="PhraseRow" TargetType="ListBoxItem">

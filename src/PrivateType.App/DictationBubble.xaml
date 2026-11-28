@@ -7,7 +7,7 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FormStyles.xaml" />
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- A small raised key at 12 semibold for the one action beside a message. It never takes focus: the bubble mustn't. -->
       <Style x:Key="MessageKey" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

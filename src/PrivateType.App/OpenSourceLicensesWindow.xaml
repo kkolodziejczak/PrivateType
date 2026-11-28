@@ -7,7 +7,7 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FormStyles.xaml" />
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- The same slim dark scrollbar as Settings. -->
       <Style TargetType="ScrollBar">

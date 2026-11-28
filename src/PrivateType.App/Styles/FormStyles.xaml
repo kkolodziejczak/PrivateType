@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:local="clr-namespace:PrivateType.App">
+                    xmlns:local="clr-namespace:PrivateType.App.Styles">
   <!-- Form controls shared by Settings and its dialogs. Keycaps are the only raised objects; everything else is flat on the page. -->
   <local:KeycapLegendsConverter x:Key="KeycapLegends" />
   <BooleanToVisibilityConverter x:Key="BoolToVisibility" />

@@ -7,6 +7,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using PrivateType.App.Interop;
+using PrivateType.App.Styles;
 using Forms = System.Windows.Forms;
 
 namespace PrivateType.App;

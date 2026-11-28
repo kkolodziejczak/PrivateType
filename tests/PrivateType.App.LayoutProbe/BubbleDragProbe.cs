@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using PrivateType.App;
 using PrivateType.Core.Settings;
+using PrivateType.App.Interop;
 using Forms = System.Windows.Forms;
 
 // Drags a real bubble between the real monitors by feeding cursor positions to its mouse hook, then

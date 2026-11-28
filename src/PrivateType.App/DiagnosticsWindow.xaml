@@ -7,7 +7,7 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="FormStyles.xaml" />
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- A slim scrollbar inside the list's column: a 12 lane, 15 whole pixels at 125 % (MinWidth would widen it to the
            system's 17), whose thumb is a 4 wide bar on the column's right edge, as long as the track gives it, so even a long

@@ -6,6 +6,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
+using PrivateType.App.Interop;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

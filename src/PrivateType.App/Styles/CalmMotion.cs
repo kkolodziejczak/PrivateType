@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media.Animation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Styles;
 
 // The one motion for work under way: a slow, steady breath in opacity, 1.2 s out and back. It never runs while Windows has
 // animations turned off; the words beside it ("Loading local model…", "Checking the files…") say the same thing, still.

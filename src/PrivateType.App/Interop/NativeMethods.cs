@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Interop;
 
 internal static class NativeMethods
 {

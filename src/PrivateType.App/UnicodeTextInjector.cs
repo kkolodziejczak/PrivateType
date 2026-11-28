@@ -1,4 +1,5 @@
 using PrivateType.Core.Dictation;
+using PrivateType.App.Interop;
 
 namespace PrivateType.App;
 

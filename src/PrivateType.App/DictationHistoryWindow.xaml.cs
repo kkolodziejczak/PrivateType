@@ -5,6 +5,8 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using PrivateType.App.Interop;
+using PrivateType.App.Styles;
 using Forms = System.Windows.Forms;
 using Input = System.Windows.Input;
 

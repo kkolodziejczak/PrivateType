@@ -7,6 +7,7 @@ using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
+using PrivateType.App.Interop;
 using Forms = System.Windows.Forms;
 
 if (args.Length >= 3 && string.Equals(args[0], "--cache-worker", StringComparison.OrdinalIgnoreCase))
@@ -31,7 +32,7 @@ if (args.Length == 2 && string.Equals(args[0], "--capture-on-this-desktop", Stri
         HiddenDesktop.RequireCurrent();
         // Load only the theme: instantiating App would start a real PrivateType (hotkeys, tray, model load).
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/PrivateType;component/Theme.xaml", UriKind.Relative) });
+        application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/PrivateType;component/Styles/Theme.xaml", UriKind.Relative) });
         // As on the app's own UI thread, what a window reports or awaits comes back here, where the drawing waits for it.
         // Without it a download's progress arrived on another thread, and one capture in sixty drew "0 of 708 MiB".
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
@@ -90,7 +91,7 @@ static void RenderWindows(bool monitorPlacementOnly)
 
     // Load only the theme: instantiating App would start a real PrivateType (hotkeys, tray, model load).
     var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-    application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/PrivateType;component/Theme.xaml", UriKind.Relative) });
+    application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/PrivateType;component/Styles/Theme.xaml", UriKind.Relative) });
     var outputDirectory = Path.Combine(Path.GetTempPath(), "live-dictation-layout-probe");
     Directory.CreateDirectory(outputDirectory);
 
