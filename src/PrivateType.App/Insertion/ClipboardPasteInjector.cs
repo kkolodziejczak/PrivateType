@@ -4,7 +4,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.App.Interop;
 using Forms = System.Windows.Forms;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Insertion;
 
 // Inserts text by pasting it, then puts the user's previous clipboard back. Unless the user opts in,
 // dictated text is marked so Windows clipboard history and clipboard monitors skip it; cloud

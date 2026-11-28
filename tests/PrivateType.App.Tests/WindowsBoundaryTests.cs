@@ -5,6 +5,7 @@ using PrivateType.App.Interop;
 using PrivateType.App.Styles;
 using PrivateType.App.Speech;
 using PrivateType.App.Hotkeys;
+using PrivateType.App.Insertion;
 
 namespace PrivateType.App.Tests;
 

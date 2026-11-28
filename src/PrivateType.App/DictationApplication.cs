@@ -10,6 +10,7 @@ using PrivateType.App.Interop;
 using PrivateType.App.Speech;
 using PrivateType.App.Audio;
 using PrivateType.App.Hotkeys;
+using PrivateType.App.Insertion;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

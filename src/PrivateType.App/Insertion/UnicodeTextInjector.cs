@@ -1,7 +1,7 @@
 using PrivateType.Core.Dictation;
 using PrivateType.App.Interop;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Insertion;
 
 internal sealed class UnicodeTextInjector : ITextInjector
 {

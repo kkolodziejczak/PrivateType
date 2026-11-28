@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Insertion;
 
 internal static class WindowsProcessIntegrity
 {
