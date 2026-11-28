@@ -28,7 +28,7 @@ public sealed class CuratedVocabularyPackTests
     private static string RepositoryRoot([CallerFilePath] string sourcePath = "")
     {
         var directory = new DirectoryInfo(Path.GetDirectoryName(sourcePath)!);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VOCABULARY_AND_LANGUAGE_IMPLEMENTATION_PLAN.md")))
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "vocabulary-packs")))
             directory = directory.Parent;
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
