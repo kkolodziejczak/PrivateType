@@ -22,11 +22,8 @@ internal static class DiagnosticTitles
 
         // The application's problems.
         ["model.load.failed"] = ("The speech model couldn't load", "Holding the shortcut again tries to load it again."),
-        ["model.switch.failed"] = ("Couldn't switch to the chosen model", null),
-        ["model.choice.save.failed"] = ("The model choice couldn't be saved", null),
-        ["engine.devices.failed"] = ("The graphics devices couldn't be listed for the speech engine", null),
-        ["engine.warm-up.failed"] = ("The speech engine didn't answer its first test", null),
-        ["engine.fallback.failed"] = ("The speech engine couldn't restart on the processor", "Holding the shortcut again loads it on the processor."),
+        ["runtime.load.failed"] = ("The speech engine couldn't load the model", null),
+        ["preview.failed"] = ("A live preview failed; the final text isn't affected", null),
         ["settings.save.failed"] = ("Settings couldn't be saved", null),
         ["settings.import.failed"] = ("Settings from the earlier copy couldn't be imported", null),
         ["startup.failed"] = ("The Start with Windows setting couldn't be updated", null),
@@ -41,15 +38,15 @@ internal static class DiagnosticTitles
         ["diagnostics.legacy-cleanup.failed"] = ("Old diagnostic files couldn't be removed", null),
 
         // Information.
-        ["engine.started"] = ("Speech engine started", null),
-        ["engine.warmed"] = ("Speech engine ready", null),
-        ["engine.fallback"] = ("The graphics device failed, so the speech engine moved to the processor", null),
+        ["runtime.model.checked"] = ("Speech model file checked", null),
+        ["runtime.loaded"] = ("Speech engine loaded", null),
+        ["runtime.transcribed"] = ("Speech transcribed", null),
+        ["runtime.unloaded"] = ("Speech engine unloaded", null),
         ["model.loading"] = ("Loading the speech model", null),
         ["model.loaded"] = ("Speech model loaded", null),
         ["model.standby"] = ("Loading the speech model in the background", null),
         ["model.unload.scheduled"] = ("Speech model unload scheduled", null),
         ["model.unloaded"] = ("Speech model unloaded", null),
-        ["model.switch"] = ("Model switched", null),
         ["session.started"] = ("Dictation started", null),
         ["session.state"] = ("Dictation state changed", null),
         ["session.finalizing"] = ("Dictation finishing", null),
@@ -71,8 +68,6 @@ internal static class DiagnosticTitles
         ["settings.import.declined"] = ("Settings import declined", null),
         ["settings.import.reviewed"] = ("Settings import reviewed", null),
         ["startup.claimed"] = ("Start with Windows moved to this copy", null),
-        ["startup.claimed.confirmed"] = ("Start with Windows confirmed for this copy", null),
-        ["startup.claim.declined"] = ("Start with Windows left with the other copy", null),
     };
 
     // The detail that decides a title: the reason a text wasn't typed, or the phase a dictation failed in.

@@ -481,7 +481,7 @@ internal static class CaptureProbe
         var diagnostics = new InMemoryDiagnostics();
         void Record(string session, int minute, string name, Exception? error = null, params (string Key, string Value)[] details) =>
             diagnostics.Record(new DictationDiagnostic(session, Now.AddMinutes(minute), name, details.ToDictionary(pair => pair.Key, pair => pair.Value), error));
-        Record("application", -14, "engine.warm-up.failed", details: [("device", "vulkan:1")]);
+        Record("application", -14, "preview.failed", details: [("error", "IOException")]);
         Record("d41a07", -9, "injection.skipped", details: [("reason", "empty-transcript")]);
         Record("e8802c", -6, "session.failed", new InvalidOperationException("synthetic"), ("phase", "capture.start"), ("state", "Ready"));
         Record("f3c95b", -2, "injection.skipped", details: [("reason", "target-ineligible"), ("targetEligibility", "Changed"), ("characters", "142")]);
@@ -507,14 +507,14 @@ internal static class CaptureProbe
             diagnostics.Record(new DictationDiagnostic(session, Now.AddMinutes(minute).AddSeconds(second), name, details.ToDictionary(pair => pair.Key, pair => pair.Value), error));
         void MicrophoneFailed(string session, int minute)
         {
-            Record(session, minute, 0, "session.started", details: [("locale", "en-US")]);
+            Record(session, minute, 0, "session.started", details: []);
             Record(session, minute, 1, "session.failed", new InvalidOperationException("synthetic"), ("phase", "capture.start"), ("state", "Ready"));
             Record(session, minute, 1, "session.state", details: [("state", "Error")]);
         }
 
         MicrophoneFailed("b71e04", -20);
         MicrophoneFailed("c09a3d", -14);
-        Record("d41a07", -11, 0, "session.started", details: [("locale", "en-US")]);
+        Record("d41a07", -11, 0, "session.started", details: []);
         Record("d41a07", -11, 6, "session.state", details: [("state", "Finalizing")]);
         Record("d41a07", -11, 6, "session.finalizing", details: [("timeoutMilliseconds", "15000")]);
         Record("d41a07", -11, 7, "injection.skipped", details: [("reason", "empty-transcript")]);
@@ -539,7 +539,7 @@ internal static class CaptureProbe
 
         void Dictation(string session, int secondsLater, string recorded, string took, string characters, string? skipped = null)
         {
-            Record(session, secondsLater, "session.started", [("locale", "en-US"), ("vocabularyPhrases", "4")]);
+            Record(session, secondsLater, "session.started", []);
             Record(session, 9, "session.state", [("state", "Finalizing")]);
             Record(session, 0, "session.finalizing", [("timeoutMilliseconds", "15000")]);
             Record("application", 0, "cue.transcribing", [("recordedSeconds", recorded), ("predictedSeconds", took), ("announced", "False")]);
@@ -562,18 +562,14 @@ internal static class CaptureProbe
 
         Record("application", 0, "model.standby", []);
         Record("application", 0, "model.loading", []);
-        Record("application", 1, "engine.started", [("device", "vulkan:1")]);
-        Record("application", 2, "engine.warm-up.failed", [("device", "vulkan:1")]);
-        Record("application", 0, "engine.fallback", [("device", "vulkan:1")]);
-        Record("application", 3, "engine.started", [("device", "cpu")]);
-        Record("application", 1, "engine.warmed", [("device", "cpu")]);
+        Record("application", 1, "runtime.loaded", [("backend", "GPU: NVIDIA GeForce MX450 (D3D12)"), ("usingGpu", "True"), ("tookSeconds", "2.1")]);
         Record("application", 0, "model.loaded", []);
         Dictation("a5c210", 290, "8.4", "1.2", "96", skipped: "empty-transcript");
         Dictation("d41a07", 62, "13.2", "1.1", "142", skipped: "target-ineligible");
         Record("application", 44, "history.opened", [("source", "shortcut"), ("foreground", "True")]);
         Record("application", 6, "history.pasted", []);
         Record("application", 0, "history.closed", [("reason", "pasted"), ("heldForeground", "True")]);
-        Record("e8802c", 214, "session.started", [("locale", "pl-PL")]);
+        Record("e8802c", 214, "session.started", []);
         Record("e8802c", 1, "session.failed", [("phase", "capture.start"), ("state", "Ready")], new InvalidOperationException("synthetic"));
         Record("e8802c", 0, "session.state", [("state", "Error")]);
         Dictation("f3c95b", 240, "21.4", "1.8", "264");
@@ -589,10 +585,9 @@ internal static class CaptureProbe
             diagnostics.Record(new DictationDiagnostic(session, Now.AddMinutes(-4).AddSeconds(second), name, details.ToDictionary(pair => pair.Key, pair => pair.Value)));
         Record("application", 0, "model.standby");
         Record("application", 0, "model.loading");
-        Record("application", 1, "engine.started", ("device", "vulkan:1"));
-        Record("application", 4, "engine.warmed", ("device", "vulkan:1"));
-        Record("application", 4, "model.loaded");
-        Record("d41a07", 62, "session.started", ("locale", "en-US"));
+        Record("application", 3, "runtime.loaded", ("backend", "GPU: NVIDIA GeForce MX450 (D3D12)"), ("usingGpu", "True"), ("tookSeconds", "2.1"));
+        Record("application", 0, "model.loaded");
+        Record("d41a07", 62, "session.started");
         Record("application", 75, "transcription.timed", ("recordedSeconds", "11.8"), ("tookSeconds", "0.9"));
         Record("d41a07", 75, "injection.completed", ("characters", "126"));
         return diagnostics;
@@ -600,7 +595,7 @@ internal static class CaptureProbe
 
     // The licenses folder a portable release ships. The window shows the app's own credits and only opens the notices, so
     // they are a stand-in; with every file, the other license texts lie beside them under the names the release uses:
-    // PrivateType's own license in full, and a short stand-in for each text the release copies from a package or the engine.
+    // PrivateType's own license in full, and a short stand-in for each text the release copies from a package.
     private static string BundledLicenses(bool everyFile, [CallerFilePath] string source = "")
     {
         var repository = Path.Combine(Path.GetDirectoryName(source)!, "..", "..");
@@ -618,12 +613,8 @@ internal static class CaptureProbe
             ("ParakeetRuntime.Net-THIRD-PARTY-NOTICES.md", "Stand-in for the capture: the release ships ParakeetRuntime.Net's third-party notices here."),
             ("System.IO.Abstractions-MIT.txt", "MIT License\n\nStand-in for the capture: the release writes System.IO.Abstractions' license text here."),
             ("Testably.Abstractions-MIT.txt", "MIT License\n\nStand-in for the capture: the release writes Testably.Abstractions' license text here."),
-            ("VulkanRT-License.txt", "Stand-in for the capture: the release ships the Vulkan loader's MIT and Apache-2.0 texts here."),
             ("dotnet-LICENSE.txt", "The MIT License (MIT)\n\nStand-in for the capture: the release ships the .NET runtime license here."),
-            ("dotnet-THIRD-PARTY-NOTICES.txt", "Stand-in for the capture: the release ships the .NET runtime's third-party notices here."),
-            (Path.Combine("NeMo-Speech.cpp", "LICENSE"), "Apache License, Version 2.0\n\nStand-in for the capture: the release ships the engine's license here."),
-            (Path.Combine("NeMo-Speech.cpp", "NOTICE"), "Stand-in for the capture: the release ships NVIDIA's NOTICE here."),
-            (Path.Combine("NeMo-Speech.cpp", "third_party", "ggml", "LICENSE"), "MIT License\n\nStand-in for the capture: the release ships the ggml license here.")
+            ("dotnet-THIRD-PARTY-NOTICES.txt", "Stand-in for the capture: the release ships the .NET runtime's third-party notices here.")
         ];
         foreach (var (file, text) in standIns)
         {

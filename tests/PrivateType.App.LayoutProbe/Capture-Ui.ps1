@@ -3,7 +3,7 @@
 #        Capture-Ui.ps1 <checkout>                   only builds, and keeps the build for the capture of the same commit.
 # A design climb calls it the second way before a capture waits for its turn, so a compile error shows in seconds and
 # the turn itself is spent drawing. It launches nothing but the probe, which draws offscreen and exits, and no build
-# server or MSBuild node outlives it. The engine fetch is skipped: drawing needs no engine.
+# server or MSBuild node outlives it.
 param(
     [Parameter(Mandatory)][string]$Checkout,
     [string]$Output
@@ -29,7 +29,6 @@ Get-ChildItem -Path $temp -Directory -Filter 'privatetype-*' |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 $build = Join-Path $temp ("privatetype-capture-" + [Guid]::NewGuid().ToString('N'))
-$env:PRIVATETYPE_ENGINE_ROOT = Join-Path $build 'no-engine'
 try {
     # Taken by renaming, so two captures of one commit never draw from the same folder. Directory.Move fails where
     # Move-Item would put one folder inside another that is already there.
