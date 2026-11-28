@@ -2,6 +2,7 @@ using Xunit;
 using PrivateType.App.Interop;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
+using PrivateType.App.Bubble;
 
 namespace PrivateType.App.Tests;
 

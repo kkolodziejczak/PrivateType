@@ -6,6 +6,7 @@ using PrivateType.App.Styles;
 using PrivateType.App.Speech;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
+using PrivateType.App.Bubble;
 
 namespace PrivateType.App.Tests;
 

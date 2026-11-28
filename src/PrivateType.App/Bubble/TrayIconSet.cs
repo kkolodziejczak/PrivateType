@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Bubble;
 
 internal sealed class TrayIconSet : IDisposable
 {

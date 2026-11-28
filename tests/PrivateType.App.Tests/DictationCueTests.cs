@@ -1,6 +1,7 @@
 using Xunit;
 using PrivateType.Core.Settings;
 using PrivateType.App.Audio;
+using PrivateType.App.Bubble;
 
 namespace PrivateType.App.Tests;
 

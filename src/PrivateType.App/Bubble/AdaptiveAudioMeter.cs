@@ -1,6 +1,6 @@
 using PrivateType.Core.Dictation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Bubble;
 
 internal sealed class AdaptiveAudioMeter
 {

@@ -11,7 +11,7 @@ using PrivateType.App.Interop;
 using PrivateType.App.Styles;
 using Forms = System.Windows.Forms;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Bubble;
 
 // The one key a failure in the bubble offers beside its message.
 public enum BubbleAction

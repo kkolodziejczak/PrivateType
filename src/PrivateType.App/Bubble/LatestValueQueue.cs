@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Bubble;
 
 // Keeps only the newest value between renders, so a slow UI thread draws the latest state once
 // instead of every state it missed. Enqueue says whether a render must be scheduled.

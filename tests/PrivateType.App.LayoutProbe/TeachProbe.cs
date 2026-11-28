@@ -11,6 +11,7 @@ using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
+using PrivateType.App.Bubble;
 
 // Uses a synthetic sentence only; never real dictated content.
 internal static class TeachProbe

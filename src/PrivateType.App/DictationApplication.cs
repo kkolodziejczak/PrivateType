@@ -11,6 +11,7 @@ using PrivateType.App.Speech;
 using PrivateType.App.Audio;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
+using PrivateType.App.Bubble;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 
