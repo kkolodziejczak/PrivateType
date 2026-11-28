@@ -278,8 +278,6 @@ public sealed class TranscriptCorrector
 
     public static TranscriptCorrector Empty { get; } = new();
 
-    public int RuleCount => rulesByFirstWord.Values.Sum(rules => rules.Count);
-
     public static TranscriptCorrector Create(
         IReadOnlyList<VocabularyEntry> entries,
         IReadOnlyList<VocabularyPack> packs,

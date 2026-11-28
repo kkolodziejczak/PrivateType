@@ -15,9 +15,12 @@ internal sealed class FakeCapture : IAudioCapture
     public TaskCompletionSource StartEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource? StartGate { get; set; }
     public Exception? StartFailure { get; set; }
+    // Runs as the microphone starts, to observe what else has happened by then.
+    public Action? Starting { get; set; }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        Starting?.Invoke();
         StartEntered.TrySetResult();
         if (StartGate is not null)
             await StartGate.Task.WaitAsync(cancellationToken);
@@ -64,15 +67,26 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
     public bool BlockPushUntilCancellation { get; set; }
     public bool Disposed { get; private set; }
     public TaskCompletionSource DisposedSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public int MaximumConcurrentPushes { get; private set; }
     public long ReceivedPcmBytes => Interlocked.Read(ref receivedPcmBytes);
     private long receivedPcmBytes;
     public TaskCompletionSource PushStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // When set, the first push waits for it, as a recognizer busy with earlier audio would.
+    public TaskCompletionSource? FirstPushGate { get; set; }
     public TaskCompletionSource CompleteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource? CompleteGate { get; set; }
     public TimeSpan CompletionDelay { get; set; }
     public Exception? StartFailure { get; set; }
-    private int activePushes;
+    private readonly List<string> calls = [];
+
+    // Pushes ("push 1,2,3"), "complete" and "dispose", in the order they began.
+    public IReadOnlyList<string> Calls
+    {
+        get
+        {
+            lock (calls)
+                return calls.ToArray();
+        }
+    }
 
     public bool Started { get; private set; }
 
@@ -87,22 +101,22 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
     public async Task PushPcmAsync(ReadOnlyMemory<byte> pcm16KhzMono, CancellationToken cancellationToken)
     {
         Interlocked.Add(ref receivedPcmBytes, pcm16KhzMono.Length);
-        var concurrent = Interlocked.Increment(ref activePushes);
-        MaximumConcurrentPushes = Math.Max(MaximumConcurrentPushes, concurrent);
+        bool first;
+        lock (calls)
+        {
+            first = !calls.Any(call => call.StartsWith("push", StringComparison.Ordinal));
+            calls.Add($"push {string.Join(',', pcm16KhzMono.ToArray())}");
+        }
         PushStarted.TrySetResult();
-        try
-        {
-            if (BlockPushUntilCancellation)
-                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-        }
-        finally
-        {
-            Interlocked.Decrement(ref activePushes);
-        }
+        if (first && FirstPushGate is not null)
+            await FirstPushGate.Task.WaitAsync(cancellationToken);
+        if (BlockPushUntilCancellation)
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
     }
 
     public async Task CompleteAsync(CancellationToken cancellationToken)
     {
+        Record("complete");
         CompleteStarted.TrySetResult();
         if (CompleteGate is not null)
             await CompleteGate.Task.WaitAsync(cancellationToken);
@@ -127,9 +141,16 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
 
     public ValueTask DisposeAsync()
     {
+        Record("dispose");
         Disposed = true;
         DisposedSignal.TrySetResult();
         return ValueTask.CompletedTask;
+    }
+
+    private void Record(string call)
+    {
+        lock (calls)
+            calls.Add(call);
     }
 }
 
@@ -153,6 +174,23 @@ internal sealed class FakeInjector : ITextInjector
             throw Failure;
 
         Texts.Add(text);
+    }
+}
+
+internal static class TestAudio
+{
+    // 16 kHz mono 16-bit PCM, the format the microphone delivers.
+    public static byte[] Tone(double frequency, int sampleCount = 1_024)
+    {
+        var pcm = new byte[sampleCount * 2];
+        for (var index = 0; index < sampleCount; index++)
+        {
+            var sample = (short)(Math.Sin((2 * Math.PI * frequency * index) / 16_000) * short.MaxValue * 0.7);
+            pcm[index * 2] = (byte)sample;
+            pcm[(index * 2) + 1] = (byte)(sample >> 8);
+        }
+
+        return pcm;
     }
 }
 

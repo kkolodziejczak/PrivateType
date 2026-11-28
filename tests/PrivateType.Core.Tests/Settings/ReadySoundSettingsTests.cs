@@ -53,12 +53,6 @@ public sealed class ReadySoundSettingsTests : IDisposable
         Assert.Equal(voice, result.Settings.SpokenCueVoice);
     }
 
-    [Fact]
-    public void Unknown_spoken_cue_voice_cannot_be_saved()
-    {
-        Assert.NotNull(PortableSettingsValidator.Validate(PortableSettings.Default with { SpokenCueVoice = "robot" }));
-    }
-
     [Theory]
     [InlineData("ping", 0)]
     [InlineData("chime", 45)]
@@ -90,13 +84,15 @@ public sealed class ReadySoundSettingsTests : IDisposable
     [InlineData("ping", 101, null)]
     [InlineData("custom", 80, null)]
     [InlineData("custom", 80, " ")]
-    public void Invalid_sound_preferences_cannot_be_saved(string sound, int volume, string? path)
+    [InlineData("ping", 80, null, "robot")]
+    public void Invalid_sound_preferences_cannot_be_saved(string sound, int volume, string? path, string voice = SpokenCueVoices.Female)
     {
         var settings = PortableSettings.Default with
         {
             ReadySound = sound,
             ReadySoundVolume = volume,
-            CustomReadySoundPath = path
+            CustomReadySoundPath = path,
+            SpokenCueVoice = voice
         };
 
         Assert.NotNull(PortableSettingsValidator.Validate(settings));

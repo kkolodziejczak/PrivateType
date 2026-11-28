@@ -68,9 +68,12 @@ public sealed class TranscriptionTimeForecastTests
     public void Ignores_very_short_recordings_dominated_by_fixed_overhead()
     {
         var forecast = new TranscriptionTimeForecast();
+        TimeSpan[] recordings = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
+        var before = recordings.Select(recorded => (forecast.Predict(recorded), forecast.IsWorthAnnouncing(recorded))).ToArray();
 
+        // One second of speech that took three seconds: overhead, not this computer's speed.
         forecast.Learn(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
 
-        Assert.Equal(TimeSpan.FromSeconds(10 * TranscriptionTimeForecast.InitialSecondsPerSpokenSecond), forecast.Predict(TimeSpan.FromSeconds(10)));
+        Assert.Equal(before, recordings.Select(recorded => (forecast.Predict(recorded), forecast.IsWorthAnnouncing(recorded))));
     }
 }

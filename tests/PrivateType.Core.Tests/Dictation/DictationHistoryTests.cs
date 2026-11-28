@@ -65,10 +65,13 @@ public sealed class DictationHistoryTests
         var history = new DictationHistory(clock);
         history.Add(new FinalizedDictation("two hours old"));
         clock.Advance(TimeSpan.FromHours(2));
+        history.Add(new FinalizedDictation("fresh"));
 
         history.Retention = DictationHistoryRetentions.OneHour;
+        // Going back to keeping everything must not bring back what the shorter retention dropped.
+        history.Retention = DictationHistoryRetentions.UntilExit;
 
-        Assert.Empty(history.Snapshot());
+        Assert.Equal(["fresh"], history.Snapshot().Select(entry => entry.Text));
     }
 
     [Fact]
@@ -79,22 +82,22 @@ public sealed class DictationHistoryTests
 
         history.Retention = DictationHistoryRetentions.Off;
         history.Add(new FinalizedDictation("ignored"));
-
         Assert.False(history.IsEnabled);
+
+        history.Retention = DictationHistoryRetentions.UntilExit;
         Assert.Empty(history.Snapshot());
     }
 
     [Fact]
-    public void Keeps_at_most_the_newest_entries_up_to_capacity()
+    public void Keeps_at_most_the_newest_fifty_entries()
     {
         var history = new DictationHistory(clock);
 
-        for (var index = 0; index < DictationHistory.Capacity + 5; index++)
+        for (var index = 0; index < 55; index++)
             history.Add(new FinalizedDictation($"entry {index}"));
 
-        var entries = history.Snapshot();
-        Assert.Equal(DictationHistory.Capacity, entries.Count);
-        Assert.Equal($"entry {DictationHistory.Capacity + 4}", entries[0].Text);
+        var newestFifty = Enumerable.Range(5, 50).Reverse().Select(index => $"entry {index}");
+        Assert.Equal(newestFifty, history.Snapshot().Select(entry => entry.Text));
     }
 
     [Fact]

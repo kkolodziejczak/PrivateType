@@ -21,8 +21,8 @@ A pack is a UTF-8 JSON array of phrases, each written exactly as it should appea
 ]
 ```
 
-- Phrases only: no language, strength, name, author, version, or other fields. The language is chosen at import; strength is the user's vocabulary-wide setting.
-- At most 200 phrases, 120 characters each, one line each, no duplicates, 64 KB per file.
+- Phrases only: no name, author, version, or other fields. A pack applies to every language.
+- At most 1,000 phrases, 120 characters each, one line each, no duplicates, 512 KB per file.
 - Files here must be in canonical form: sorted ordinally, two-space indented, LF line endings, and a final newline. PrivateType's own **Export…** writes this form.
 
 ## Contributing a pack

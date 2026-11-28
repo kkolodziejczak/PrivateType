@@ -103,53 +103,58 @@ public sealed class DictationSessionTests
     }
 
     [Fact]
-    public async Task Serializes_pcm_delivery_and_finishes_every_accepted_frame_before_cleanup()
+    public async Task Delivers_audio_frames_one_at_a_time_in_order_and_all_before_completing()
     {
         var capture = new FakeCapture();
-        var recognizer = new FakeRecognizer();
+        var recognizer = new FakeRecognizer
+        {
+            FirstPushGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
         await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector());
 
         await session.StartAsync();
         await capture.EmitAsync(1, 2, 3);
+        await recognizer.PushStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         await capture.EmitAsync(4, 5, 6);
-        await session.StopAsync();
+        // The second frame waits while the recognizer is still taking the first.
+        await Task.Delay(50);
+        Assert.Equal(["push 1,2,3"], recognizer.Calls);
 
-        Assert.Equal(1, recognizer.MaximumConcurrentPushes);
+        var stop = session.StopAsync();
+        await Task.Delay(50);
+        recognizer.FirstPushGate.SetResult();
+        await stop.WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(["push 1,2,3", "push 4,5,6", "complete", "dispose"], recognizer.Calls);
         Assert.True(capture.Disposed);
-        Assert.True(recognizer.Disposed);
     }
 
     [Fact]
-    public async Task Does_not_republish_recording_state_for_every_microphone_frame()
+    public async Task Each_microphone_frame_updates_the_live_spectrum_without_republishing_the_recording_state()
     {
         var capture = new FakeCapture();
         var presentations = new List<DictationPresentation>();
-        await using var session = CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
-        session.PresentationChanged += presentations.Add;
-
-        await session.StartAsync();
-        var presentationCount = presentations.Count;
-        await capture.EmitAsync(0, 0, 255, 127);
-        await session.StopAsync();
-
-        Assert.Equal(presentationCount, presentations.Count(presentation => presentation.State == DictationState.Recording));
-    }
-
-    [Fact]
-    public async Task Publishes_live_spectrum_data_without_republishing_the_recording_state()
-    {
-        var capture = new FakeCapture();
         var meters = new List<AudioMeter>();
         await using var session = CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        session.PresentationChanged += presentations.Add;
         session.AudioMeterChanged += meters.Add;
 
         await session.StartAsync();
-        await capture.EmitAsync(0, 0, 255, 127, 0, 0, 255, 127);
-        await session.StopAsync();
+        var recording = Assert.Single(presentations);
+        Assert.Equal(DictationState.Recording, recording.State);
 
-        var meter = Assert.Single(meters);
-        Assert.Equal(44, meter.Spectrum.Count);
-        Assert.True(meter.Level > 0);
+        foreach (var frequency in new[] { 200d, 1_000, 4_000, 1_000, 200 })
+        {
+            var metersBefore = meters.Count;
+            await capture.EmitAsync(TestAudio.Tone(frequency));
+
+            var meter = Assert.Single(meters.Skip(metersBefore));
+            Assert.True(meter.Level > 0);
+            Assert.True(meter.Spectrum.Max() - meter.Spectrum.Min() > 0.3, "A tone should show as a peak in the spectrum, not a flat meter.");
+        }
+
+        Assert.Equal([recording], presentations);
+        Assert.Equal(DictationState.Recording, session.State);
     }
 
     [Fact]
@@ -218,28 +223,29 @@ public sealed class DictationSessionTests
             CompleteGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
         };
         var firstCapture = new FakeCapture();
-        var createdSessions = 0;
-        var coordinator = new DictationSessionCoordinator(() =>
-        {
-            createdSessions++;
-            if (createdSessions == 1)
-                return CreateSession(firstCapture, firstRecognizer, new FakeForegroundTarget(), new FakeInjector());
-
-            Assert.True(firstCapture.Disposed);
-            Assert.True(firstRecognizer.Disposed);
-            return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
-        });
+        var nextCapture = new FakeCapture();
+        var previousReleasedBeforeNextStart = false;
+        nextCapture.Starting = () => previousReleasedBeforeNextStart = firstCapture.Disposed && firstRecognizer.Disposed;
+        var sessions = new Queue<DictationSession>(
+        [
+            CreateSession(firstCapture, firstRecognizer, new FakeForegroundTarget(), new FakeInjector()),
+            CreateSession(nextCapture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector())
+        ]);
+        await using var coordinator = new DictationSessionCoordinator(sessions.Dequeue);
 
         await coordinator.HoldAsync();
         var release = coordinator.ReleaseAsync();
         await firstRecognizer.CompleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var nextHold = coordinator.HoldAsync();
-        firstRecognizer.CompleteGate.SetResult();
-        await release;
-        await nextHold;
+        await Task.Delay(50);
+        Assert.False(nextCapture.StartEntered.Task.IsCompleted);
 
-        Assert.Equal(2, createdSessions);
-        await coordinator.DisposeAsync();
+        firstRecognizer.CompleteGate.SetResult();
+        await release.WaitAsync(TimeSpan.FromSeconds(1));
+        await nextHold.WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(previousReleasedBeforeNextStart);
+        Assert.True(coordinator.IsRecording);
     }
 
     [Fact]
@@ -280,27 +286,29 @@ public sealed class DictationSessionTests
     {
         var firstCapture = new FakeCapture();
         var firstRecognizer = new FakeRecognizer { BlockPushUntilCancellation = true };
-        var createdSessions = 0;
-        var coordinator = new DictationSessionCoordinator(() =>
-        {
-            createdSessions++;
-            if (createdSessions == 1)
-                return CreateSession(firstCapture, firstRecognizer, new FakeForegroundTarget(), new FakeInjector(), TimeSpan.FromMilliseconds(100));
-
-            Assert.True(firstCapture.Disposed);
-            Assert.True(firstRecognizer.Disposed);
-            return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
-        });
+        var nextCapture = new FakeCapture();
+        var nextRecognizer = new FakeRecognizer();
+        nextRecognizer.CompletionUpdates.Add(new TranscriptUpdate("second dictation", IsFinal: true));
+        var nextInjector = new FakeInjector();
+        var sessions = new Queue<DictationSession>(
+        [
+            CreateSession(firstCapture, firstRecognizer, new FakeForegroundTarget(), new FakeInjector(), TimeSpan.FromMilliseconds(100)),
+            CreateSession(nextCapture, nextRecognizer, new FakeForegroundTarget(), nextInjector)
+        ]);
+        // Disposed only on success: a push that never times out would also hang the disposal.
+        var coordinator = new DictationSessionCoordinator(sessions.Dequeue);
 
         await coordinator.HoldAsync();
         await firstCapture.EmitAsync(1, 2, 3);
         await firstRecognizer.PushStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var release = coordinator.ReleaseAsync();
         var nextHold = coordinator.HoldAsync();
-        await release;
-        await nextHold;
+        await release.WaitAsync(TimeSpan.FromSeconds(5));
+        await nextHold.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(2, createdSessions);
+        Assert.True(nextCapture.Started);
+        await coordinator.ReleaseAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(["second dictation"], nextInjector.Texts);
         await coordinator.DisposeAsync();
     }
 
@@ -380,17 +388,23 @@ public sealed class DictationSessionTests
         {
             StartGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        await using var coordinator = new DictationSessionCoordinator(() =>
-            CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()));
+        var session = CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        var states = new List<DictationState>();
+        session.PresentationChanged += presentation => states.Add(presentation.State);
+        await using var coordinator = new DictationSessionCoordinator(() => session);
 
         var hold = coordinator.HoldAsync();
         await capture.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var release = coordinator.ReleaseAsync();
         capture.StartGate.SetResult();
-        await hold;
+        await hold.WaitAsync(TimeSpan.FromSeconds(1));
 
+        // The microphone did open, but the shortcut was already up, so the ready cue must not play.
+        Assert.True(capture.Started);
         Assert.False(coordinator.IsRecording);
-        await release;
+        await release.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(DictationState.Ready, states[^1]);
+        Assert.True(capture.Disposed);
     }
 
     [Theory]
@@ -428,7 +442,9 @@ public sealed class DictationSessionTests
     public async Task Reports_how_long_the_user_spoke_once_when_released_and_again_when_finished()
     {
         var capture = new FakeCapture();
-        await using var session = CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(TargetEligibility.Eligible), new FakeInjector());
+        var transcription = TimeSpan.FromMilliseconds(150);
+        var recognizer = new FakeRecognizer { CompletionDelay = transcription };
+        await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(TargetEligibility.Eligible), new FakeInjector());
         var started = new List<(TimeSpan Recorded, DictationState State)>();
         var completed = new List<(TimeSpan Recorded, TimeSpan Took)>();
         session.FinalizingStarted += recorded => started.Add((recorded, session.State));
@@ -445,7 +461,8 @@ public sealed class DictationSessionTests
         Assert.Equal(DictationState.Finalizing, release.State);
         var finish = Assert.Single(completed);
         Assert.Equal(TimeSpan.FromSeconds(1.5), finish.Recorded);
-        Assert.True(finish.Took >= TimeSpan.Zero);
+        // Timers may fire a little early, so allow a few milliseconds below the simulated transcription.
+        Assert.True(finish.Took >= transcription - TimeSpan.FromMilliseconds(10), $"Took {finish.Took.TotalMilliseconds:F0} ms.");
     }
 
     [Fact]

@@ -132,16 +132,56 @@ public sealed class ModelCacheTests : IDisposable
     {
         var payload = "verified synthetic model"u8.ToArray();
         var manifest = CreateManifest(payload);
-        var owner = new ModelCacheCoordinator(directory, manifest, TimeSpan.FromSeconds(2));
+        var coordinator = new ModelCacheCoordinator(directory, manifest, TimeSpan.FromSeconds(2));
+        await using (await coordinator.AcquireAsync(CancellationToken.None))
+        {
+        }
+        var lockPath = Directory.GetFiles(directory, "*.lock").Single();
         var waiter = new ModelCacheCoordinator(directory, manifest, TimeSpan.FromMilliseconds(100));
-        await using var lease = await owner.AcquireAsync(CancellationToken.None);
+        using var otherProcess = HoldFileInAnotherProcess(lockPath);
 
         var exception = await Assert.ThrowsAsync<TimeoutException>(async () =>
         {
-            await using var unexpectedLease = await waiter.AcquireAsync(CancellationToken.None);
+            await using var unexpectedLease = await waiter.AcquireAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
         });
 
         Assert.Contains(directory, exception.Message, StringComparison.Ordinal);
+    }
+
+    // Opens the file the way a lease does, from a separate PowerShell process, until disposed.
+    private static OtherProcessLock HoldFileInAnotherProcess(string path)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("powershell.exe")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command",
+            $"$s = [IO.File]::Open('{path.Replace("'", "''")}', 'OpenOrCreate', 'Read', 'None'); [Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); [void][Console]::In.ReadLine(); $s.Dispose()" })
+            start.ArgumentList.Add(argument);
+
+        var process = System.Diagnostics.Process.Start(start)!;
+        var ready = process.StandardOutput.ReadLineAsync();
+        if (!ready.Wait(TimeSpan.FromSeconds(30)) || ready.Result != "locked")
+        {
+            process.Kill();
+            throw new InvalidOperationException("The other process did not take the lock.");
+        }
+
+        return new OtherProcessLock(process);
+    }
+
+    private sealed class OtherProcessLock(System.Diagnostics.Process process) : IDisposable
+    {
+        public void Dispose()
+        {
+            process.StandardInput.WriteLine();
+            if (!process.WaitForExit(TimeSpan.FromSeconds(10)))
+                process.Kill();
+            process.Dispose();
+        }
     }
 
     [Fact]
@@ -225,12 +265,17 @@ public sealed class ModelCacheTests : IDisposable
         Directory.CreateDirectory(oldDirectory);
         var oldPath = Path.Combine(oldDirectory, manifest.FileName);
         File.WriteAllBytes(oldPath, payload);
-        var provisioner = new ModelProvisioner(Path.Combine(directory, "new-cache"), manifest, new CountingDownloader(payload));
+        var newDirectory = Path.Combine(directory, "new-cache");
+        var downloader = new CountingDownloader(payload);
+        var provisioner = new ModelProvisioner(newDirectory, manifest, downloader);
 
-        await provisioner.EnsureAvailableAsync(null, CancellationToken.None);
+        var path = await provisioner.EnsureAvailableAsync(null, CancellationToken.None);
 
+        Assert.Equal(1, downloader.CallCount);
+        Assert.Equal(Path.Combine(newDirectory, manifest.FileName), path);
+        Assert.True(ModelArtifactVerifier.IsVerified(path, manifest.ExpectedBytes, manifest.Sha256));
         Assert.Equal(payload, File.ReadAllBytes(oldPath));
-        Assert.NotEqual(oldPath, provisioner.ModelPath);
+        Assert.Equal([oldPath], Directory.GetFiles(oldDirectory));
     }
 
     public void Dispose()

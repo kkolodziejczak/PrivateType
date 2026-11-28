@@ -27,14 +27,23 @@ public sealed class TranscriptCorrectionTests
     }
 
     [Theory]
-    [InlineData("open fusion three sixty now", "open Fusion 360 now")]
-    [InlineData("open Fusion three hundred sixty.", "open Fusion 360.")]
-    [InlineData("open fusion three hundred and sixty", "open Fusion 360")]
-    [InlineData("open fusion three six zero", "open Fusion 360")]
-    [InlineData("otwórz fusion trzysta sześćdziesiąt", "otwórz Fusion 360")]
-    public void Numbers_are_matched_in_every_common_reading_in_english_and_polish(string heard, string expected)
+    [InlineData("Fusion 360", "open fusion three sixty now", "open Fusion 360 now")]
+    [InlineData("Fusion 360", "open Fusion three hundred sixty.", "open Fusion 360.")]
+    [InlineData("Fusion 360", "open fusion three hundred and sixty", "open Fusion 360")]
+    [InlineData("Fusion 360", "open fusion three six zero", "open Fusion 360")]
+    [InlineData("Fusion 360", "otwórz fusion trzysta sześćdziesiąt", "otwórz Fusion 360")]
+    [InlineData("Office 2024", "open office twenty twenty four", "open Office 2024")]
+    [InlineData("Office 2024", "open office two thousand twenty four", "open Office 2024")]
+    [InlineData("Office 2024", "otwórz office dwa tysiące dwadzieścia cztery", "otwórz Office 2024")]
+    [InlineData("Route 305", "take route three oh five", "take Route 305")]
+    [InlineData("Paris 1900", "paris nineteen hundred", "Paris 1900")]
+    [InlineData("Agent 007", "agent zero zero seven", "Agent 007")]
+    [InlineData("Model 1000", "model tysiąc", "Model 1000")]
+    [InlineData("Kod 5015", "kod pięć tysięcy piętnaście", "Kod 5015")]
+    [InlineData("Fiat 200", "fiat dwieście", "Fiat 200")]
+    public void Numbers_are_matched_in_every_common_reading_in_english_and_polish(string phrase, string heard, string expected)
     {
-        Assert.Equal(expected, Corrector([new("Fusion 360")]).Correct(heard));
+        Assert.Equal(expected, Corrector([new(phrase)]).Correct(heard));
     }
 
     [Theory]
@@ -91,22 +100,6 @@ public sealed class TranscriptCorrectionTests
     public void An_empty_corrector_returns_the_text_unchanged()
     {
         Assert.Equal("anything at all", TranscriptCorrector.Empty.Correct("anything at all"));
-        Assert.Equal(0, TranscriptCorrector.Empty.RuleCount);
-    }
-
-    [Theory]
-    [InlineData("2024", "en", "twenty twenty four")]
-    [InlineData("2024", "en", "two thousand twenty four")]
-    [InlineData("305", "en", "three oh five")]
-    [InlineData("1900", "en", "nineteen hundred")]
-    [InlineData("007", "en", "zero zero seven")]
-    [InlineData("2024", "pl", "dwa tysiące dwadzieścia cztery")]
-    [InlineData("1000", "pl", "tysiąc")]
-    [InlineData("5015", "pl", "pięć tysięcy piętnaście")]
-    [InlineData("200", "pl", "dwieście")]
-    public void Numbers_are_read_aloud(string digits, string language, string reading)
-    {
-        Assert.Contains(reading, SpokenForms.NumberReadings(digits, language));
     }
 
     [Fact]

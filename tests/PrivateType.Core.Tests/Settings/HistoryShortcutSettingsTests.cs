@@ -79,15 +79,22 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Saving_a_conflicting_dictation_shortcut_is_refused()
+    public void Saving_a_conflicting_dictation_shortcut_is_refused_and_keeps_the_saved_file()
     {
-        var settings = PortableSettings.Default with
+        var store = new PortableSettingsStore(directory);
+        store.Save(PortableSettings.Default with { HistoryShortcut = new KeyChord(false, true, true, false, KeyH) });
+        var savedBefore = File.ReadAllBytes(store.SettingsPath);
+        var conflicting = PortableSettings.Default with
         {
             HistoryShortcut = new KeyChord(true, true, false, false, KeyH),
             DictationKey = KeyH
         };
 
-        Assert.Equal("Ctrl+Shift+H is already the dictation shortcut.", PortableSettingsValidator.Validate(settings));
+        var exception = Assert.Throws<ArgumentException>(() => store.Save(conflicting));
+
+        Assert.StartsWith("Ctrl+Shift+H is already the dictation shortcut.", exception.Message);
+        Assert.Equal(savedBefore, File.ReadAllBytes(store.SettingsPath));
+        Assert.Equal("Alt+Shift+H", store.Load().Settings.HistoryShortcut.Label);
     }
 
     [Fact]

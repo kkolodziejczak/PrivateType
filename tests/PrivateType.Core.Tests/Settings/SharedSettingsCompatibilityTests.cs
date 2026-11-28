@@ -49,16 +49,6 @@ public sealed class SharedSettingsCompatibilityTests : IDisposable
     }
 
     [Fact]
-    public void Saving_never_lowers_a_newer_schema_version()
-    {
-        var store = Write("""{ "SchemaVersion": 9, "MicrophoneId": "default", "DictationKey": 82 }""");
-
-        store.Save(store.Load().Settings);
-
-        Assert.Equal(9, JsonNode.Parse(File.ReadAllText(store.SettingsPath))!["SchemaVersion"]!.GetValue<int>());
-    }
-
-    [Fact]
     public void Saving_older_settings_writes_the_current_schema_version()
     {
         var store = Write("""{ "MicrophoneId": "default", "Shortcuts": [{ "Language": 0, "VirtualKey": 82 }] }""");

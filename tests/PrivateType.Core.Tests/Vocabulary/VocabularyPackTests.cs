@@ -53,8 +53,11 @@ public sealed class VocabularyPackTests : IDisposable
     {
         Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse([(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']']));
 
-        var tooBig = new byte[VocabularyPackCodec.MaximumFileBytes + 1];
-        Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(tooBig));
+        // A valid pack padded with JSON whitespace: 512 KB is accepted, one byte more is refused for its size.
+        static byte[] PaddedTo(int length) => Encoding.UTF8.GetBytes("[\"MVVM\"]".PadRight(length));
+        Assert.Equal(["MVVM"], VocabularyPackCodec.Parse(PaddedTo(512 * 1024)));
+        var tooBig = Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(PaddedTo((512 * 1024) + 1)));
+        Assert.Equal("Vocabulary pack files can be at most 512 KB.", tooBig.Message);
 
         static byte[] PackOf(int count) => Encoding.UTF8.GetBytes("[" + string.Join(",", Enumerable.Range(0, count).Select(index => $"\"p{index}\"")) + "]");
         Assert.Equal(VocabularyRules.MaximumStoredPhrases, VocabularyPackCodec.Parse(PackOf(VocabularyRules.MaximumStoredPhrases)).Count);
@@ -73,7 +76,7 @@ public sealed class VocabularyPackTests : IDisposable
 
         var bytes = Encoding.UTF8.GetBytes(VocabularyPackCodec.Serialize(phrases));
 
-        Assert.Equal(phrases.Length, VocabularyPackCodec.Parse(bytes).Count);
+        Assert.Equal(phrases.Order(StringComparer.Ordinal), VocabularyPackCodec.Parse(bytes));
     }
 
     [Fact]
@@ -98,6 +101,13 @@ public sealed class VocabularyPackTests : IDisposable
         Assert.Throws<ArgumentException>(() => VocabularyPackCodec.WriteAtomic(path, ["two\nlines"]));
         Assert.Equal(["New"], VocabularyPackCodec.Read(path));
         Assert.Single(Directory.GetFiles(directory));
+
+        // The replacement itself fails: another program has the file open and does not allow it to be replaced.
+        var before = File.ReadAllBytes(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Throws<UnauthorizedAccessException>(() => VocabularyPackCodec.WriteAtomic(path, ["Newer"]));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal([path], Directory.GetFiles(directory));
     }
 
     [Fact]

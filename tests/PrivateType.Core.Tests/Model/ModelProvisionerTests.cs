@@ -11,8 +11,9 @@ public sealed class ModelProvisionerTests : IDisposable
     [Fact]
     public async Task Rejects_corrupt_download_and_leaves_no_active_or_partial_model()
     {
+        // Same length as the expected model, one byte different, so only the hash can tell them apart.
         var manifest = CreateManifest("expected model"u8.ToArray());
-        var provisioner = new ModelProvisioner(directory, manifest, new FakeDownloader("wrong bytes"u8.ToArray()));
+        var provisioner = new ModelProvisioner(directory, manifest, new FakeDownloader("expected modem"u8.ToArray()));
 
         await Assert.ThrowsAsync<InvalidDataException>(() => provisioner.EnsureAvailableAsync(null, CancellationToken.None));
 
@@ -26,15 +27,24 @@ public sealed class ModelProvisionerTests : IDisposable
     {
         var payload = "expected model"u8.ToArray();
         var manifest = CreateManifest(payload);
-        var provisioner = new ModelProvisioner(directory, manifest, new CancellingDownloader());
+        var downloader = new StallingDownloader(payload[..5]);
+        var provisioner = new ModelProvisioner(directory, manifest, downloader);
+        using var cancellation = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provisioner.EnsureAvailableAsync(null, new CancellationTokenSource().Token));
+        var download = provisioner.EnsureAvailableAsync(null, cancellation.Token);
+        await downloader.WrotePartialBytes.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.NotEmpty(Directory.EnumerateFiles(directory, "*.partial", SearchOption.TopDirectoryOnly));
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.False(provisioner.IsAvailable());
         Assert.False(File.Exists(provisioner.ModelPath));
         Assert.Empty(Directory.EnumerateFiles(directory, "*.partial", SearchOption.TopDirectoryOnly));
 
         var retry = new ModelProvisioner(directory, manifest, new FakeDownloader(payload));
         Assert.Equal(retry.ModelPath, await retry.EnsureAvailableAsync(null, CancellationToken.None));
+        Assert.Equal(payload, File.ReadAllBytes(retry.ModelPath));
+        Assert.Empty(Directory.EnumerateFiles(directory, "*.partial", SearchOption.TopDirectoryOnly));
     }
 
     public void Dispose()
@@ -56,9 +66,18 @@ public sealed class ModelProvisionerTests : IDisposable
         }
     }
 
-    private sealed class CancellingDownloader : IModelDownloadClient
+    // Writes the start of the model, then waits for the caller to cancel, as a slow connection would.
+    private sealed class StallingDownloader(byte[] partialBytes) : IModelDownloadClient
     {
-        public Task DownloadAsync(Uri source, Stream destination, IProgress<long>? progress, CancellationToken cancellationToken)
-            => Task.FromCanceled(new CancellationToken(true));
+        private readonly TaskCompletionSource wrotePartialBytes = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task WrotePartialBytes => wrotePartialBytes.Task;
+
+        public async Task DownloadAsync(Uri source, Stream destination, IProgress<long>? progress, CancellationToken cancellationToken)
+        {
+            await destination.WriteAsync(partialBytes, cancellationToken);
+            await destination.FlushAsync(cancellationToken);
+            wrotePartialBytes.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
     }
 }
