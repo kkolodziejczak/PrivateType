@@ -85,25 +85,6 @@
           </Grid>
         </Border>
         <Border Style="{StaticResource TableRow}">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="96" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Style="{StaticResource RowLabel}" Text="Language" />
-            <Border Grid.Column="1" Style="{StaticResource FieldFrame}">
-              <ComboBox x:Name="ScopeBox" Margin="-1" SelectedValuePath="Code" SelectionChanged="InputChanged"
-                        IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName" MaxDropDownHeight="320" AutomationProperties.Name="Pack language">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding DisplayName}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </Border>
-          </Grid>
-        </Border>
-        <Border Style="{StaticResource TableRow}">
           <!-- The switch's right edge meets the fields' right edge; its focus ring may reach past it.
                On whole pixels at 125 % the switch stands 7 px in, which is 5.6. -->
           <CheckBox x:Name="EnabledBox" Style="{StaticResource SwitchRow}" Margin="0,0,-5.6,0" MinHeight="32" Content="Use this pack after importing" IsChecked="True"

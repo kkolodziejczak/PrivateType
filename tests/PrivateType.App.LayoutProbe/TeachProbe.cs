@@ -20,9 +20,7 @@ internal static class TeachProbe
         VerifyBubbleMenu(outputDirectory);
         VerifyDialogStates(outputDirectory);
         VerifyRetryAndSave();
-        Require(TeachWindow.SuggestedScope("pl-PL") == "pl" && TeachWindow.SuggestedScope("auto") == VocabularyScopes.Shared,
-            "Save-for must default to the dictation's base language, or Shared after Automatic.");
-        Console.WriteLine("PASS: Teach is disabled until a result exists; the dialog selects words by mouse and keyboard, collects several non-overlapping fixes with their own languages, keeps the fixes on save failure, saves only the typed phrases, and offers to open the saved language.");
+        Console.WriteLine("PASS: Teach is disabled until a result exists; the dialog has no language picker, selects words by mouse and keyboard, collects several non-overlapping fixes, keeps the fixes on save failure, saves only the typed phrases, and offers to open Vocabulary.");
     }
 
     private static void VerifyBubbleMenu(string outputDirectory)
@@ -61,7 +59,7 @@ internal static class TeachProbe
 
     private static void VerifyDialogStates(string outputDirectory)
     {
-        var window = new TeachWindow(new FinalizedDictation(Sentence, "en-US"), _ => null) { ShowInTaskbar = false };
+        var window = new TeachWindow(new FinalizedDictation(Sentence), _ => null) { ShowInTaskbar = false };
         window.Show();
         try
         {
@@ -69,7 +67,7 @@ internal static class TeachProbe
             var save = (Button)window.FindName("SaveButton");
             var desired = (TextBox)window.FindName("DesiredBox");
             Require(window.Words.Count == 10 && !save.IsEnabled, "The dialog must show every word and wait for a selection.");
-            Require(Equals(((ComboBox)window.FindName("ScopeBox")).SelectedValue, "en"), "English dictation must suggest English.");
+            Require(window.FindName("ScopeBox") is null, "Teach asks for no language: a fix applies in every language.");
             var chips = Descendants((ItemsControl)window.FindName("WordList")).OfType<ToggleButton>().ToList();
             Require(chips.Count == 10 && chips.All(chip => chip.Focusable && AutomationPeer(chip).GetName().Length > 0), "Every word must be a focusable, named chip.");
             Capture(window, outputDirectory, "teach-no-selection.png");
@@ -125,12 +123,11 @@ internal static class TeachProbe
             Click(chips[1]);
             Require(desired.Text == "app", "The next selection must prefill again after a fix was added.");
             desired.Text = "App";
-            ((ComboBox)window.FindName("ScopeBox")).SelectedValue = VocabularyScopes.Shared;
             Flush(window);
             Require((string)save.Content == "Save 2 fixes", "A pending fix must count toward the fixes to save.");
             Click(add);
-            Require(window.Fixes.Select(fix => fix.Entry).SequenceEqual([new VocabularyEntry("App", VocabularyScopes.Shared), new VocabularyEntry("MVVM", "en")]),
-                "Fixes must keep their own language and stay in sentence order.");
+            Require(window.Fixes.Select(fix => fix.Entry).SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")]),
+                "Fixes must stay in sentence order.");
             var fixList = (ItemsControl)window.FindName("FixList");
             Require(fixList.Items.Count == 2 && ((FrameworkElement)window.FindName("FixesPanel")).IsVisible, "Added fixes must be listed.");
             Capture(window, outputDirectory, "teach-two-fixes.png");
@@ -157,7 +154,7 @@ internal static class TeachProbe
     private static void VerifyRetryAndSave()
     {
         var attempts = new List<TaughtTerms>();
-        var window = new TeachWindow(new FinalizedDictation(Sentence, "pl-PL"), taught =>
+        var window = new TeachWindow(new FinalizedDictation(Sentence), taught =>
         {
             attempts.Add(taught);
             return attempts.Count == 1 ? "The phrases could not be saved. Check that the PrivateType folder is writable, then try again." : null;
@@ -177,7 +174,6 @@ internal static class TeachProbe
                 // The second fix is still pending when Save is pressed, so Save adds it first.
                 window.ActivateWord(1);
                 desired.Text = "App";
-                ((ComboBox)window.FindName("ScopeBox")).SelectedValue = VocabularyScopes.Shared;
                 Flush(window);
                 Click((Button)window.FindName("SaveButton"));
                 var error = ((TextBlock)window.FindName("ErrorText")).Text;
@@ -188,8 +184,8 @@ internal static class TeachProbe
                 Click((Button)window.FindName("SaveButton"));
 
                 Require(((FrameworkElement)window.FindName("SavedPanel")).IsVisible && !((FrameworkElement)window.FindName("EditPanel")).IsVisible
-                    && ((TextBlock)window.FindName("SavedText")).Text == "Saved 2 fixes to Shared across languages and Polish.",
-                    "A successful save must confirm how many terms went to which languages.");
+                    && ((TextBlock)window.FindName("SavedText")).Text == "Saved 2 fixes.",
+                    "A successful save must confirm how many fixes were saved.");
                 Capture(window, outputDirectory, "teach-saved.png");
                 Click((Button)window.FindName("OpenVocabularyButton"));
             }
@@ -203,12 +199,12 @@ internal static class TeachProbe
         if (failure is not null)
             throw failure;
         Require(result == true && attempts.Count == 2
-            && attempts.All(taught => taught.Entries.SequenceEqual([new VocabularyEntry("App", VocabularyScopes.Shared), new VocabularyEntry("MVVM", "pl")])),
-            "Retry must save only the typed phrases, each for its own language.");
+            && attempts.All(taught => taught.Entries.SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")])),
+            "Retry must save only the typed phrases.");
         // "app" -> "App" differs only in case, so only the MVVM fix keeps its heard wording.
-        Require(attempts.All(taught => taught.Corrections.SequenceEqual([new VocabularyCorrection("model", "MVVM", "pl")])),
+        Require(attempts.All(taught => taught.Corrections.SequenceEqual([new VocabularyCorrection("model", "MVVM")])),
             "Each fix must remember the words it replaced, unless they differ only in case.");
-        Require(window.VocabularyScopeToOpen == VocabularyScopes.Shared, "Open vocabulary must ask for the first saved term's language.");
+        Require(window.OpensVocabularyAfterClose, "Open vocabulary must ask for the Vocabulary page.");
     }
 
     private static void PressEscape(Window window)

@@ -17,7 +17,6 @@ public partial class ImportPackWindow : Window
         this.vocabulary = vocabulary;
         FileText.Text = fileName;
         NameBox.Text = vocabulary.SuggestName(VocabularyEditor.NameFromFile(fileName));
-        ScopeBox.ItemsSource = VocabularyScopes.All;
         PhraseList.ItemsSource = phrases;
         CountText.Text = $"{phrases.Count} {(phrases.Count == 1 ? "PHRASE" : "PHRASES")}";
         UpdateState();
@@ -31,20 +30,16 @@ public partial class ImportPackWindow : Window
             UpdateState();
     }
 
-    // The language has no default: a file carries no scope, so the user must choose one.
     private void UpdateState()
     {
         var name = NameBox.Text.Trim();
         ErrorText.Text = name.Length > 0 && vocabulary.IsNameTaken(name) ? "A pack with this name is already installed. Choose another name." : string.Empty;
-        ImportButton.IsEnabled = name.Length > 0 && ScopeBox.SelectedValue is string && ErrorText.Text.Length == 0;
+        ImportButton.IsEnabled = name.Length > 0 && ErrorText.Text.Length == 0;
     }
 
     private void Import(object sender, RoutedEventArgs e)
     {
-        if (ScopeBox.SelectedValue is not string scope)
-            return;
-
-        var candidate = new VocabularyPack(NameBox.Text.Trim(), scope, EnabledBox.IsChecked == true, phrases);
+        var candidate = new VocabularyPack(NameBox.Text.Trim(), EnabledBox.IsChecked == true, phrases);
         if (vocabulary.ValidateAdding(candidate) is { } error)
         {
             ErrorText.Text = error;

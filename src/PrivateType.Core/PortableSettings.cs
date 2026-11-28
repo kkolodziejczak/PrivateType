@@ -4,24 +4,18 @@ using System.Text.Json.Serialization;
 
 namespace PrivateType.Core;
 
-public sealed record ShortcutBinding(string LocaleCode, int VirtualKey)
-{
-    public static readonly IReadOnlyList<ShortcutBinding> Defaults =
-    [
-        new(RecognitionLocaleCatalog.Polish, 0x52),
-        new(RecognitionLocaleCatalog.English, 0x45)
-    ];
-}
-
+// Settings are shared by every copy for a Windows user, older ones included. Fields whose shape
+// changed in 2.0 are saved under new names, so a 1.x copy still finds its own fields as it left them.
 public sealed record PortableSettings(
     string MicrophoneId,
-    IReadOnlyList<ShortcutBinding> Shortcuts,
     double? PanelLeftFraction = null,
     double? PanelTopFraction = null,
     string? PanelDisplayDeviceName = null,
     bool StartWithWindows = false,
-    int ModelIdleTimeoutMinutes = 10)
+    int ModelIdleTimeoutMinutes = ModelIdleTimeouts.EachDictation)
 {
+    // Dictation is Ctrl+Shift plus this key.
+    public int DictationKey { get; init; } = DictationKeys.Default;
     public int SchemaVersion { get; init; } = PortableSettingsMigration.CurrentSchemaVersion;
     public string ReadySound { get; init; } = "ping";
     public int ReadySoundVolume { get; init; } = 80;
@@ -31,16 +25,15 @@ public sealed record PortableSettings(
     public string ShortcutMode { get; init; } = DictationShortcutModes.Hold;
     // Pasting is atomic, so an early Enter cannot send half-typed text.
     public string InsertionMode { get; init; } = TextInsertionModes.Paste;
+    [JsonPropertyName("Phrases")]
     public IReadOnlyList<VocabularyEntry> Vocabulary { get; init; } = [];
+    [JsonPropertyName("PhrasePacks")]
     public IReadOnlyList<VocabularyPack> VocabularyPacks { get; init; } = [];
-    public string VocabularyStrength { get; init; } = VocabularyStrengths.Normal;
+    [JsonPropertyName("Corrections")]
     public IReadOnlyList<VocabularyCorrection> VocabularyCorrections { get; init; } = [];
     // Rewrites spoken forms and taught wordings in the finished sentence before it is inserted.
     public bool CorrectAfterDictation { get; init; } = true;
-    public string SpeechModel { get; init; } = SpeechModelCatalog.DefaultId;
-    // For models that transcribe on release: re-transcribe while held to show a preview.
-    public bool OfflinePreview { get; init; } = true;
-    // Automatic runs the model on a graphics card when one can hold it; processor keeps it on the CPU.
+    // Automatic, the processor, or one graphics adapter by name.
     public string ModelDevice { get; init; } = ModelDevices.Automatic;
     // How long recent dictations stay in memory for the history shortcut. The text itself is never saved.
     public string DictationHistory { get; init; } = DictationHistoryRetentions.UntilExit;
@@ -53,7 +46,15 @@ public sealed record PortableSettings(
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownSettings { get; init; }
 
-    public static PortableSettings Default { get; } = new("default", ShortcutBinding.Defaults);
+    public static PortableSettings Default { get; } = new("default");
+}
+
+public static class DictationKeys
+{
+    // R, so dictation starts with Ctrl+Shift+R.
+    public const int Default = 0x52;
+
+    public static bool IsSupported(int virtualKey) => virtualKey is >= 0x30 and <= 0xFE;
 }
 
 public static class DictationShortcutModes
@@ -79,12 +80,21 @@ public static class ModelIdleTimeouts
     public static bool IsSupported(int minutes) => minutes is EachDictation or 5 or 10 or 15 or 30;
 }
 
+// A graphics adapter is saved by its name, so the choice survives driver updates that reorder adapters.
 public static class ModelDevices
 {
     public const string Automatic = "automatic";
     public const string Processor = "processor";
+    private const string AdapterPrefix = "gpu:";
 
-    public static bool IsSupported(string? value) => value is Automatic or Processor;
+    public static string Adapter(string name) => AdapterPrefix + name;
+
+    // The adapter name a device choice names, or null for Automatic and the processor.
+    public static string? AdapterName(string device) =>
+        device.StartsWith(AdapterPrefix, StringComparison.Ordinal) ? device[AdapterPrefix.Length..] : null;
+
+    public static bool IsSupported(string? value) =>
+        value is Automatic or Processor || (value is not null && AdapterName(value) is { Length: > 0 and <= 128 } name && !name.Any(char.IsControl));
 }
 
 public static class TextInsertionModes
@@ -93,9 +103,8 @@ public static class TextInsertionModes
     public const string Paste = "paste";
 }
 
-// HasSavedModel is false when the file is missing or unreadable, so the model choice must be inferred.
 // Unreadable means the settings are safe defaults rather than what the file holds.
-public sealed record SettingsLoadResult(PortableSettings Settings, string? Warning = null, bool HasSavedModel = true, bool Unreadable = false);
+public sealed record SettingsLoadResult(PortableSettings Settings, string? Warning = null, bool Unreadable = false);
 
 public static class PortableSettingsValidator
 {
@@ -108,11 +117,11 @@ public static class PortableSettingsValidator
         new("microphone",
             settings => string.IsNullOrWhiteSpace(settings.MicrophoneId) ? "Choose a microphone before saving settings." : null,
             settings => settings with { MicrophoneId = PortableSettings.Default.MicrophoneId }),
-        new("shortcuts",
-            ValidateShortcuts,
-            settings => settings with { Shortcuts = ShortcutBinding.Defaults }),
+        new("dictation shortcut",
+            settings => DictationKeys.IsSupported(settings.DictationKey) ? null : "The dictation shortcut must use a letter, number, or function key with Ctrl+Shift.",
+            settings => settings with { DictationKey = DictationKeys.Default }),
         new("recent dictations shortcut",
-            settings => HistoryShortcutRules.Validate(settings.HistoryShortcut, settings.Shortcuts ?? []),
+            settings => HistoryShortcutRules.Validate(settings.HistoryShortcut, settings.DictationKey),
             settings => settings with { HistoryShortcut = KeyChord.DefaultHistory }),
         new("bubble position",
             settings => settings.PanelLeftFraction is < 0 or > 1 || settings.PanelTopFraction is < 0 or > 1
@@ -143,9 +152,6 @@ public static class PortableSettingsValidator
         new("vocabulary corrections",
             settings => VocabularyCorrectionRules.Validate(settings.VocabularyCorrections),
             settings => settings with { VocabularyCorrections = VocabularyCorrectionRules.KeepValid(settings.VocabularyCorrections) }),
-        new("vocabulary strength",
-            settings => VocabularyStrengths.IsSupported(settings.VocabularyStrength) ? null : "Choose a supported vocabulary strength.",
-            settings => settings with { VocabularyStrength = VocabularyStrengths.Normal }),
         new("dictation history",
             settings => DictationHistoryRetentions.IsSupported(settings.DictationHistory) ? null : "Choose how long recent dictations are kept.",
             settings => settings with { DictationHistory = PortableSettings.Default.DictationHistory }),
@@ -157,10 +163,7 @@ public static class PortableSettingsValidator
             settings => settings with { SpokenCueVoice = PortableSettings.Default.SpokenCueVoice }),
         new("ready sound volume",
             settings => settings.ReadySoundVolume is < 0 or > 100 ? "Choose a ready sound volume between 0 and 100%." : null,
-            settings => settings with { ReadySoundVolume = PortableSettings.Default.ReadySoundVolume }),
-        new("speech model",
-            settings => SpeechModelCatalog.IsSupported(settings.SpeechModel) ? null : "Choose a supported speech model.",
-            settings => settings with { SpeechModel = SpeechModelCatalog.DefaultId })
+            settings => settings with { ReadySoundVolume = PortableSettings.Default.ReadySoundVolume })
     ];
 
     public static string? Validate(PortableSettings settings)
@@ -189,26 +192,6 @@ public static class PortableSettingsValidator
         return (settings, resetNames);
     }
 
-    private static string? ValidateShortcuts(PortableSettings settings)
-    {
-        if (settings.Shortcuts is null || settings.Shortcuts.Count == 0)
-            return "Add at least one shortcut.";
-
-        if (settings.Shortcuts.Any(binding => binding is null))
-            return "Add at least one shortcut.";
-
-        if (settings.Shortcuts.Any(binding => !RecognitionLocaleCatalog.IsSupported(binding.LocaleCode)))
-            return "Choose a supported recognition language.";
-
-        if (settings.Shortcuts.Any(binding => binding.VirtualKey is < 0x30 or > 0xFE))
-            return "Each shortcut must use a letter, number, or function key with Ctrl+Shift.";
-
-        if (settings.Shortcuts.Select(binding => binding.VirtualKey).Distinct().Count() != settings.Shortcuts.Count)
-            return "Each shortcut must use a different key.";
-
-        return null;
-    }
-
     private static string? ValidateReadySound(PortableSettings settings)
     {
         if (settings.ReadySound is not ("ping" or "chime" or "bell" or "custom"))
@@ -230,18 +213,17 @@ public sealed class PortableSettingsStore(string dataDirectory)
 
     public SettingsLoadResult Load()
     {
-        JsonNode? migrated = null;
         try
         {
             if (!File.Exists(SettingsPath))
-                return new SettingsLoadResult(PortableSettings.Default, HasSavedModel: false);
+                return new SettingsLoadResult(PortableSettings.Default);
 
             var root = JsonNode.Parse(File.ReadAllText(SettingsPath));
-            migrated = root is null ? null : PortableSettingsMigration.MigrateToCurrent(root);
+            var migrated = root is null ? null : PortableSettingsMigration.MigrateToCurrent(root);
             var shortcutUnreadable = migrated is not null && DropUnreadableHistoryShortcut(migrated);
             var settings = migrated?.Deserialize<PortableSettings>(JsonOptions);
             if (settings is null)
-                return new SettingsLoadResult(PortableSettings.Default, "Saved settings were ignored: Settings file is empty.", HasSavedModel: false, Unreadable: true);
+                return new SettingsLoadResult(PortableSettings.Default, "Saved settings were ignored: Settings file is empty.", Unreadable: true);
 
             var (repaired, repairedNames) = PortableSettingsValidator.Repair(settings);
             IReadOnlyList<string> resetNames = shortcutUnreadable ? ["recent dictations shortcut", .. repairedNames] : repairedNames;
@@ -249,13 +231,9 @@ public sealed class PortableSettingsStore(string dataDirectory)
                 ? new SettingsLoadResult(settings)
                 : new SettingsLoadResult(repaired, $"Some saved settings were invalid and have been reset: {string.Join(", ", resetNames)}.");
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or IOException)
         {
-            return Unreadable(SavedModel(migrated));
-        }
-        catch (IOException)
-        {
-            return Unreadable(null);
+            return new SettingsLoadResult(PortableSettings.Default, "Saved settings could not be read; safe defaults were restored.", Unreadable: true);
         }
     }
 
@@ -287,21 +265,6 @@ public sealed class PortableSettingsStore(string dataDirectory)
             return null;
         }
     }
-
-    // Keeps the saved model when another field breaks the file, so recovery never switches models.
-    private static SettingsLoadResult Unreadable(string? savedModel) => new(
-        savedModel is null ? PortableSettings.Default : PortableSettings.Default with { SpeechModel = savedModel },
-        "Saved settings could not be read; safe defaults were restored.",
-        HasSavedModel: savedModel is not null,
-        Unreadable: true);
-
-    private static string? SavedModel(JsonNode? root) =>
-        root is JsonObject settings
-        && settings[nameof(PortableSettings.SpeechModel)] is JsonValue value
-        && value.TryGetValue<string>(out var model)
-        && SpeechModelCatalog.IsSupported(model)
-            ? model
-            : null;
 
     // A hand-edited shortcut of the wrong shape would otherwise fail the whole file and reset every setting.
     private static bool DropUnreadableHistoryShortcut(JsonNode root)

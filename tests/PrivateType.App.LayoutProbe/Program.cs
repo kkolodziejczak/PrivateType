@@ -102,39 +102,23 @@ static void RenderWindows(bool monitorPlacementOnly)
         return;
     }
 
-    Render(
-        new SettingsWindow(
-            new PortableSettings("default", ShortcutBinding.Defaults),
-            [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty),
-        Path.Combine(outputDirectory, "settings.png"),
-        VerifySettingsVersion);
+    Render(ProbeSettings.Window(PortableSettings.Default), Path.Combine(outputDirectory, "settings.png"), VerifySettingsVersion);
     SettingsStartupProbe.Run(outputDirectory);
     SettingsSoundProbe.Run(outputDirectory);
-    SettingsLanguageProbe.Run(outputDirectory);
+    SettingsModelSectionProbe.Run(outputDirectory);
     SettingsVocabularyProbe.Run(outputDirectory);
     SettingsPackProbe.Run(outputDirectory);
-    SettingsModelProbe.Run(outputDirectory);
     TeachProbe.Run(outputDirectory);
     HistoryProbe.Run(outputDirectory);
     ImportProbe.Run(outputDirectory);
     DocsScreenshotProbe.Run(outputDirectory);
     Render(new DiagnosticsWindow(new InMemoryDiagnostics()), Path.Combine(outputDirectory, "diagnostics-empty.png"));
     Render(new OpenSourceLicensesWindow(), Path.Combine(outputDirectory, "open-source-licenses.png"));
-    var sharedModelSetup = new ModelSetupWindow();
-    sharedModelSetup.ShowDownloadConsent();
-    Render(sharedModelSetup, Path.Combine(outputDirectory, "model-consent-shared.png"), VerifyModelTermsLinkAndSharedCopy);
-    var portableModelSetup = new ModelSetupWindow();
-    portableModelSetup.ShowDownloadConsent(ModelStorageMode.Portable);
-    Render(portableModelSetup, Path.Combine(outputDirectory, "model-consent-portable.png"), VerifyPortableCopy);
+    Render(new ModelSetupWindow(), Path.Combine(outputDirectory, "model-consent-shared.png"), VerifyModelTermsLinkAndSharedCopy);
+    Render(new ModelSetupWindow(ModelStorageMode.Portable), Path.Combine(outputDirectory, "model-consent-portable.png"), VerifyPortableCopy);
     var modelSetup = new ModelSetupWindow();
     modelSetup.ShowProgress(148L * 1024 * 1024, 240L * 1024 * 1024);
     Render(modelSetup, Path.Combine(outputDirectory, "model-setup.png"), VerifyModelProgressGeometry);
-    var engineMissing = new ModelSetupWindow();
-    engineMissing.ShowMissingEnginePrerequisite();
-    Render(engineMissing, Path.Combine(outputDirectory, "engine-missing.png"));
-    var engineCouldNotStart = new ModelSetupWindow();
-    engineCouldNotStart.ShowEngineStartPrerequisite();
-    Render(engineCouldNotStart, Path.Combine(outputDirectory, "engine-could-not-start.png"));
     Render(ChooseVersionSample(running: true, quitsCleanly: false), Path.Combine(outputDirectory, "choose-version-running.png"));
     Render(ChooseVersionSample(running: false, quitsCleanly: true), Path.Combine(outputDirectory, "choose-version-startup.png"));
     Render(
@@ -153,7 +137,7 @@ static void RenderWindows(bool monitorPlacementOnly)
 
     var recordingPanel = new DictationBubble();
     recordingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
-    recordingPanel.ShowRecording("en-US");
+    recordingPanel.ShowRecording();
     recordingPanel.ShowAudioMeter(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.95 : 0.24).ToArray()));
     // Sample text doubles as the README screenshot; the first line must scroll out of view.
     recordingPanel.ShowTranscript("Quick update on the release before the weekend.\nThe installer is ready and the notes are written.\nI will send the download link to the team today\nand check the feedback on Monday morning.");
@@ -161,7 +145,7 @@ static void RenderWindows(bool monitorPlacementOnly)
 
     var quietRecordingPanel = new DictationBubble();
     quietRecordingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
-    quietRecordingPanel.ShowRecording("en-US");
+    quietRecordingPanel.ShowRecording();
     quietRecordingPanel.ShowAudioMeter(new AudioMeter(0.05, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.16 : 0.03).ToArray()));
     quietRecordingPanel.ShowTranscript("Quiet speech still has a readable spectrum.");
     Render(quietRecordingPanel, Path.Combine(outputDirectory, "status-panel-recording-quiet.png"));
@@ -173,7 +157,7 @@ static void RenderWindows(bool monitorPlacementOnly)
 
     var finalizingPanel = new DictationBubble();
     finalizingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
-    finalizingPanel.ShowRecording("en-US");
+    finalizingPanel.ShowRecording();
     finalizingPanel.ShowFinalizing();
     Render(finalizingPanel, Path.Combine(outputDirectory, "status-panel-finalizing.png"));
     var directFinalizingPanel = new DictationBubble();
@@ -198,10 +182,9 @@ static void RenderWindows(bool monitorPlacementOnly)
     errorPanel.ShowError(DictationApplication.DictationStoppedTitle, DictationApplication.DictationStoppedText, BubbleAction.MicrophoneSettings);
     Render(errorPanel, Path.Combine(outputDirectory, "status-panel-error.png"));
 
+    VerifyRecordingHeader(recordingPanel);
     VerifyTargetMonitorPlacement();
     BubbleDragProbe.Run();
-    VerifyShortcutCardLeavesBubbleStill();
-    VerifyShortcutCardOutlastsReadyRefresh();
     VerifyRestingKeyHoldsThePointer();
     VerifyTranscriptPreviewClearsTaskbars();
 
@@ -212,8 +195,6 @@ static void RenderWindows(bool monitorPlacementOnly)
     Console.WriteLine($"Rendered shared model consent: {Path.Combine(outputDirectory, "model-consent-shared.png")}");
     Console.WriteLine($"Rendered portable model consent: {Path.Combine(outputDirectory, "model-consent-portable.png")}");
     Console.WriteLine($"Rendered first-run setup: {Path.Combine(outputDirectory, "model-setup.png")}");
-    Console.WriteLine($"Rendered missing engine prerequisite: {Path.Combine(outputDirectory, "engine-missing.png")}");
-    Console.WriteLine($"Rendered engine start prerequisite: {Path.Combine(outputDirectory, "engine-could-not-start.png")}");
     Console.WriteLine($"Rendered startup version prompt: {Path.Combine(outputDirectory, "startup-version-prompt.png")}");
     Console.WriteLine($"Rendered unknown startup version prompt: {Path.Combine(outputDirectory, "startup-version-prompt-unknown.png")}");
     Console.WriteLine($"Rendered status panel: {Path.Combine(outputDirectory, "status-panel.png")}");
@@ -261,9 +242,10 @@ static void VerifySettingsVersion(Window window)
 
 static void VerifyModelTermsLinkAndSharedCopy(Window window)
 {
-    // The terms are on the review step.
-    ((System.Windows.Controls.Button)window.FindName("ContinueButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-    window.UpdateLayout();
+    // Setup opens on the terms; there is no model to choose first.
+    var heading = (System.Windows.Controls.TextBlock)window.FindName("HeadingText");
+    if (heading.Text != ModelSetupWindow.ReviewHeading)
+        throw new InvalidOperationException($"Setup opened on '{heading.Text}', not on the terms and download.");
     var link = window.FindName("ModelTermsLink") as System.Windows.Documents.Hyperlink
         ?? throw new InvalidOperationException("Model terms were not rendered as a hyperlink.");
     if (link.NavigateUri != new Uri("https://creativecommons.org/licenses/by/4.0/"))
@@ -275,7 +257,20 @@ static void VerifyModelTermsLinkAndSharedCopy(Window window)
     if (!storageNotice.Text.Contains("shared", StringComparison.OrdinalIgnoreCase))
         throw new InvalidOperationException("Shared model setup copy does not explain shared storage.");
 
-    Console.WriteLine("PASS: Model terms use the canonical HTTPS hyperlink and receive keyboard focus.");
+    Console.WriteLine("PASS: Setup opens on the terms, which use the canonical HTTPS hyperlink and receive keyboard focus.");
+}
+
+// While dictating, the card names only the state, and the voice meter is a wide row of bars.
+static void VerifyRecordingHeader(DictationBubble bubble)
+{
+    var detail = ((System.Windows.Documents.Run)bubble.FindName("StateDetail")).Text;
+    if (detail.Length > 0)
+        throw new InvalidOperationException($"The recording header shows '{detail}' after Listening.");
+    var bars = ((System.Windows.Controls.StackPanel)bubble.FindName("WaveformBars")).Children.Count;
+    if (bars != DictationBubble.MeterBarCount || bars < 20)
+        throw new InvalidOperationException($"The voice meter has {bars} bars, not the 20 the design shows.");
+
+    Console.WriteLine("PASS: The recording header says only Listening, beside a 20-bar voice meter.");
 }
 
 static void VerifyPortableCopy(Window window)
@@ -320,111 +315,9 @@ static void VerifyModelProgressWidth(
         throw new InvalidOperationException($"Model progress indicator width was {indicator.ActualWidth:F1} at {downloaded}/{total}; expected {expectedWidth:F1}.");
 }
 
-// Hovering the resting key opens the shortcut card. The bubble window must not move or resize for it: Windows hit-tests a
-// transparent window by its last drawn pixels, so a window that moves under the pointer loses it for a frame, the key
-// reports the pointer gone, the card closes, the key is under the pointer again, and the card flickers on and off.
-static void VerifyShortcutCardLeavesBubbleStill()
-{
-    foreach (var screen in Forms.Screen.AllScreens)
-    foreach (var nearBottom in new[] { false, true })
-    {
-        var bubble = new DictationBubble();
-        bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
-        var workArea = WorkAreaInDips(bubble, screen);
-        bubble.Left = workArea.Left + 16;
-        bubble.Top = nearBottom ? workArea.Bottom - bubble.ActualHeight - 8 : workArea.Top + 16;
-        bubble.UpdateLayout();
-        FlushRender(bubble);
-        var before = new Rect(bubble.Left, bubble.Top, bubble.ActualWidth, bubble.ActualHeight);
-
-        bubble.ShowBindingsCard();
-        bubble.UpdateLayout();
-        FlushRender(bubble);
-        var after = new Rect(bubble.Left, bubble.Top, bubble.ActualWidth, bubble.ActualHeight);
-        var key = (FrameworkElement)bubble.FindName("IconTile");
-        var card = (FrameworkElement)bubble.FindName("BindingsCard");
-        var keyTop = key.PointToScreen(new Point(0, 0)).Y;
-        var keyBottom = key.PointToScreen(new Point(0, key.ActualHeight)).Y;
-        var cardTop = card.PointToScreen(new Point(0, 0)).Y;
-        var cardBottom = card.PointToScreen(new Point(0, card.ActualHeight)).Y;
-        bubble.Close();
-
-        var where = $"on {screen.DeviceName} {(nearBottom ? "near the bottom" : "near the top")}";
-        if (Math.Abs(after.X - before.X) > 0.5 || Math.Abs(after.Y - before.Y) > 0.5
-            || Math.Abs(after.Width - before.Width) > 0.5 || Math.Abs(after.Height - before.Height) > 0.5)
-            throw new InvalidOperationException($"Opening the shortcut card {where} moved the bubble from {before} to {after}.");
-        if (nearBottom ? cardBottom > keyTop : cardTop < keyBottom)
-            throw new InvalidOperationException(
-                $"The shortcut card {where} spans {cardTop:F0}–{cardBottom:F0} px, over the key at {keyTop:F0}–{keyBottom:F0} px; it belongs {(nearBottom ? "above" : "below")} it.");
-    }
-
-    Console.WriteLine($"PASS: The shortcut card opens beside a still bubble on {Forms.Screen.AllScreens.Length} monitor(s).");
-}
-
-// The bubble refreshes its resting state while the pointer rests on the key, as when the idle model unloads. The pointer
-// never left, so no new hover opens the card: the refresh itself must keep it open. It must not open it for a pointer
-// elsewhere: one that never came, one whose hover went stale while a notice moved the bubble, or one in the bubble's menu.
-static void VerifyShortcutCardOutlastsReadyRefresh()
-{
-    foreach (var modelLoaded in new[] { false, true })
-    foreach (var pointer in new[] { "on the key", "never on the key", "left behind by a notice", "in the menu" })
-    {
-        var bubble = new DictationBubble();
-        bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
-        bubble.UpdateLayout();
-        var key = (FrameworkElement)bubble.FindName("IconTile");
-        var popup = (System.Windows.Controls.Primitives.Popup)bubble.FindName("BindingsPopup");
-        if (pointer is "on the key" or "left behind by a notice" or "in the menu")
-        {
-            CaptureProbe.MoveMouseOver(bubble, key.TranslatePoint(new Point(key.ActualWidth / 2, key.ActualHeight / 2), bubble));
-            if (!popup.IsOpen)
-            {
-                bubble.Close();
-                throw new InvalidOperationException("Hovering the resting key did not open the shortcut card.");
-            }
-        }
-
-        if (pointer == "left behind by a notice")
-        {
-            bubble.ShowNotice(succeeded: true, DictationApplication.CopiedTitle, "Copied.");
-            bubble.Left += 400;
-        }
-        // The menu and the card never share the screen, whichever opens first: a menu opening closes the card, and the
-        // card won't open over the menu.
-        if (pointer == "in the menu")
-        {
-            ((FrameworkElement)bubble.FindName("BubbleShell")).ContextMenu.IsOpen = true;
-            var cardOpenWithMenu = popup.IsOpen;
-            bubble.ShowBindingsCard();
-            cardOpenWithMenu |= popup.IsOpen;
-            if (cardOpenWithMenu)
-            {
-                bubble.Close();
-                throw new InvalidOperationException("The shortcut card stayed or opened beside the bubble's open menu.");
-            }
-        }
-        bubble.ShowReady(PortableSettings.Default, modelLoaded);
-        var cardOpen = popup.IsOpen;
-        var opacity = ((UIElement)bubble.FindName("BubbleShell")).Opacity;
-        bubble.Close();
-
-        var model = modelLoaded ? "with" : "without";
-        var belongsOpen = pointer == "on the key";
-        if (cardOpen != belongsOpen)
-            throw new InvalidOperationException(
-                $"After a refresh to ready {model} a model, with the pointer {pointer}, the card is {(cardOpen ? "open" : "closed")}.");
-        var expected = belongsOpen ? 1 : DictationBubble.OpacityForReadyState(modelLoaded);
-        if (Math.Abs(opacity - expected) > 0.001)
-            throw new InvalidOperationException(
-                $"After a refresh to ready {model} a model, with the pointer {pointer}, the bubble is at opacity {opacity:F2}, not {expected:F2}.");
-    }
-
-    Console.WriteLine("PASS: The shortcut card stays open through a ready refresh while the pointer rests on the key, and stays shut for a pointer elsewhere, left behind by a notice, or in the menu.");
-}
-
 // Windows passes the pointer through every pixel a transparent window leaves fully clear. The resting key must draw
 // something everywhere inside its circle, or the pointer falls through between the ring and the microphone and the
-// shortcut card opens and closes as it crosses them.
+// key can't be grabbed there.
 static void VerifyRestingKeyHoldsThePointer()
 {
     foreach (var modelLoaded in new[] { true, false })
@@ -480,7 +373,7 @@ static void VerifyTranscriptPreviewClearsTaskbar(Forms.Screen screen, string pre
     panel.Left = workArea.Left + 16;
     panel.Top = workArea.Bottom - panel.ActualHeight;
     panel.UpdateLayout();
-    panel.ShowRecording("en-US");
+    panel.ShowRecording();
     FlushRender(panel);
     var leftBeforePreview = panel.Left;
 
@@ -591,7 +484,7 @@ static void VerifyTargetMonitorPlacement()
         targetScreen);
     VerifyTargetMonitorPlacementThrough(
         "recording",
-        panel => panel.ShowRecording("en-US"),
+        panel => panel.ShowRecording(),
         sourceScreen,
         targetScreen);
 }
@@ -639,7 +532,7 @@ static void VerifyTargetMonitorPlacementFromOffscreenCoordinates(string outputDi
     VerifyTargetMonitorRecoveryThrough(
         "recording",
         "monitor-recovery-recording.png",
-        panel => panel.ShowRecording("en-US"),
+        panel => panel.ShowRecording(),
         outputDirectory,
         targetScreen);
 }

@@ -54,7 +54,6 @@
             <StackPanel Margin="0,14,0,0">
               <RadioButton x:Name="GeneralTab" Style="{StaticResource PageTab}" GroupName="SettingsPage" Content="General" IsChecked="True" Checked="PageChanged" AutomationProperties.Name="General settings" />
               <RadioButton x:Name="VocabularyTab" Style="{StaticResource PageTab}" GroupName="SettingsPage" Margin="0,2,0,0" Content="Vocabulary" Checked="PageChanged" AutomationProperties.Name="Vocabulary settings" />
-              <RadioButton x:Name="ModelTab" Style="{StaticResource PageTab}" GroupName="SettingsPage" Margin="0,2,0,0" Content="Model" Checked="PageChanged" AutomationProperties.Name="Speech model settings" />
             </StackPanel>
           </DockPanel>
         </Border>
@@ -87,53 +86,18 @@
         <Grid Margin="24,18,16,16">
         <!-- Every page is one grid: labels start at the page edge, controls start at the end of SettingsLabelColumn. -->
         <StackPanel x:Name="GeneralPage">
-          <!-- The heart of the page: each shortcut drawn as the keys you hold, then the language it dictates in. -->
+          <!-- The heart of the page: the shortcut drawn as the keys you hold. The model hears the language itself. -->
           <TextBlock Style="{StaticResource GroupLabel}" Margin="0,0,0,6" Text="DICTATE WITH" />
-          <ItemsControl x:Name="BindingsList" KeyboardNavigation.TabNavigation="Continue">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid x:Name="ShortcutRow" MinHeight="54" Background="Transparent">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBox x:Name="KeyBox" Grid.Column="0" Style="{StaticResource KeycapRecorder}" Margin="-4,1.6,0,-1.6" Text="{Binding ShortcutLabel, Mode=OneWay}" PreviewKeyDown="RecordShortcut"
-                           ToolTip="Click, then press Ctrl+Shift plus a key." AutomationProperties.Name="{Binding ShortcutLabel, StringFormat='Shortcut {0}'}" />
-                  <TextBlock x:Name="Arrow" Grid.Column="0" Margin="0,0,10,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource ColorNeutral600}" Text="→" />
-                  <ComboBox x:Name="LanguageBox" Grid.Column="1" Style="{StaticResource ValuePicker}" ItemsSource="{Binding SupportedLanguages}" SelectedValuePath="LocaleCode"
-                            SelectedValue="{Binding LocaleCode, Mode=TwoWay}" IsTextSearchEnabled="True" TextSearch.TextPath="Label"
-                            AutomationProperties.Name="Recognition language" MaxDropDownHeight="320">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <TextBlock x:Name="RecordHint" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}"
-                             Text="Press Ctrl+Shift + a key" Visibility="Collapsed" />
-                  <Button x:Name="RemoveButton" Grid.Column="2" Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" BorderThickness="0" ContentTemplate="{StaticResource RemoveGlyph}" Content="Remove" Opacity="0"
-                          ToolTipService.ShowsToolTipOnKeyboardFocus="True"
-                          Tag="{Binding}" Click="RemoveBinding"
-                          ToolTip="{Binding ShortcutLabel, StringFormat='Remove {0} shortcut'}" AutomationProperties.Name="{Binding ShortcutLabel, StringFormat='Remove {0} shortcut'}" />
-                </Grid>
-                <DataTemplate.Triggers>
-                  <Trigger SourceName="ShortcutRow" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="RemoveButton" Property="Opacity" Value="1" />
-                  </Trigger>
-                  <Trigger SourceName="ShortcutRow" Property="IsKeyboardFocusWithin" Value="True">
-                    <Setter TargetName="RemoveButton" Property="Opacity" Value="1" />
-                  </Trigger>
-                  <Trigger SourceName="KeyBox" Property="IsKeyboardFocused" Value="True">
-                    <Setter TargetName="RecordHint" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Arrow" Property="Visibility" Value="Hidden" />
-                    <Setter TargetName="LanguageBox" Property="Visibility" Value="Hidden" />
-                  </Trigger>
-                </DataTemplate.Triggers>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button Style="{StaticResource GhostKeyButton}" Margin="0,6,0,0" HorizontalAlignment="Left" Content="+ Add shortcut" Click="AddBinding" />
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="DictationKeyBox" Style="{StaticResource KeycapRecorder}" Margin="-4,1.6,0,-1.6" PreviewKeyDown="RecordShortcut"
+                     ToolTip="Click, then press Ctrl+Shift plus a key." AutomationProperties.Name="Dictation shortcut" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="Press Ctrl+Shift + a key"
+                       Visibility="{Binding IsKeyboardFocused, ElementName=DictationKeyBox, Converter={StaticResource BoolToVisibility}}" />
+          </Grid>
           <TextBlock Style="{StaticResource PageNote}" Margin="0,12,0,0" Text="Click the keys, then press Ctrl+Shift plus a letter, number, or function key." />
 
           <!-- Everything else: one quiet row per setting. -->
@@ -246,6 +210,32 @@
               <CheckBox x:Name="StartWithWindowsCheckBox" Style="{StaticResource GridSwitchRow}" Content="Start PrivateType with Windows" AutomationProperties.Name="Start PrivateType with Windows" />
               <TextBlock x:Name="StartWithWindowsHint" Style="{StaticResource PageNote}" Margin="0,0,0,8" Visibility="Collapsed"
                          Text="Only a copy from the portable ZIP can change this. This one was built from source." />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Style="{StaticResource GroupLabel}" Text="MODEL" />
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Run model on" />
+                <ComboBox x:Name="ModelDeviceBox" Grid.Column="1" Style="{StaticResource ValuePicker}" SelectedValuePath="Id" AutomationProperties.Name="Run model on">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <StackPanel Margin="0,4,0,4" Orientation="Horizontal">
+                <Ellipse x:Name="ModelDeviceStatusDot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource ColorNeutral400}" />
+                <TextBlock x:Name="ModelDeviceStatusText" FontSize="13" Foreground="{DynamicResource ColorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource PageNote}" Margin="0,2,0,8"
+                         Text="Automatic uses a graphics card when one is available — much faster, but uses more battery. Choose Processor only to save battery. Changes apply the next time the model loads." />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource TableRow}">
@@ -382,72 +372,16 @@
           <Border Style="{StaticResource TableRow}" MinHeight="0" Padding="0" />
         </StackPanel>
         <StackPanel x:Name="VocabularyPage" Visibility="Collapsed">
-          <!-- Shown only when the chosen model cannot boost phrases while it listens. -->
-          <Border Margin="0,0,0,18" Padding="12,8,8,8" CornerRadius="6" Background="{DynamicResource ColorNeutral900}"
-                  Visibility="{Binding DataContext.HasBoostNotice, ElementName=ModelPage, Converter={StaticResource BoolToVisibility}}">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <TextBlock x:Name="BoostNoticeText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorText}" TextWrapping="Wrap" Text="{Binding DataContext.BoostNotice, ElementName=ModelPage}" />
-              <Button Grid.Column="1" Margin="12,0,4,0" VerticalAlignment="Center" Style="{StaticResource TextLinkButton}" Content="Change model" Click="OpenModelPage" AutomationProperties.Name="Change speech model" />
-            </Grid>
-          </Border>
           <Grid Margin="0,0,0,4">
             <TextBlock Style="{StaticResource GroupLabel}" Margin="0" VerticalAlignment="Center" Text="YOUR PHRASES" />
             <Button x:Name="ExportPhrasesButton" HorizontalAlignment="Right" Style="{StaticResource GhostButton}" FontSize="12" Padding="8,4" Content="Export…" Click="ExportPersonalPhrases"
-                    IsEnabled="{Binding HasVisiblePhrases}" AutomationProperties.Name="Export your phrases" />
+                    IsEnabled="{Binding HasPhrases}" AutomationProperties.Name="Export your phrases" />
           </Grid>
-          <Border Style="{StaticResource TableRow}">
-            <StackPanel>
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Style="{StaticResource RowLabel}" Text="Language" />
-                <ComboBox x:Name="VocabularyScopeBox" Grid.Column="1" Style="{StaticResource ValuePicker}" ItemsSource="{Binding Scopes}" SelectedValuePath="Code"
-                          SelectedValue="{Binding Scope, Mode=TwoWay}" IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName" MaxDropDownHeight="320"
-                          AutomationProperties.Name="Vocabulary language">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-              <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,6" Text="{Binding ScopeHint}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource TableRow}">
-            <StackPanel>
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Style="{StaticResource RowLabel}" Text="Strength" />
-                  <ContentControl Style="{StaticResource InfoMark}" ToolTip="{Binding Text, ElementName=StrengthHint}" />
-                </StackPanel>
-                <ComboBox x:Name="VocabularyStrengthBox" Grid.Column="1" Style="{StaticResource ValuePicker}" ItemsSource="{Binding Strengths}" SelectedValuePath="Id"
-                          SelectedValue="{Binding Strength, Mode=TwoWay}" AutomationProperties.Name="Vocabulary strength">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-              <Border Style="{StaticResource RowHint}"><TextBlock x:Name="StrengthHint" Text="Strength applies to every phrase. Stronger settings help rare words more but can also insert them where they were not said." /></Border>
-            </StackPanel>
-          </Border>
           <!-- The phrases: a flat mono list; each row shows its field and × on hover. -->
           <Border x:Name="VocabularyEmptyState" Style="{StaticResource TableRow}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Style="{StaticResource PageNote}" Margin="0,6" Text="{Binding EmptyText}" />
           </Border>
-          <ItemsControl x:Name="VocabularyList" ItemsSource="{Binding Visible}" KeyboardNavigation.TabNavigation="Continue">
+          <ItemsControl x:Name="VocabularyList" ItemsSource="{Binding Rows}" KeyboardNavigation.TabNavigation="Continue">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <!-- A 30 field draws half a pixel low at 125 %; the remove glyph's 0.8 top padding puts its top on a whole pixel, one lower, on the field's centre. -->
@@ -476,7 +410,7 @@
                          Text="When you release the shortcut, spoken forms of your phrases, such as “three D printing” for 3D printing, and the wordings below are rewritten before the text is inserted. This works in every language; numbers and letters are recognized in English and Polish." />
             </StackPanel>
           </Border>
-          <Grid Margin="0,8,0,0" Visibility="{Binding HasVisibleCorrections, Converter={StaticResource BoolToVisibility}}">
+          <Grid Margin="0,8,0,0" Visibility="{Binding HasCorrections, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="28" />
@@ -486,10 +420,10 @@
             <TextBlock Style="{StaticResource GroupLabel}" Margin="0,0,0,4" Text="HEARD" />
             <TextBlock Grid.Column="2" Style="{StaticResource GroupLabel}" Margin="0,0,0,4" Text="WRITE" />
           </Grid>
-          <Border x:Name="CorrectionsEmptyState" Style="{StaticResource TableRow}" Visibility="{Binding HasNoVisibleCorrections, Converter={StaticResource BoolToVisibility}}">
+          <Border x:Name="CorrectionsEmptyState" Style="{StaticResource TableRow}" Visibility="{Binding HasNoCorrections, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Style="{StaticResource PageNote}" Margin="0,6" Text="{Binding CorrectionsEmptyText}" />
           </Border>
-          <ItemsControl x:Name="CorrectionList" ItemsSource="{Binding VisibleCorrections}" KeyboardNavigation.TabNavigation="Continue">
+          <ItemsControl x:Name="CorrectionList" ItemsSource="{Binding CorrectionRows}" KeyboardNavigation.TabNavigation="Continue">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Border Style="{StaticResource TableRow}" MinHeight="36" Padding="0,3" Background="Transparent">
@@ -514,16 +448,12 @@
 
           <Grid Margin="0,22,0,4">
             <TextBlock Style="{StaticResource GroupLabel}" Margin="0" VerticalAlignment="Center" Text="PACKS" />
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-              <CheckBox x:Name="ShowAllPacksBox" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12" Content="Show all packs" IsChecked="{Binding ShowAllPacks, Mode=TwoWay}"
-                        AutomationProperties.Name="Show packs for every language" />
-              <Button x:Name="ImportPackButton" FontSize="12" Padding="10,4" Content="Import pack…" Click="ImportPack" AutomationProperties.Name="Import vocabulary pack" />
-            </StackPanel>
+            <Button x:Name="ImportPackButton" HorizontalAlignment="Right" FontSize="12" Padding="10,4" Content="Import pack…" Click="ImportPack" AutomationProperties.Name="Import vocabulary pack" />
           </Grid>
-          <Border x:Name="PacksEmptyState" Style="{StaticResource TableRow}" Visibility="{Binding HasNoVisiblePacks, Converter={StaticResource BoolToVisibility}}">
+          <Border x:Name="PacksEmptyState" Style="{StaticResource TableRow}" Visibility="{Binding HasNoPacks, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Style="{StaticResource PageNote}" Margin="0,6" Text="{Binding PacksEmptyText}" />
           </Border>
-          <ItemsControl x:Name="PackList" ItemsSource="{Binding VisiblePacks}" KeyboardNavigation.TabNavigation="Continue">
+          <ItemsControl x:Name="PackList" ItemsSource="{Binding PackItems}" KeyboardNavigation.TabNavigation="Continue">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Border Style="{StaticResource TableRow}" Padding="0,8">
@@ -549,115 +479,9 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Border Style="{StaticResource TableRow}" MinHeight="0" Padding="0" />
-          <TextBlock x:Name="VocabularyBudgetText" Style="{StaticResource PageNote}" Margin="0,14,0,0" Text="{Binding BudgetText}" />
+          <TextBlock x:Name="VocabularyStoredText" Style="{StaticResource PageNote}" Margin="0,14,0,0" Text="{Binding StoredText}" />
           <TextBlock Style="{StaticResource PageNote}" Margin="0,4,0,0"
                      Text="Phrases stay on this computer unless you export them, and are only given to the local speech engine." />
-        </StackPanel>
-        <StackPanel x:Name="ModelPage" Visibility="Collapsed">
-          <TextBlock Style="{StaticResource GroupLabel}" Margin="0,0,0,4" Text="SPEECH MODEL" />
-          <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,10"
-                     Text="Download the models you want to try, choose which one PrivateType uses, and delete the ones you no longer need. Downloading a model accepts its terms." />
-          <!-- One table row per model: short name, size and status first; the technical name and terms as a dim mono line. -->
-          <ItemsControl x:Name="ModelList" ItemsSource="{Binding Rows}" KeyboardNavigation.TabNavigation="Continue">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Border Style="{StaticResource TableRow}" Padding="0,10">
-                  <Grid>
-                    <Rectangle Width="2" Margin="-12,2,0,2" HorizontalAlignment="Left" RadiusX="1" RadiusY="1" Fill="{DynamicResource ColorAccent}"
-                               Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}" />
-                    <StackPanel>
-                      <Grid>
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="Auto" />
-                          <ColumnDefinition Width="Auto" />
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="{Binding ShortName}" />
-                        <TextBlock Grid.Column="1" Margin="10,1,0,0" Style="{StaticResource RowValue}" Text="{Binding SizeText}" />
-                        <StackPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
-                          <Border>
-                            <Border.Style>
-                              <Style TargetType="Border" BasedOn="{StaticResource StatusChip}">
-                                <Style.Triggers>
-                                  <!-- Beside a key the chip is centred on the key's face, which sits 2 above the key's bottom edge. -->
-                                  <DataTrigger Binding="{Binding CanDownload}" Value="True"><Setter Property="Margin" Value="0,0,0,2" /></DataTrigger>
-                                  <DataTrigger Binding="{Binding CanUse}" Value="True"><Setter Property="Margin" Value="0,0,0,2" /></DataTrigger>
-                                  <DataTrigger Binding="{Binding IsDownloading}" Value="True"><Setter Property="Margin" Value="0,0,0,2" /></DataTrigger>
-                                  <DataTrigger Binding="{Binding CanDelete}" Value="True"><Setter Property="Margin" Value="0,0,0,2" /></DataTrigger>
-                                  <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ColorAccent700}" />
-                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource ColorAccent400}" />
-                                  </DataTrigger>
-                                </Style.Triggers>
-                              </Style>
-                            </Border.Style>
-                            <TextBlock Text="{Binding StatusChip}" ToolTip="{Binding StatusText}"
-                                       AutomationProperties.Name="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
-                          </Border>
-                          <Button Margin="8,0,0,0" FontSize="12" Padding="10,4" Content="Download" Tag="{Binding}" Click="DownloadModel"
-                                  Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding DownloadName}" />
-                          <Button Margin="8,0,0,0" FontSize="12" Padding="8,4" Style="{StaticResource GhostButton}" Content="Cancel" Tag="{Binding}" Click="CancelModelDownload"
-                                  Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding CancelName}" />
-                          <Button Margin="8,0,0,0" FontSize="12" Padding="10,4" Content="Use" Tag="{Binding}" Click="UseModel"
-                                  Visibility="{Binding CanUse, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding UseName}" />
-                          <Button Margin="4,0,0,0" FontSize="12" Padding="8,4" Style="{StaticResource GhostButton}" Content="Delete…" Tag="{Binding}" Click="DeleteModel"
-                                  Visibility="{Binding CanDelete, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{Binding DeleteName}" />
-                        </StackPanel>
-                      </Grid>
-                      <TextBlock Margin="0,4,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="11" Foreground="{DynamicResource ColorNeutral600}" TextWrapping="Wrap">
-                        <Run Text="{Binding TechnicalLine, Mode=OneWay}" /><Run Text=" · " /><Hyperlink NavigateUri="{Binding LicenseUri}" RequestNavigate="OpenModelTerms" Foreground="{DynamicResource ColorNeutral400}">terms</Hyperlink>
-                      </TextBlock>
-                      <ProgressBar Margin="0,8,0,0" Height="4" Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
-                                   Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
-                      <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource ColorText}" TextWrapping="Wrap" Text="{Binding DownloadNextStep, Mode=OneWay}"
-                                 Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
-                      <TextBlock Style="{StaticResource PageNote}" Margin="0,6,0,0" Text="{Binding Summary}" />
-                      <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource ColorWarning}" TextWrapping="Wrap" Text="{Binding Error}"
-                                 Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Border Style="{StaticResource TableRow}">
-            <StackPanel>
-              <CheckBox x:Name="OfflinePreviewCheckBox" Style="{StaticResource GridSwitchRow}" Content="Live preview with Parakeet" AutomationProperties.Name="Show a live preview with Parakeet" />
-              <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8"
-                         Text="Re-transcribes about once a second while you hold the shortcut, so you can spot mistakes early. Uses more CPU while you speak; the inserted text still comes from one pass on release." />
-            </StackPanel>
-          </Border>
-
-          <TextBlock Style="{StaticResource GroupLabel}" Text="PROCESSING" />
-          <Border Style="{StaticResource TableRow}">
-            <StackPanel>
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Style="{StaticResource RowLabel}" Text="Run model on" />
-                <ComboBox x:Name="ModelDeviceBox" Grid.Column="1" Style="{StaticResource ValuePicker}" SelectedValuePath="Id" AutomationProperties.Name="Run model on">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-              <StackPanel x:Name="ModelDeviceStatusPanel" Margin="0,4,0,4" Orientation="Horizontal">
-                <Ellipse x:Name="ModelDeviceStatusDot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource ColorNeutral400}" />
-                <TextBlock x:Name="ModelDeviceStatusText" FontSize="13" Foreground="{DynamicResource ColorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-              </StackPanel>
-              <TextBlock Style="{StaticResource PageNote}" Margin="0,2,0,8"
-                         Text="Automatic uses a graphics card when one is available — much faster, but uses more battery. Choose Processor only to save battery. Changes apply the next time the model loads." />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource TableRow}" MinHeight="0" Padding="0" />
-          <TextBlock Style="{StaticResource PageNote}" Margin="0,14,0,0" Text="{Binding StorageText}" />
-          <TextBlock Style="{StaticResource PageNote}" Margin="0,4,0,0"
-                     Text="Models run on this computer. Your voice is processed locally." />
         </StackPanel>
         </Grid>
           </ScrollViewer>

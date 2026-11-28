@@ -1,6 +1,6 @@
 namespace PrivateType.Core;
 
-public sealed record FinalizedDictation(string Text, string LocaleCode)
+public sealed record FinalizedDictation(string Text)
 {
     // False when the text could not be put into the original window.
     public bool Inserted { get; init; } = true;
@@ -137,7 +137,7 @@ public sealed record TeachFix(int First, int Last, VocabularyEntry Entry, string
             var key = VocabularyCorrectionRules.Key(heard);
             return key.Length == 0 || key == VocabularyCorrectionRules.Key(Entry.Phrase) || VocabularyRules.ValidatePhrase(heard) is not null
                 ? null
-                : new VocabularyCorrection(heard, Entry.Phrase, Entry.Scope);
+                : new VocabularyCorrection(heard, Entry.Phrase);
         }
     }
 }
@@ -171,7 +171,7 @@ public sealed class TeachFixList
     // The same phrase fixed twice in one sentence is saved once.
     public IReadOnlyList<VocabularyEntry> Entries => fixes.Select(fix => fix.Entry).Distinct().ToArray();
 
-    // One rule per wording and language; a later fix of the same wording wins.
+    // One rule per wording; a later fix of the same wording wins.
     public IReadOnlyList<VocabularyCorrection> Corrections =>
         VocabularyCorrectionRules.Merge([], fixes.Select(fix => fix.Correction).OfType<VocabularyCorrection>());
 

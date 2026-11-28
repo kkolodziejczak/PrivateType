@@ -61,7 +61,7 @@ public sealed class EarlierCopiesTests : IDisposable
 
         var imported = SettingsImport.Read(EarlierCopyFinder.FromChosenFolder(app)!, startWithWindows: false);
 
-        Assert.Equal(10, imported.Settings.ModelIdleTimeoutMinutes);
+        Assert.Equal(ModelIdleTimeouts.EachDictation, imported.Settings.ModelIdleTimeoutMinutes);
         Assert.Contains("model idle timeout", imported.Warning);
     }
 
@@ -144,8 +144,7 @@ public sealed class EarlierCopiesTests : IDisposable
         var app = Release("PrivateType 1.3.0", settings: PortableSettings.Default with
         {
             StartWithWindows = true,
-            SpeechModel = SpeechModelCatalog.NemotronId,
-            Vocabulary = [new VocabularyEntry("WireGuard", VocabularyScopes.Shared)],
+            Vocabulary = [new VocabularyEntry("WireGuard")],
             HistoryShortcut = new KeyChord(false, true, true, false, 0x48),
             ReadySoundVolume = 35
         });
@@ -155,7 +154,6 @@ public sealed class EarlierCopiesTests : IDisposable
 
         var saved = new PortableSettingsStore(target).Load().Settings;
         Assert.False(saved.StartWithWindows);
-        Assert.Equal(SpeechModelCatalog.NemotronId, saved.SpeechModel);
         Assert.Equal("WireGuard", Assert.Single(saved.Vocabulary).Phrase);
         Assert.Equal("Alt+Shift+H", saved.HistoryShortcut.Label);
         Assert.Equal(35, saved.ReadySoundVolume);
@@ -171,7 +169,7 @@ public sealed class EarlierCopiesTests : IDisposable
         {
             ReadySound = "custom",
             CustomReadySoundPath = broken,
-            Vocabulary = [new VocabularyEntry("WireGuard", VocabularyScopes.Shared)]
+            Vocabulary = [new VocabularyEntry("WireGuard")]
         });
         var target = Path.Combine(root, "shared");
 

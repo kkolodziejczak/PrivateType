@@ -159,27 +159,6 @@ public sealed class WindowsBoundaryTests
     }
 
     [Fact]
-    public void Reserves_a_free_loopback_port_for_each_engine_start()
-    {
-        var port = EngineHost.ReserveLoopbackPort();
-
-        Assert.InRange(port, 1024, 65535);
-        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
-        listener.Start();
-    }
-
-    [Fact]
-    public void Serves_the_engine_on_the_reserved_loopback_port_without_the_browser_playground()
-    {
-        var arguments = EngineHost.ServeArguments(51234, @"C:\models\model.gguf", "vulkan:1");
-
-        Assert.Contains("--host 127.0.0.1 --port 51234", arguments);
-        Assert.Contains("--no-ui", arguments);
-        Assert.Contains(@"--asr-model ""C:\models\model.gguf""", arguments);
-        Assert.EndsWith("--device vulkan:1", arguments);
-    }
-
-    [Fact]
     public async Task Second_request_waits_for_pending_model_readiness_even_when_engine_process_is_running()
     {
         var ready = false;
@@ -238,74 +217,12 @@ public sealed class WindowsBoundaryTests
         Assert.True(loads.IsLoaded);
     }
 
-    [Theory]
-    [InlineData(false, false, "MissingEngine")]
-    [InlineData(true, false, "CouldNotStart")]
-    [InlineData(true, true, "Ready")]
-    public void Distinguishes_a_missing_engine_from_an_engine_that_cannot_start(
-        bool executableExists,
-        bool versionProbeSucceeded,
-        string expected)
-    {
-        Assert.Equal(expected, EngineHost.ClassifyPrerequisites(executableExists, versionProbeSucceeded).ToString());
-    }
-
-    // The build fetches the engine, so a fresh checkout or worktree has one without a manual step.
-    [Fact]
-    public void A_build_from_a_checkout_has_a_working_engine()
-    {
-        Assert.Equal(EnginePrerequisiteStatus.Ready, EngineHost.VerifyPrerequisites());
-    }
-
-    [Fact]
-    public async Task Names_the_model_when_only_the_model_file_is_missing()
-    {
-        using var host = new EngineHost((_, _, _) => { });
-
-        var failure = await Assert.ThrowsAsync<FileNotFoundException>(
-            () => host.StartAsync(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), "auto", CancellationToken.None));
-
-        Assert.Equal(EngineHost.MissingModelMessage, failure.Message);
-    }
-
-    [Fact]
-    public async Task Names_the_engine_when_the_engine_is_missing()
-    {
-        var emptyEngineRoot = Directory.CreateTempSubdirectory("privatetype-no-engine-").FullName;
-        var configuredEngineRoot = Environment.GetEnvironmentVariable("PRIVATETYPE_ENGINE_ROOT");
-        Environment.SetEnvironmentVariable("PRIVATETYPE_ENGINE_ROOT", emptyEngineRoot);
-        try
-        {
-            using var host = new EngineHost((_, _, _) => { });
-
-            var failure = await Assert.ThrowsAsync<FileNotFoundException>(
-                () => host.StartAsync(Path.Combine(emptyEngineRoot, "model.gguf"), "auto", CancellationToken.None));
-
-            Assert.Equal(EngineHost.MissingEngineMessage, failure.Message);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("PRIVATETYPE_ENGINE_ROOT", configuredEngineRoot);
-            Directory.Delete(emptyEngineRoot, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void Recommends_Visual_Cpp_only_when_the_engine_exists_but_cannot_start()
-    {
-        Assert.DoesNotContain("Visual C++", ModelSetupWindow.MissingEngineStep);
-        Assert.StartsWith(ProjectLinks.GetCompleteZipAction, ModelSetupWindow.MissingEngineStep);
-        Assert.Contains("Visual C++", ModelSetupWindow.EngineCouldNotStartStep);
-        // The step names the button the person sees in that state.
-        Assert.EndsWith($"then select {ModelSetupWindow.CheckAgainAction}.", ModelSetupWindow.EngineCouldNotStartStep);
-    }
-
     [Fact]
     public void Opens_model_terms_with_https_in_the_default_browser()
     {
         var startInfo = ModelSetupWindow.ModelTermsBrowserStartInfo();
 
-        Assert.Equal("https://openmdw.ai/license/1-1/", startInfo.FileName);
+        Assert.Equal("https://creativecommons.org/licenses/by/4.0/", startInfo.FileName);
         Assert.True(startInfo.UseShellExecute);
     }
 
@@ -337,6 +254,37 @@ public sealed class WindowsBoundaryTests
 
         Assert.Equal("1.0.4", SettingsWindow.HeaderText(version));
         Assert.Equal("PrivateType 1.0.4", DictationApplication.TrayVersionText(version));
+    }
+
+    // Only a release copy may register itself to start with Windows, so the layout decides it.
+    [Theory]
+    [InlineData("app", true, true)]
+    [InlineData("APP", true, true)]
+    [InlineData("app", false, false)]
+    [InlineData("net10.0-windows", true, false)]
+    public void Recognizes_a_release_copy_by_its_app_folder_under_the_launcher(string folder, bool launcherAbove, bool expected)
+    {
+        var release = Directory.CreateTempSubdirectory("privatetype-layout-").FullName;
+        try
+        {
+            var baseDirectory = Directory.CreateDirectory(Path.Combine(release, folder)).FullName;
+            if (launcherAbove)
+                File.WriteAllBytes(Path.Combine(release, "PrivateType.exe"), []);
+
+            Assert.Equal(expected, PortablePaths.IsReleaseLayout(baseDirectory));
+            // AppContext.BaseDirectory ends with a separator.
+            Assert.Equal(expected, PortablePaths.IsReleaseLayout(baseDirectory + Path.DirectorySeparatorChar));
+        }
+        finally
+        {
+            Directory.Delete(release, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Treats_this_build_from_a_checkout_as_not_a_release_copy()
+    {
+        Assert.False(PortablePaths.IsReleaseCopy);
     }
 
     [Fact]
@@ -465,12 +413,6 @@ public sealed class WindowsBoundaryTests
     }
 
     [Fact]
-    public void Assigns_the_local_engine_to_a_job_that_ends_with_the_app()
-    {
-        Assert.Equal(EngineProcessJob.KillOnJobClose, EngineProcessJob.AppOwnedEngineLimitFlags);
-    }
-
-    [Fact]
     public void Targets_tray_icons_at_the_current_application_assembly()
     {
         Assert.Equal(
@@ -518,9 +460,9 @@ public sealed class WindowsBoundaryTests
     }
 
     [Fact]
-    public void Draws_the_live_spectrum_as_a_five_bar_meter()
+    public void Draws_the_live_spectrum_as_a_twenty_bar_meter()
     {
-        Assert.Equal(5, DictationBubble.MeterBarCount);
+        Assert.Equal(20, DictationBubble.MeterBarCount);
     }
 
     [Theory]
@@ -554,12 +496,27 @@ public sealed class WindowsBoundaryTests
     [Fact]
     public void Coalesces_audio_meter_updates_to_the_latest_value()
     {
-        var queue = new LatestAudioMeterQueue();
+        var queue = new LatestValueQueue<AudioMeter>();
         Assert.True(queue.Enqueue(new AudioMeter(0.2, [0.2])));
         Assert.False(queue.Enqueue(new AudioMeter(0.8, [0.8])));
 
         Assert.True(queue.TryTake(out var meter));
         Assert.Equal(0.8, meter!.Level);
+    }
+
+    [Fact]
+    public void Has_nothing_to_render_once_the_latest_value_was_taken()
+    {
+        var queue = new LatestValueQueue<AudioMeter>();
+        Assert.False(queue.TryTake(out _));
+
+        queue.Enqueue(new AudioMeter(0.5, [0.5]));
+        Assert.True(queue.TryTake(out _));
+
+        Assert.False(queue.TryTake(out var none));
+        Assert.Null(none);
+        // Taking ends the scheduled render, so the next value asks for a new one.
+        Assert.True(queue.Enqueue(new AudioMeter(0.6, [0.6])));
     }
 
     [Fact]
@@ -591,12 +548,6 @@ public sealed class WindowsBoundaryTests
         Assert.Equal("the whole dictation", bubble.HeldText);
     }
 
-    [Theory]
-    [InlineData("en-US", "English")]
-    [InlineData("pl-PL", "Polish")]
-    public void Names_the_dictation_language_in_full_without_its_region(string localeCode, string expected) =>
-        Assert.Equal(expected, DictationBubble.LanguageName(localeCode));
-
     [Fact]
     public void Maps_recording_audio_level_to_the_bubble()
     {
@@ -622,26 +573,16 @@ public sealed class WindowsBoundaryTests
     [Fact]
     public void Coalesces_audio_frame_presentations_to_the_latest_pending_render()
     {
-        var queue = new LatestPresentationQueue();
+        var queue = new LatestValueQueue<DictationPresentation>();
         var first = new DictationPresentation(DictationState.Recording, "first", null, 0.25);
         var latest = new DictationPresentation(DictationState.Recording, "latest", null, 0.75);
 
-        Assert.True(queue.Enqueue("en-US", first));
-        Assert.False(queue.Enqueue("en-US", latest));
+        Assert.True(queue.Enqueue(first));
+        Assert.False(queue.Enqueue(latest));
         Assert.True(queue.TryTake(out var rendered));
-        Assert.Equal("latest", rendered!.Presentation.ProvisionalText);
-        Assert.Equal(0.75, rendered.Presentation.AudioLevel);
-        Assert.True(queue.Enqueue("en-US", first));
-    }
-
-    [Theory]
-    [InlineData("pl-PL")]
-    [InlineData("en-US")]
-    [InlineData("auto")]
-    [InlineData("ja-JP")]
-    public void Uses_the_english_recording_status_for_every_recognition_locale(string localeCode)
-    {
-        Assert.Equal("● Listening", DictationStatusText.ForRecording(localeCode));
+        Assert.Equal("latest", rendered!.ProvisionalText);
+        Assert.Equal(0.75, rendered.AudioLevel);
+        Assert.True(queue.Enqueue(first));
     }
 
     [Theory]
@@ -653,46 +594,6 @@ public sealed class WindowsBoundaryTests
     {
         Assert.Equal(expectedDown, HotkeyMessage.IsKeyDown(message));
         Assert.Equal(expectedUp, HotkeyMessage.IsKeyUp(message));
-    }
-
-    [Theory]
-    [InlineData("pl-PL")]
-    [InlineData("en-GB")]
-    [InlineData("zh-CN")]
-    [InlineData("auto")]
-    public void Sends_the_catalog_locale_code_verbatim_to_the_local_engine(string localeCode)
-    {
-        using var document = System.Text.Json.JsonDocument.Parse(RealtimeRecognizer.SessionUpdate(RecognitionRequest.WithoutVocabulary(localeCode)));
-        var session = document.RootElement.GetProperty("session");
-
-        Assert.Equal("session.update", document.RootElement.GetProperty("type").GetString());
-        Assert.Equal(localeCode, session.GetProperty("language").GetString());
-        Assert.Equal(16000, session.GetProperty("sample_rate").GetInt32());
-        Assert.True(session.GetProperty("automatic_punctuation").GetBoolean());
-        Assert.False(session.TryGetProperty("speech_contexts", out _));
-        Assert.False(session.TryGetProperty("prompt", out _));
-    }
-
-    [Theory]
-    [InlineData("low", 0.5)]
-    [InlineData("normal", 1.0)]
-    [InlineData("strong", 2.0)]
-    public void Sends_vocabulary_as_one_speech_context_with_the_calibrated_boost(string strength, double boost)
-    {
-        var json = RealtimeRecognizer.SessionUpdate(new RecognitionRequest("pl-PL", ["Kubernetes", "Żółw"], strength));
-
-        using var document = System.Text.Json.JsonDocument.Parse(json);
-        var session = document.RootElement.GetProperty("session");
-        var context = Assert.Single(session.GetProperty("speech_contexts").EnumerateArray());
-        Assert.Equal(["Kubernetes", "Żółw"], context.GetProperty("phrases").EnumerateArray().Select(phrase => phrase.GetString()));
-        Assert.Equal(boost, context.GetProperty("boost").GetDouble());
-        Assert.False(session.TryGetProperty("prompt", out _));
-    }
-
-    [Fact]
-    public void Refuses_to_send_an_unsupported_locale_instead_of_falling_back()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => RealtimeRecognizer.SessionUpdate(RecognitionRequest.WithoutVocabulary("th-TH")));
     }
 
     private sealed class FakeStartupRegistration(string? privateTypeCommand, string? legacyCommand) : IStartupRegistrationWriter

@@ -21,51 +21,16 @@ public sealed class PortableSetupTests : IDisposable
     }
 
     [Fact]
-    public void Rejects_conflicting_shortcut_bindings()
-    {
-        var settings = new PortableSettings("wavein:1", [
-            new ShortcutBinding("pl-PL", 0x52),
-            new ShortcutBinding("en-US", 0x52)
-        ]);
-
-        Assert.Equal("Each shortcut must use a different key.", PortableSettingsValidator.Validate(settings));
-    }
-
-    [Fact]
-    public void Rejects_unknown_shortcut_languages()
-    {
-        var settings = new PortableSettings("wavein:1", [
-            new ShortcutBinding("xx-XX", 0x52),
-            new ShortcutBinding("en-US", 0x45)
-        ]);
-
-        Assert.Equal("Choose a supported recognition language.", PortableSettingsValidator.Validate(settings));
-    }
-
-    [Fact]
-    public void Accepts_multiple_bindings_for_the_same_supported_language_and_automatic_recognition()
-    {
-        var settings = new PortableSettings("wavein:1", [
-            new ShortcutBinding("pl-PL", 0x52),
-            new ShortcutBinding("en-US", 0x45),
-            new ShortcutBinding("pl-PL", 0x50),
-            new ShortcutBinding("auto", 0x41)
-        ]);
-
-        Assert.Null(PortableSettingsValidator.Validate(settings));
-    }
-
-    [Fact]
     public void Retains_the_selected_microphone_id_without_enumerating_or_replacing_it()
     {
         var store = new PortableSettingsStore(directory);
-        var settings = new PortableSettings("wavein:retained-device-id", ShortcutBinding.Defaults);
+        var settings = new PortableSettings("wavein:retained-device-id") { DictationKey = 0x45 };
 
         store.Save(settings);
 
         var loaded = store.Load().Settings;
         Assert.Equal(settings.MicrophoneId, loaded.MicrophoneId);
-        Assert.Equal(settings.Shortcuts, loaded.Shortcuts);
+        Assert.Equal(0x45, loaded.DictationKey);
     }
 
     [Fact]

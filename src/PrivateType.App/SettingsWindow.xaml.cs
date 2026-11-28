@@ -10,32 +10,24 @@ namespace PrivateType.App;
 
 public partial class SettingsWindow : Window
 {
-    private static readonly IReadOnlyList<LanguageOption> supportedLanguages =
-        RecognitionLocaleCatalog.All.Select(locale => new LanguageOption(locale.Code, locale.DisplayName)).ToArray();
-    private readonly ObservableCollection<ShortcutBindingEditor> bindings;
     private readonly PortableSettings originalSettings;
     private readonly DictationCues soundPreview = new();
     private readonly VocabularyEditor vocabulary;
-    private readonly ModelLibraryEditor models;
+    private int dictationKey;
     private string? customSoundPath;
     private KeyChord historyShortcut;
     private ShortcutRecorderHook? historyShortcutRecorder;
 
-    internal SettingsWindow(PortableSettings settings, IReadOnlyList<MicrophoneOption> microphones, IModelStore modelStore, bool openVocabulary = false, string? vocabularyScope = null, string? notice = null, string? activeModelId = null, ModelDeviceStatus? deviceStatus = null, bool canChangeStartup = true)
+    internal SettingsWindow(PortableSettings settings, IReadOnlyList<MicrophoneOption> microphones, IReadOnlyList<GraphicsAdapter> adapters, ModelDeviceStatus deviceStatus,
+        bool openVocabulary = false, string? notice = null, bool canChangeStartup = true)
     {
         InitializeComponent();
         if (notice is not null)
             ValidationText.Text = notice;
-        models = new ModelLibraryEditor(modelStore, activeModelId ?? settings.SpeechModel, settings.SpeechModel);
-        ModelPage.DataContext = models;
-        OfflinePreviewCheckBox.IsChecked = settings.OfflinePreview;
-        ModelDeviceBox.ItemsSource = ChoiceOption.ModelDevices;
+        ModelDeviceBox.ItemsSource = ModelDeviceStatus.Choices(adapters, settings.ModelDevice).Select(choice => new ChoiceOption(choice.Value, choice.Label)).ToArray();
         ModelDeviceBox.SelectedValue = settings.ModelDevice;
         ShowDeviceStatus(deviceStatus);
-        ConfirmModelDeletion = AskToDeleteModel;
-        vocabulary = new VocabularyEditor(settings.Vocabulary, settings.VocabularyStrength, settings.VocabularyPacks, settings.VocabularyCorrections, settings.CorrectAfterDictation);
-        if (VocabularyScopes.IsSupported(vocabularyScope))
-            vocabulary.Scope = vocabularyScope!;
+        vocabulary = new VocabularyEditor(settings.Vocabulary, settings.VocabularyPacks, settings.VocabularyCorrections, settings.CorrectAfterDictation);
         VocabularyPage.DataContext = vocabulary;
         ChoosePackFile = PickPackFile;
         ConfirmPackRemoval = AskToRemovePack;
@@ -52,8 +44,8 @@ public partial class SettingsWindow : Window
         MicrophoneBox.SelectedValue = microphones.Any(microphone => microphone.Id == settings.MicrophoneId)
             ? settings.MicrophoneId
             : "default";
-        bindings = new(settings.Shortcuts.Select(binding => new ShortcutBindingEditor(binding, supportedLanguages)));
-        BindingsList.ItemsSource = bindings;
+        dictationKey = settings.DictationKey;
+        DictationKeyBox.Text = HotkeyCatalog.Dictation(dictationKey).Label;
         StartWithWindowsCheckBox.IsChecked = settings.StartWithWindows;
         StartWithWindowsCheckBox.IsEnabled = canChangeStartup;
         StartWithWindowsHint.Visibility = canChangeStartup ? Visibility.Collapsed : Visibility.Visible;
@@ -88,19 +80,13 @@ public partial class SettingsWindow : Window
         Deactivated += (_, _) => StopRecordingHistoryShortcut();
         Closed += (_, _) =>
         {
-            models.CancelAll();
             soundPreview.Dispose();
             StopRecordingHistoryShortcut();
         };
     }
 
-    // Without a status (no engine yet), the line is hidden rather than guessed.
-    private void ShowDeviceStatus(ModelDeviceStatus? status)
+    private void ShowDeviceStatus(ModelDeviceStatus status)
     {
-        ModelDeviceStatusPanel.Visibility = status is null ? Visibility.Collapsed : Visibility.Visible;
-        if (status is null)
-            return;
-
         ModelDeviceStatusText.Text = status.Text;
         ModelDeviceStatusText.Opacity = status.State == ModelDeviceState.NotLoaded ? 0.6 : 1;
         ModelDeviceStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status.State switch
@@ -125,10 +111,8 @@ public partial class SettingsWindow : Window
     public event Action? LicensesRequested;
 
     internal VocabularyEditor Vocabulary => vocabulary;
-    internal ModelLibraryEditor Models => models;
 
     internal void ShowVocabularyPage() => VocabularyTab.IsChecked = true;
-    internal void ShowModelPage() => ModelTab.IsChecked = true;
 
     // A short work area clamps the window, and the page scrolls inside it.
     internal void FitToWorkArea(double workAreaHeight)
@@ -136,8 +120,6 @@ public partial class SettingsWindow : Window
         MaxHeight = Math.Max(320, workAreaHeight - 24);
         Height = Math.Min(800, MaxHeight);
     }
-
-    private void OpenModelPage(object sender, RoutedEventArgs e) => ShowModelPage();
 
     // The fade says "more below"; at the end of the page it goes, so the page visibly stops.
     private void ShowScrollFade(object sender, System.Windows.Controls.ScrollChangedEventArgs e)
@@ -148,12 +130,11 @@ public partial class SettingsWindow : Window
 
     private void PageChanged(object sender, RoutedEventArgs e)
     {
-        if (GeneralPage is null || VocabularyPage is null || ModelPage is null)
+        if (GeneralPage is null || VocabularyPage is null)
             return;
 
         GeneralPage.Visibility = GeneralTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         VocabularyPage.Visibility = VocabularyTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ModelPage.Visibility = ModelTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsScrollViewer.ScrollToTop();
     }
 
@@ -163,52 +144,12 @@ public partial class SettingsWindow : Window
         if (e.Key != Input.Key.Tab || (Input.Keyboard.Modifiers & Input.ModifierKeys.Control) == 0)
             return;
 
-        System.Windows.Controls.RadioButton[] tabs = [GeneralTab, VocabularyTab, ModelTab];
+        System.Windows.Controls.RadioButton[] tabs = [GeneralTab, VocabularyTab];
         var current = Array.FindIndex(tabs, tab => tab.IsChecked == true);
         var step = (Input.Keyboard.Modifiers & Input.ModifierKeys.Shift) != 0 ? tabs.Length - 1 : 1;
         var target = tabs[(current + step) % tabs.Length];
         target.IsChecked = true;
         target.Focus();
-        e.Handled = true;
-    }
-
-    // Test seam: the layout probe replaces the confirmation.
-    internal Func<SpeechModelDefinition, bool> ConfirmModelDeletion { get; set; }
-
-    private bool AskToDeleteModel(SpeechModelDefinition model)
-        => System.Windows.MessageBox.Show(
-            this,
-            $"Delete {model.DisplayName} from this computer? You can download it again later.",
-            "Delete speech model",
-            MessageBoxButton.OKCancel,
-            MessageBoxImage.Question) == MessageBoxResult.OK;
-
-    private void DownloadModel(object sender, RoutedEventArgs e)
-    {
-        ValidationText.Text = string.Empty;
-        _ = models.DownloadAsync(ModelRow(sender));
-    }
-
-    private void CancelModelDownload(object sender, RoutedEventArgs e) => models.CancelDownload(ModelRow(sender));
-
-    private void UseModel(object sender, RoutedEventArgs e)
-    {
-        ValidationText.Text = string.Empty;
-        models.Use(ModelRow(sender));
-    }
-
-    private async void DeleteModel(object sender, RoutedEventArgs e)
-    {
-        var row = ModelRow(sender);
-        if (ConfirmModelDeletion(row.Model))
-            await models.DeleteAsync(row);
-    }
-
-    private static ModelLibraryEditor.SpeechModelRow ModelRow(object sender) => (ModelLibraryEditor.SpeechModelRow)((FrameworkElement)sender).Tag;
-
-    private void OpenModelTerms(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
-    {
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         e.Handled = true;
     }
 
@@ -355,11 +296,8 @@ public partial class SettingsWindow : Window
         new ExportPhrasesWindow(item.Name, item.Phrases, item.Name) { Owner = this }.ShowDialog();
     }
 
-    private void ExportPersonalPhrases(object sender, RoutedEventArgs e)
-    {
-        var scopeName = VocabularyScopes.Get(vocabulary.Scope).DisplayName;
-        new ExportPhrasesWindow($"Your {scopeName} phrases", vocabulary.VisiblePhrases, $"My {scopeName} phrases") { Owner = this }.ShowDialog();
-    }
+    private void ExportPersonalPhrases(object sender, RoutedEventArgs e) =>
+        new ExportPhrasesWindow("Your phrases", vocabulary.Phrases, "My phrases") { Owner = this }.ShowDialog();
 
     private void RemovePack(object sender, RoutedEventArgs e)
     {
@@ -443,8 +381,7 @@ public partial class SettingsWindow : Window
     // Keeps the previous shortcut when the new one can't be used, and says why.
     internal void RecordHistoryShortcut(KeyChord chord)
     {
-        var shortcuts = bindings.Select(binding => new ShortcutBinding(binding.LocaleCode, binding.VirtualKey)).ToArray();
-        if (HistoryShortcutRules.Validate(chord, shortcuts) is { } error)
+        if (HistoryShortcutRules.Validate(chord, dictationKey) is { } error)
         {
             ValidationText.Text = error;
             HistoryShortcutBox.Text = historyShortcut.Label;
@@ -573,31 +510,6 @@ public partial class SettingsWindow : Window
         SpokenCueVoice = SpokenCueVoiceBox.SelectedValue as string ?? PortableSettings.Default.SpokenCueVoice
     };
 
-    private void AddBinding(object sender, RoutedEventArgs e)
-    {
-        var key = Enumerable.Range(0x70, 24).FirstOrDefault(candidate => bindings.All(binding => binding.VirtualKey != candidate));
-        if (key == 0)
-        {
-            ValidationText.Text = "No unused function-key shortcut is available.";
-            return;
-        }
-
-        bindings.Add(new ShortcutBindingEditor(new ShortcutBinding(RecognitionLocaleCatalog.Polish, key), supportedLanguages));
-        ValidationText.Text = string.Empty;
-    }
-
-    private void RemoveBinding(object sender, RoutedEventArgs e)
-    {
-        if (bindings.Count == 1)
-        {
-            ValidationText.Text = "At least one shortcut is required.";
-            return;
-        }
-
-        bindings.Remove((ShortcutBindingEditor)((FrameworkElement)sender).Tag);
-        ValidationText.Text = string.Empty;
-    }
-
     private void RecordShortcut(object sender, Input.KeyEventArgs e)
     {
         var key = e.Key == Input.Key.System ? e.SystemKey : e.Key;
@@ -609,33 +521,26 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var editor = (ShortcutBindingEditor)((FrameworkElement)sender).DataContext;
         var virtualKey = Input.KeyInterop.VirtualKeyFromKey(key);
-        if (bindings.Any(binding => binding != editor && binding.VirtualKey == virtualKey))
+        if (!DictationKeys.IsSupported(virtualKey))
         {
-            ValidationText.Text = "Each shortcut must use a different key.";
+            ValidationText.Text = "Use Ctrl+Shift plus a letter, number, or function key.";
             e.Handled = true;
             return;
         }
 
-        editor.VirtualKey = virtualKey;
+        dictationKey = virtualKey;
+        DictationKeyBox.Text = HotkeyCatalog.Dictation(dictationKey).Label;
         ValidationText.Text = string.Empty;
         e.Handled = true;
     }
 
     private void Save(object sender, RoutedEventArgs e)
     {
-        if (models.IsBusy)
-        {
-            ValidationText.Text = "Wait for the model download or deletion to finish before saving.";
-            ModelTab.IsChecked = true;
-            return;
-        }
-
         var settings = PendingSoundSettings() with
         {
             MicrophoneId = MicrophoneBox.SelectedValue as string ?? "default",
-            Shortcuts = bindings.Select(binding => new ShortcutBinding(binding.LocaleCode, binding.VirtualKey)).ToArray(),
+            DictationKey = dictationKey,
             StartWithWindows = StartWithWindowsCheckBox.IsChecked == true,
             ShortcutMode = ShortcutModeBox.SelectedValue as string ?? DictationShortcutModes.Hold,
             InsertionMode = InsertionModeBox.SelectedValue as string ?? PortableSettings.Default.InsertionMode,
@@ -644,12 +549,9 @@ public partial class SettingsWindow : Window
             HistoryShortcut = historyShortcut,
             Vocabulary = vocabulary.Entries,
             VocabularyPacks = vocabulary.Packs,
-            VocabularyStrength = vocabulary.Strength,
             VocabularyCorrections = vocabulary.Corrections,
             CorrectAfterDictation = vocabulary.CorrectAfterDictation,
-            ModelIdleTimeoutMinutes = IdleTimeoutBox.SelectedValue is int minutes ? minutes : 10,
-            SpeechModel = models.SelectedId,
-            OfflinePreview = OfflinePreviewCheckBox.IsChecked == true,
+            ModelIdleTimeoutMinutes = IdleTimeoutBox.SelectedValue is int minutes ? minutes : PortableSettings.Default.ModelIdleTimeoutMinutes,
             ModelDevice = ModelDeviceBox.SelectedValue as string ?? PortableSettings.Default.ModelDevice
         };
         var validationError = PortableSettingsValidator.Validate(settings);
@@ -692,20 +594,12 @@ public partial class SettingsWindow : Window
     }
 }
 
-public sealed record LanguageOption(string LocaleCode, string Label);
-
 public sealed record ChoiceOption(string Id, string Label)
 {
     public static IReadOnlyList<ChoiceOption> ShortcutModes { get; } =
     [
         new(DictationShortcutModes.Hold, "Hold to talk"),
         new(DictationShortcutModes.Toggle, "Press to start and stop")
-    ];
-
-    public static IReadOnlyList<ChoiceOption> ModelDevices { get; } =
-    [
-        new(PrivateType.Core.ModelDevices.Automatic, "Automatic (fastest available)"),
-        new(PrivateType.Core.ModelDevices.Processor, "Processor only")
     ];
 
     public static IReadOnlyList<ChoiceOption> InsertionModes { get; } =
@@ -751,45 +645,4 @@ public sealed record IdleTimeoutOption(int Minutes, string Label)
         new(15, "15 minutes"),
         new(30, "30 minutes")
     ];
-}
-
-public sealed class ShortcutBindingEditor : INotifyPropertyChanged
-{
-    private string localeCode;
-    private int virtualKey;
-
-    public ShortcutBindingEditor(ShortcutBinding binding, IReadOnlyList<LanguageOption> supportedLanguages)
-    {
-        localeCode = binding.LocaleCode;
-        virtualKey = binding.VirtualKey;
-        SupportedLanguages = supportedLanguages;
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public IReadOnlyList<LanguageOption> SupportedLanguages { get; }
-
-    public string LocaleCode
-    {
-        get => localeCode;
-        set
-        {
-            localeCode = value;
-            Notify();
-        }
-    }
-
-    public int VirtualKey
-    {
-        get => virtualKey;
-        set
-        {
-            virtualKey = value;
-            Notify();
-            Notify(nameof(ShortcutLabel));
-        }
-    }
-
-    public string ShortcutLabel => HotkeyCatalog.FromBindings([new ShortcutBinding(LocaleCode, VirtualKey)]).Single().Label;
-
-    private void Notify([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }

@@ -18,44 +18,22 @@ internal static class DocsScreenshotProbe
         Directory.CreateDirectory(docsDirectory);
         Render(PortableSettings.Default, page: null, docsDirectory, "settings-general.png");
         Render(VocabularySample, page: "VocabularyTab", docsDirectory, "settings-vocabulary.png");
-        var graphicsCard = new EngineDevice("vulkan:1", "NVIDIA GeForce MX450", EngineDeviceKind.GraphicsCard);
-        Render(PortableSettings.Default, page: "ModelTab", docsDirectory, "settings-model.png", ModelDeviceStatus.Of(graphicsCard, fellBack: false, graphicsCard));
         Console.WriteLine($"Rendered settings documentation pages: {docsDirectory}");
     }
 
     private static PortableSettings VocabularySample => PortableSettings.Default with
     {
-        Vocabulary =
-        [
-            new("PrivateType", VocabularyScopes.Shared),
-            new("Kubernetes", VocabularyScopes.Shared),
-            new("PostgreSQL", VocabularyScopes.Shared),
-            new("WireGuard", VocabularyScopes.Shared)
-        ],
-        VocabularyCorrections =
-        [
-            new("three D printing", "3D printing", VocabularyScopes.Shared),
-            new("fusion three sixty", "Fusion 360", VocabularyScopes.Shared)
-        ],
-        VocabularyPacks =
-        [
-            new("Software development", VocabularyScopes.Shared, IsEnabled: true, ["GitHub", "TypeScript", "pull request", "CI pipeline"])
-        ]
+        Vocabulary = [new("PrivateType"), new("Kubernetes"), new("PostgreSQL"), new("WireGuard")],
+        VocabularyCorrections = [new("three D printing", "3D printing"), new("fusion three sixty", "Fusion 360")],
+        VocabularyPacks = [new("Software development", IsEnabled: true, ["GitHub", "TypeScript", "pull request", "CI pipeline"])]
     };
 
-    private static void Render(PortableSettings settings, string? page, string directory, string name, ModelDeviceStatus? deviceStatus = null)
+    private static void Render(PortableSettings settings, string? page, string directory, string name)
     {
-        var window = new SettingsWindow(
-            settings,
-            [new MicrophoneOption("default", "System default microphone")],
-            new ProbeModelStore(SpeechModelCatalog.DefaultId),
-            deviceStatus: deviceStatus)
-        {
-            ShowInTaskbar = false,
-            SizeToContent = SizeToContent.Manual,
-            Width = 660,
-            Height = PageHeight
-        };
+        var window = ProbeSettings.Window(settings);
+        window.SizeToContent = SizeToContent.Manual;
+        window.Width = 660;
+        window.Height = PageHeight;
         window.Show();
         try
         {

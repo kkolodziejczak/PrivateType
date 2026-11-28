@@ -34,7 +34,7 @@ internal static class HistoryProbe
     {
         var clock = new FixedClock(Now);
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("Synthetic sentence for the focus probe.", "en-US"));
+        history.Add(new FinalizedDictation("Synthetic sentence for the focus probe."));
 
         var foreground = PreviousApp;
         var window = new DictationHistoryWindow(history, clock, () => foreground);
@@ -98,13 +98,13 @@ internal static class HistoryProbe
     {
         var clock = new FixedClock(Now.AddDays(-1));
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("Order more filament before the weekend print run.", "en-US"));
+        history.Add(new FinalizedDictation("Order more filament before the weekend print run."));
         clock.Now = Now.AddMinutes(-42);
-        history.Add(new FinalizedDictation("Synthetic Polish sample sentence for the layout probe.", "pl-PL"));
+        history.Add(new FinalizedDictation("Synthetic Polish sample sentence for the layout probe."));
         clock.Now = Now.AddMinutes(-3);
-        history.Add(new FinalizedDictation(string.Join(' ', Enumerable.Repeat("This long synthetic dictation keeps going so the preview has to wrap and then stop after three lines.", 4)), "en-US") { Inserted = false });
+        history.Add(new FinalizedDictation(string.Join(' ', Enumerable.Repeat("This long synthetic dictation keeps going so the preview has to wrap and then stop after three lines.", 4))) { Inserted = false });
         clock.Now = Now;
-        history.Add(new FinalizedDictation("Short note.", "auto"));
+        history.Add(new FinalizedDictation("Short note."));
 
         DictationHistoryEntry? chosen = null;
         var window = CreateWindow(history, clock);
@@ -171,7 +171,7 @@ internal static class HistoryProbe
         var clock = new FixedClock(Now);
         var history = new DictationHistory(clock);
         for (var index = 0; index < DictationHistory.Capacity; index++)
-            history.Add(new FinalizedDictation($"Synthetic dictation number {index + 1} with a few extra words.", "en-US"));
+            history.Add(new FinalizedDictation($"Synthetic dictation number {index + 1} with a few extra words."));
 
         var window = CreateWindow(history, clock);
         window.Show();
@@ -222,7 +222,8 @@ internal static class HistoryProbe
 
     private static void VerifySettingsSection(string outputDirectory)
     {
-        var window = new SettingsWindow(PortableSettings.Default, [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty) { ShowInTaskbar = false, Height = 800 };
+        var window = ProbeSettings.Window(PortableSettings.Default);
+        window.Height = 800;
         window.Show();
         try
         {
@@ -235,8 +236,8 @@ internal static class HistoryProbe
             Require(clipboard.IsChecked == false && clipboard.IsEnabled, "Clipboard history starts off and is available while pasting.");
             Require(hint.Text.Contains("Win+Shift+V", StringComparison.Ordinal), "The hint names the shortcut.");
             var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
-            // Shortcuts are drawn as keycaps sized to their keys, so the promise is the same keycap size as the dictation shortcuts, fully shown.
-            var dictationBox = Descendants(window).OfType<TextBox>().First(box => box.Name == "KeyBox");
+            // Shortcuts are drawn as keycaps sized to their keys, so the promise is the same keycap size as the dictation shortcut, fully shown.
+            var dictationBox = Find<TextBox>(window, "DictationKeyBox");
             var renderedWidth = shortcutBox.ActualWidth;
             shortcutBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var neededWidth = shortcutBox.DesiredSize.Width - shortcutBox.Margin.Left - shortcutBox.Margin.Right;
@@ -257,7 +258,7 @@ internal static class HistoryProbe
 
             window.RecordHistoryShortcut(new KeyChord(Control: true, Shift: true, Alt: false, Windows: false, 0x52));
             Flush(window);
-            Require(Find<TextBlock>(window, "ValidationText").Text == "Ctrl+Shift+R is already a dictation shortcut."
+            Require(Find<TextBlock>(window, "ValidationText").Text == "Ctrl+Shift+R is already the dictation shortcut."
                 && shortcutBox.Text == "Win+Shift+V", "A shortcut that clashes with dictation is refused with a reason and the old one stays.");
             Capture(window, outputDirectory, "settings-history-shortcut-refused.png");
             window.RecordHistoryShortcut(new KeyChord(Control: false, Shift: true, Alt: true, Windows: false, 0x48));
@@ -290,7 +291,7 @@ internal static class HistoryProbe
 
     private static void VerifySettingsSave()
     {
-        var window = new SettingsWindow(PortableSettings.Default, [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty) { ShowInTaskbar = false };
+        var window = ProbeSettings.Window(PortableSettings.Default);
         Exception? failure = null;
         window.ContentRendered += (_, _) => window.Dispatcher.InvokeAsync(() =>
         {

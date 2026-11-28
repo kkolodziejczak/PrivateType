@@ -14,8 +14,8 @@ internal static class SettingsSoundProbe
 {
     public static void Run(string outputDirectory)
     {
-        VerifyLayout(outputDirectory, 800, dense: false);
-        VerifyLayout(outputDirectory, 520, dense: true);
+        VerifyLayout(outputDirectory, 800, shortWindow: false);
+        VerifyLayout(outputDirectory, 520, shortWindow: true);
         VerifyDialogChoice(save: false);
         VerifyDialogChoice(save: true);
         VerifyCustomFileFlow(outputDirectory);
@@ -25,15 +25,9 @@ internal static class SettingsSoundProbe
         Console.WriteLine("PASS: Settings ready-sound choices, silent preview, missing-file error, scroll, fixed actions, keyboard access, and save/cancel transitions.");
     }
 
-    private static void VerifyLayout(string outputDirectory, double height, bool dense)
+    private static void VerifyLayout(string outputDirectory, double height, bool shortWindow)
     {
-        var settings = PortableSettings.Default with
-        {
-            Shortcuts = dense
-                ? Enumerable.Range(0x70, 12).Select(key => new ShortcutBinding("en-US", key)).ToArray()
-                : ShortcutBinding.Defaults
-        };
-        var window = CreateWindow(settings);
+        var window = CreateWindow(PortableSettings.Default);
         window.SizeToContent = SizeToContent.Manual;
         window.Width = 660;
         window.Height = height;
@@ -48,9 +42,9 @@ internal static class SettingsSoundProbe
             VerifyContained(window, cancel);
             var saveBeforeScroll = save.TranslatePoint(new Point(), window);
             Require(scroll.ScrollableWidth < 1, "Settings must not overflow horizontally.");
-            if (dense)
+            if (shortWindow)
                 Require(scroll.ScrollableHeight > 0 && scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible,
-                    "Dense settings require a visible vertical scrollbar.");
+                    "A short window requires a visible vertical scrollbar.");
             Capture(window, outputDirectory, $"settings-sound-{height}-top.png");
 
             var sound = Find<ComboBox>(window, "ReadySoundBox");
@@ -119,11 +113,8 @@ internal static class SettingsSoundProbe
         }
     }
 
-    private static SettingsWindow CreateWindow(PortableSettings settings) => new(settings,
-        [new MicrophoneOption("default", "System default microphone — USB conference microphone with a deliberately long device name")], ProbeModelStore.Empty)
-    {
-        ShowInTaskbar = false
-    };
+    private static SettingsWindow CreateWindow(PortableSettings settings) => ProbeSettings.Window(settings,
+        microphones: [new MicrophoneOption("default", "System default microphone — USB conference microphone with a deliberately long device name")]);
 
     private static void VerifySelectedLabel(ComboBox sound)
     {
@@ -423,7 +414,7 @@ internal static class SettingsSoundProbe
         var saved = window.SavedSettings;
         Require(saved is not null && saved.ReadySound == "bell" && saved.ReadySoundVolume == 37,
             "Save must return the selected sound and volume.");
-        Require(saved!.MicrophoneId == original.MicrophoneId && saved.Shortcuts.SequenceEqual(original.Shortcuts)
+        Require(saved!.MicrophoneId == original.MicrophoneId && saved.DictationKey == original.DictationKey
             && saved.ModelIdleTimeoutMinutes == original.ModelIdleTimeoutMinutes,
             "Saving sound preferences must preserve existing settings.");
         var reopened = CreateWindow(saved);

@@ -1,0 +1,24 @@
+using PrivateType.App;
+using PrivateType.Core;
+
+// The Settings window as the probes open it: a fixed microphone and the laptop's two graphics adapters, with the
+// model loaded on the graphics card. No probe lists real devices, so every render is the same on every computer.
+internal static class ProbeSettings
+{
+    public static IReadOnlyList<MicrophoneOption> Microphones { get; } = [new("default", "System default microphone")];
+
+    public static IReadOnlyList<GraphicsAdapter> Laptop { get; } =
+        [new("Intel(R) UHD Graphics", IsIntegrated: true), new("NVIDIA GeForce MX450", IsIntegrated: false)];
+
+    public static ModelDeviceStatus RunningOnCard { get; } =
+        ModelDeviceStatus.Of("GPU: NVIDIA GeForce MX450 (D3D12)", usingGpu: true, ModelDevices.Automatic, Laptop);
+
+    public static SettingsWindow Window(
+        PortableSettings settings,
+        bool openVocabulary = false,
+        string? notice = null,
+        bool canChangeStartup = true,
+        IReadOnlyList<MicrophoneOption>? microphones = null,
+        ModelDeviceStatus? status = null) =>
+        new(settings, microphones ?? Microphones, Laptop, status ?? RunningOnCard, openVocabulary, notice, canChangeStartup) { ShowInTaskbar = false };
+}

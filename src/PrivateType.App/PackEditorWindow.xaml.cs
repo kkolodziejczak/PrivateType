@@ -18,9 +18,7 @@ public partial class PackEditorWindow : Window
         this.item = item;
         this.vocabulary = vocabulary;
         NameBox.Text = item.Name;
-        ScopeBox.ItemsSource = VocabularyScopes.All;
-        ScopeBox.SelectedValue = item.Scope;
-        rows = new(item.Phrases.Select(phrase => new VocabularyPhraseEditor(item.Scope, phrase)));
+        rows = new(item.Phrases.Select(phrase => new VocabularyPhraseEditor(phrase)));
         PhraseList.ItemsSource = rows;
     }
 
@@ -28,7 +26,7 @@ public partial class PackEditorWindow : Window
 
     private void AddPhrase(object sender, RoutedEventArgs e)
     {
-        var row = new VocabularyPhraseEditor(item.Scope, string.Empty);
+        var row = new VocabularyPhraseEditor(string.Empty);
         rows.Add(row);
         Dispatcher.BeginInvoke(() =>
         {
@@ -63,7 +61,7 @@ public partial class PackEditorWindow : Window
             return;
         }
 
-        var candidate = new VocabularyPack(name, (string)ScopeBox.SelectedValue, item.IsEnabled, phrases);
+        var candidate = new VocabularyPack(name, item.IsEnabled, phrases);
         if (vocabulary.ValidateReplacing(item, candidate) is { } error)
         {
             ErrorText.Text = error;

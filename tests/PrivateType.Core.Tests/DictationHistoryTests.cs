@@ -12,15 +12,14 @@ public sealed class DictationHistoryTests
     {
         var history = new DictationHistory(clock);
 
-        history.Add(new FinalizedDictation("first", "pl-PL"));
+        history.Add(new FinalizedDictation("first"));
         clock.Advance(TimeSpan.FromMinutes(1));
-        history.Add(new FinalizedDictation("second", "en-US") { Inserted = false });
+        history.Add(new FinalizedDictation("second") { Inserted = false });
 
         var entries = history.Snapshot();
         Assert.Equal(["second", "first"], entries.Select(entry => entry.Text));
         Assert.False(entries[0].Inserted);
         Assert.True(entries[1].Inserted);
-        Assert.Equal("en-US", entries[0].LocaleCode);
         Assert.Equal(clock.GetUtcNow(), entries[0].FinishedAt);
     }
 
@@ -29,7 +28,7 @@ public sealed class DictationHistoryTests
     {
         var history = new DictationHistory(clock);
 
-        history.Add(new FinalizedDictation("   ", "pl-PL"));
+        history.Add(new FinalizedDictation("   "));
 
         Assert.Empty(history.Snapshot());
     }
@@ -38,7 +37,7 @@ public sealed class DictationHistoryTests
     public void Keeps_entries_until_exit_regardless_of_age()
     {
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("old", "pl-PL"));
+        history.Add(new FinalizedDictation("old"));
 
         clock.Advance(TimeSpan.FromDays(3));
 
@@ -51,9 +50,9 @@ public sealed class DictationHistoryTests
     public void Drops_entries_older_than_the_retention(string retention, int minutes)
     {
         var history = new DictationHistory(clock) { Retention = retention };
-        history.Add(new FinalizedDictation("expires", "pl-PL"));
+        history.Add(new FinalizedDictation("expires"));
         clock.Advance(TimeSpan.FromMinutes(minutes - 1));
-        history.Add(new FinalizedDictation("stays", "pl-PL"));
+        history.Add(new FinalizedDictation("stays"));
 
         clock.Advance(TimeSpan.FromMinutes(2));
 
@@ -64,7 +63,7 @@ public sealed class DictationHistoryTests
     public void Shortening_the_retention_drops_expired_entries_immediately()
     {
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("two hours old", "pl-PL"));
+        history.Add(new FinalizedDictation("two hours old"));
         clock.Advance(TimeSpan.FromHours(2));
 
         history.Retention = DictationHistoryRetentions.OneHour;
@@ -76,10 +75,10 @@ public sealed class DictationHistoryTests
     public void Turning_history_off_clears_it_and_stops_recording()
     {
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("kept", "pl-PL"));
+        history.Add(new FinalizedDictation("kept"));
 
         history.Retention = DictationHistoryRetentions.Off;
-        history.Add(new FinalizedDictation("ignored", "pl-PL"));
+        history.Add(new FinalizedDictation("ignored"));
 
         Assert.False(history.IsEnabled);
         Assert.Empty(history.Snapshot());
@@ -91,7 +90,7 @@ public sealed class DictationHistoryTests
         var history = new DictationHistory(clock);
 
         for (var index = 0; index < DictationHistory.Capacity + 5; index++)
-            history.Add(new FinalizedDictation($"entry {index}", "pl-PL"));
+            history.Add(new FinalizedDictation($"entry {index}"));
 
         var entries = history.Snapshot();
         Assert.Equal(DictationHistory.Capacity, entries.Count);
@@ -102,8 +101,8 @@ public sealed class DictationHistoryTests
     public void Removes_one_entry_or_clears_all_and_reports_changes()
     {
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("first", "pl-PL"));
-        history.Add(new FinalizedDictation("second", "pl-PL"));
+        history.Add(new FinalizedDictation("first"));
+        history.Add(new FinalizedDictation("second"));
         var changes = 0;
         history.Changed += () => changes++;
 

@@ -99,8 +99,7 @@ function Format-NoticeLines {
 
 function Add-ReleaseNotices {
     param(
-        [Parameter(Mandatory)] [string] $PublishDirectory,
-        [Parameter(Mandatory)] [string] $EngineLicenses
+        [Parameter(Mandatory)] [string] $PublishDirectory
     )
 
     $licensesDirectory = Join-Path $PublishDirectory 'licenses'
@@ -109,11 +108,6 @@ function Add-ReleaseNotices {
 
     Copy-ReleaseFile (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $PublishDirectory 'LICENSE')
     Copy-ReleaseFile (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $licensesDirectory 'PrivateType-MIT.txt')
-    # NVIDIA's release ships the license of every component inside its binaries; keep them as published.
-    foreach ($file in $requiredEngineNotices) {
-        Copy-ReleaseFile (Join-Path $EngineLicenses $file) (Join-Path $licensesDirectory "NeMo-Speech.cpp\$file")
-    }
-    Copy-ReleaseFile $loaderLicense (Join-Path $licensesDirectory 'VulkanRT-License.txt')
     Copy-ReleaseFile (Join-Path $packagesRoot 'naudio\2.2.1\license.txt') (Join-Path $licensesDirectory 'NAudio-MIT.txt')
     $parakeetRuntimePackage = Join-Path $packagesRoot 'parakeetruntime.net\0.5.0'
     Write-PackageMitLicense (Join-Path $parakeetRuntimePackage 'parakeetruntime.net.nuspec') (Join-Path $licensesDirectory 'ParakeetRuntime.Net-MIT.txt')
@@ -133,8 +127,7 @@ function Add-ReleaseNotices {
         if ($component.texts) { $entry += " License texts: $($component.texts)." }
         Format-NoticeLines $entry
     }
-    $models = @($credits.models | ForEach-Object { "$($_.license) ($($_.name))" })
-    $modelTerms = if ($models.Count -gt 1) { ($models[0..($models.Count - 2)] -join ', ') + " and $($models[-1])" } else { $models -join '' }
+    $modelTerms = @($credits.models | ForEach-Object { "$($_.license) ($($_.name))" }) -join ' and '
     $notices = @(
         'PrivateType third-party notices'
         '================================'
@@ -144,7 +137,7 @@ function Add-ReleaseNotices {
         'their own terms. This folder contains the full texts and notices used for the'
         'shipped build:'
         ''
-    ) + $components + @('') + (Format-NoticeLines -Indent '' "The NVIDIA speech models are not included in this ZIP. They are downloaded separately by the user and are governed by their own terms: $modelTerms.")
+    ) + $components + @('') + (Format-NoticeLines -Indent '' "The NVIDIA speech model is not included in this ZIP. It is downloaded separately by the user and is governed by its own terms: $modelTerms.")
     $notices -join [Environment]::NewLine | Set-Content -LiteralPath (Join-Path $licensesDirectory 'THIRD-PARTY-NOTICES.txt') -Encoding utf8
 }
 
@@ -154,39 +147,10 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 
 $appProject = Join-Path $PSScriptRoot 'src\PrivateType.App\PrivateType.App.csproj'
 $launcherProject = Join-Path $PSScriptRoot 'src\PrivateType.Launcher\PrivateType.Launcher.csproj'
-# Run Get-NemoSpeechRuntime.ps1 first; it verifies and unpacks NVIDIA's pinned release and the Vulkan loader here.
-$runtimeRoot = Join-Path $PSScriptRoot '.engine\runtime'
-$runtimeSource = Join-Path $runtimeRoot 'bin'
-$engineLicenses = Join-Path $runtimeRoot 'share\licenses\nemo-speech'
-$loaderLicense = Join-Path $runtimeRoot 'share\licenses\vulkan-runtime\VulkanRT-License.txt'
-# The whole bin folder is shipped; these are the files the app cannot run without.
-$requiredEngineFiles = @(
-    'nemo-speech.exe',
-    'nemo_speech_asr.dll',
-    'ggml.dll',
-    'ggml-base.dll',
-    'ggml-cpu.dll',
-    'ggml-vulkan.dll',
-    'vulkan-1.dll'
-)
-$requiredEngineNotices = @(
-    'LICENSE',
-    'NOTICE',
-    'THIRD_PARTY_NOTICES.md',
-    'third_party\cpp-httplib\LICENSE',
-    'third_party\ggml\LICENSE',
-    'third_party\llama.cpp\LICENSE',
-    'third_party\miniaudio\LICENSE',
-    'third_party\vcpkg\abseil\LICENSE',
-    'third_party\vcpkg\protobuf\LICENSE',
-    'third_party\vcpkg\sentencepiece\LICENSE',
-    'third_party\vcpkg\utf8-range\LICENSE'
-)
 
 $publishDirectory = Join-Path $OutputDirectory "PrivateType $Version"
 $appPublishDirectory = Join-Path $publishDirectory 'app'
 $launcherPublishDirectory = Join-Path $OutputDirectory '.launcher-publish'
-$engineDestination = Join-Path $appPublishDirectory 'engine\bin'
 $archivePath = "$OutputDirectory.zip"
 
 if (Test-Path -LiteralPath $OutputDirectory) {
@@ -194,12 +158,6 @@ if (Test-Path -LiteralPath $OutputDirectory) {
 }
 if (Test-Path -LiteralPath $archivePath) {
     throw "Archive already exists and will not be overwritten: $archivePath"
-}
-
-foreach ($file in $requiredEngineFiles) {
-    if (!(Test-Path -LiteralPath (Join-Path $runtimeSource $file))) {
-        throw "The verified local engine runtime is incomplete; missing: $file"
-    }
 }
 
 $outputCreated = $false
@@ -220,9 +178,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $launcherPublishDirectory 'PrivateType.exe') -Destination (Join-Path $publishDirectory 'PrivateType.exe')
     Remove-Item -LiteralPath $launcherPublishDirectory -Recurse -Force
 
-    New-Item -ItemType Directory -Force -Path $engineDestination | Out-Null
-    Copy-Item -Path (Join-Path $runtimeSource '*') -Destination $engineDestination
-    Add-ReleaseNotices -PublishDirectory $appPublishDirectory -EngineLicenses $engineLicenses
+    Add-ReleaseNotices -PublishDirectory $appPublishDirectory
 
     @"
 PrivateType $Version
@@ -230,8 +186,8 @@ PrivateType $Version
 
 Double-click PrivateType.exe to start the application.
 
-Keep this complete folder together. The app folder contains the local runtime,
-speech engine, portable settings, and open-source license notices. By default,
+Keep this complete folder together. The app folder contains the application,
+its speech engine, portable settings, and open-source license notices. By default,
 the verified model is shared in the current Windows user's PrivateType cache;
 create app\models before first launch to opt into portable-local model storage.
 
@@ -247,9 +203,6 @@ https://github.com/kkolodziejczak/PrivateType
     }
     if (!(Test-Path -LiteralPath (Join-Path $appPublishDirectory 'PrivateType.exe'))) {
         throw 'Portable application executable was not published.'
-    }
-    if (!(Test-Path -LiteralPath (Join-Path $engineDestination 'nemo-speech.exe'))) {
-        throw 'Portable engine executable was not copied.'
     }
     if (Test-Path -LiteralPath (Join-Path $appPublishDirectory 'models')) {
         throw 'Portable release must not include a downloaded model.'

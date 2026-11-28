@@ -187,15 +187,15 @@ public sealed class DictationHistoryTests
     }
 
     [Fact]
-    public void Describes_age_language_and_insertion_outcome()
+    public void Describes_age_and_insertion_outcome()
     {
         var now = new DateTimeOffset(2026, 10, 2, 12, 0, 0, TimeSpan.Zero);
-        var entry = new DictationHistoryEntry(1, "  Ala\nma   kota ", "pl-PL", now.AddMinutes(-3), Inserted: false);
+        var entry = new DictationHistoryEntry(1, "  Ala\nma   kota ", now.AddMinutes(-3), Inserted: false);
 
         var item = DictationHistoryItem.From(entry, now, TimeZoneInfo.Utc);
 
         Assert.Equal("Ala ma kota", item.Preview);
-        Assert.Equal("3 min ago · Polish (Poland)", item.Details);
+        Assert.Equal("3 min ago", item.Details);
         Assert.True(item.ShowNotInserted);
     }
 

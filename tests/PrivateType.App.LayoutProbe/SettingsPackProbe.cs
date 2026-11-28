@@ -12,8 +12,8 @@ using PrivateType.Core;
 // Synthetic, public phrases only; no dictated or private content.
 internal static class SettingsPackProbe
 {
-    private static readonly VocabularyPack Development = new("Software development", "en", true, ["Kubernetes", "PostgreSQL", "WireGuard", "Proxmox"]);
-    private static readonly VocabularyPack Products = new("Product names with a deliberately long local name for layout", "shared", false, ["PrivateType", "Nemotron"]);
+    private static readonly VocabularyPack Development = new("Software development", true, ["Kubernetes", "PostgreSQL", "WireGuard", "Proxmox"]);
+    private static readonly VocabularyPack Products = new("Product names with a deliberately long local name for layout", false, ["PrivateType", "Parakeet"]);
 
     public static void Run(string outputDirectory)
     {
@@ -31,31 +31,27 @@ internal static class SettingsPackProbe
             Directory.Delete(scratch, recursive: true);
         }
 
-        Console.WriteLine("PASS: Packs section lists, toggles, filters, removes with confirmation, and rejects bad files without quoting them; import preview, pack editor, and export review render and validate; export writes the reviewed canonical array.");
+        Console.WriteLine("PASS: Packs section lists every pack, toggles, removes with confirmation, and rejects bad files without quoting them; import preview and pack editor ask for no language; export review renders and writes the reviewed canonical array.");
     }
 
     private static void VerifyPackSection(string outputDirectory, string scratch)
     {
         var settings = PortableSettings.Default with
         {
-            Vocabulary = [new("MVVM", "en")],
+            Vocabulary = [new("MVVM")],
             VocabularyPacks = [Development, Products]
         };
-        var window = new SettingsWindow(settings, [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty, openVocabulary: true) { ShowInTaskbar = false };
+        var window = ProbeSettings.Window(settings, openVocabulary: true);
         window.Show();
         try
         {
             Flush(window);
             var editor = window.Vocabulary;
             var packList = (ItemsControl)window.FindName("PackList");
-            Require(packList.Items.Count == 1 && ((Border)window.FindName("PacksEmptyState")).Visibility != Visibility.Visible,
-                "Shared scope must list only the shared pack.");
-            editor.ShowAllPacks = true;
-            editor.Scope = "en";
-            Flush(window);
-            Require(packList.Items.Count == 2, "Show all packs must list every pack.");
-            Require(((TextBlock)window.FindName("VocabularyBudgetText")).Text.StartsWith("English dictation uses 5 of 200", StringComparison.Ordinal),
-                "The budget line must count personal plus enabled applicable pack phrases.");
+            Require(packList.Items.Count == 2 && ((Border)window.FindName("PacksEmptyState")).Visibility != Visibility.Visible,
+                "Every pack must be listed.");
+            Require(((TextBlock)window.FindName("VocabularyStoredText")).Text == "7 of 1,000 phrases stored.",
+                "The footer must count your phrases and every pack's phrases.");
             var toggles = Descendants(packList).OfType<CheckBox>().ToList();
             Require(toggles.Count == 2 && toggles.All(toggle => AutomationPeer(toggle).GetName().StartsWith("Use pack ", StringComparison.Ordinal)),
                 "Each pack needs a named enable toggle.");
@@ -69,8 +65,7 @@ internal static class SettingsPackProbe
 
             toggles.Single(toggle => AutomationPeer(toggle).GetName().Contains("Product", StringComparison.Ordinal)).IsChecked = true;
             Flush(window);
-            Require(((TextBlock)window.FindName("VocabularyBudgetText")).Text.StartsWith("English dictation uses 7 of 200", StringComparison.Ordinal),
-                "Enabling a shared pack must raise the budget count.");
+            Require(editor.Packs.Single(pack => pack.Name.StartsWith("Product", StringComparison.Ordinal)).IsEnabled, "The toggle must turn the pack on.");
 
             window.ConfirmPackRemoval = _ => false;
             Click(Descendants(packList).OfType<Button>().First(button => Equals(button.Content, "Remove…")));
@@ -98,7 +93,7 @@ internal static class SettingsPackProbe
 
     private static void VerifyImportPreview(string outputDirectory)
     {
-        var vocabulary = new VocabularyEditor([], "normal", [Development]);
+        var vocabulary = new VocabularyEditor([], [Development]);
         var window = new ImportPackWindow("software-development" + VocabularyPackCodec.Extension, ["Grafana", "Terraform", "Zigbee"], vocabulary) { ShowInTaskbar = false };
         window.Show();
         try
@@ -107,10 +102,7 @@ internal static class SettingsPackProbe
             var name = (TextBox)window.FindName("NameBox");
             var import = (Button)window.FindName("ImportButton");
             Require(name.Text == "Software development (2)", "A clashing file name must propose a unique local name.");
-            Require(!import.IsEnabled, "Import must wait for an explicit language.");
-            ((ComboBox)window.FindName("ScopeBox")).SelectedValue = "en";
-            Flush(window);
-            Require(import.IsEnabled, "Import must enable once a language is chosen.");
+            Require(window.FindName("ScopeBox") is null && import.IsEnabled, "Import asks for no language and is ready at once.");
             Require(window.ActualHeight < 520, $"A three-phrase preview must keep the dialog compact (was {window.ActualHeight:0}).");
             Capture(window, outputDirectory, "import-pack-preview.png");
 
@@ -128,16 +120,17 @@ internal static class SettingsPackProbe
 
     private static void VerifyPackEditor(string outputDirectory)
     {
-        var vocabulary = new VocabularyEditor([], "normal", [Development]) { ShowAllPacks = true };
-        var item = vocabulary.VisiblePacks.Single();
+        var vocabulary = new VocabularyEditor([], [Development]);
+        var item = vocabulary.PackItems.Single();
         var window = new PackEditorWindow(item, vocabulary) { ShowInTaskbar = false };
         window.Show();
         try
         {
             Flush(window);
             Require(((ItemsControl)window.FindName("PhraseList")).Items.Count == 4, "The editor must list the pack's phrases.");
+            Require(window.FindName("ScopeBox") is null, "The pack editor asks for no language.");
+            Capture(window, outputDirectory, "pack-editor.png");
             ((TextBox)window.FindName("NameBox")).Text = "Development tools";
-            ((ComboBox)window.FindName("ScopeBox")).SelectedValue = "pl";
             var rows = (System.Collections.IList)((ItemsControl)window.FindName("PhraseList")).ItemsSource;
             ((VocabularyPhraseEditor)rows[1]!).Phrase = "Kubernetes";
             Flush(window);
@@ -170,7 +163,7 @@ internal static class SettingsPackProbe
         }
 
         var destination = Path.Combine(scratch, "export" + VocabularyPackCodec.Extension);
-        var window = new ExportPhrasesWindow("Your English phrases", ["MVVM", "private-codename", "Kubernetes"], "My English phrases")
+        var window = new ExportPhrasesWindow("Your phrases", ["MVVM", "private-codename", "Kubernetes"], "My phrases")
         {
             ShowInTaskbar = false,
             ChooseDestination = _ => destination

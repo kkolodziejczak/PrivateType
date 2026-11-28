@@ -37,11 +37,11 @@
       </ContextMenu>
     </Border.ContextMenu>
     <Grid>
-      <!-- At rest: the round microphone key. Hovered, a small card under it (or over it, where there is no room below) lists the shortcuts as keys. -->
+      <!-- At rest: the round microphone key. -->
       <StackPanel x:Name="RestLayer" HorizontalAlignment="Center">
         <Border x:Name="Pill" HorizontalAlignment="Center" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="27" Padding="5">
           <Border x:Name="IconTile" Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ColorKeycap}"
-                  BorderBrush="{DynamicResource ColorKeycapEdge}" BorderThickness="0,0,0,3" MouseEnter="EnterRestingKey" MouseLeave="LeaveRestingKey">
+                  BorderBrush="{DynamicResource ColorKeycapEdge}" BorderThickness="0,0,0,3">
             <Grid ClipToBounds="False">
               <Viewbox x:Name="MicrophoneMark" Width="24" Height="24">
                 <Grid Width="32" Height="32">
@@ -52,13 +52,6 @@
             </Grid>
           </Border>
         </Border>
-        <!-- Its own window, so opening it never moves or resizes the bubble under the pointer. -->
-        <Popup x:Name="BindingsPopup" PlacementTarget="{Binding ElementName=Pill}" AllowsTransparency="True" Focusable="False">
-          <Border x:Name="BindingsCard" Padding="10,8" CornerRadius="10" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1"
-                  IsHitTestVisible="False">
-            <StackPanel x:Name="BindingsList" />
-          </Border>
-        </Popup>
       </StackPanel>
       <!-- Active: one caption card. The words dominate; the state is a slim line over them, which is also the handle to drag the card by. -->
       <Border x:Name="Card" AutomationProperties.LiveSetting="Polite" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="12" Padding="12" Visibility="Collapsed">

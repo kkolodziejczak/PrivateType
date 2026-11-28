@@ -2,7 +2,7 @@ namespace PrivateType.Core;
 
 public sealed class DictationSessionCoordinator : IAsyncDisposable
 {
-    private readonly Func<string, DictationSession> createSession;
+    private readonly Func<DictationSession> createSession;
     private readonly object commandLock = new();
     private Task commands = Task.CompletedTask;
     private DictationSession? activeSession;
@@ -12,9 +12,8 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
     private long holdGeneration;
     private bool hotkeyHeld;
     private bool disposed;
-    private string heldLocale = RecognitionLocaleCatalog.Automatic;
 
-    public DictationSessionCoordinator(Func<string, DictationSession> createSession)
+    public DictationSessionCoordinator(Func<DictationSession> createSession)
     {
         this.createSession = createSession;
     }
@@ -29,13 +28,12 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         }
     }
 
-    public Task HoldAsync(string localeCode)
+    public Task HoldAsync()
     {
         lock (commandLock)
         {
             ThrowIfDisposed();
             hotkeyHeld = true;
-            heldLocale = localeCode;
             holdGeneration++;
             return EnqueueLocked(StartIfHeldAsync);
         }
@@ -115,7 +113,7 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         if (!hotkeyHeld || activeSession is not null || disposed)
             return;
 
-        var session = createSession(heldLocale);
+        var session = createSession();
         var sessionHoldGeneration = holdGeneration;
         session.Faulted += _ => QueueFaultCleanup(session, sessionHoldGeneration);
         lock (commandLock)

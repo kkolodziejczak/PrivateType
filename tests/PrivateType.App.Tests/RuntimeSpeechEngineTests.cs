@@ -19,4 +19,32 @@ public sealed class RuntimeSpeechEngineTests
         Assert.Equal(loaded.Bytes, downloaded.ExpectedBytes);
         Assert.Equal(loaded.Sha256, downloaded.Sha256, ignoreCase: true);
     }
+
+    [Fact]
+    public void Keeps_the_model_on_the_processor_when_the_processor_is_chosen()
+    {
+        var options = PrivateType.App.RuntimeSpeechEngine.Options(ModelDevices.Processor);
+
+        Assert.False(options.UseGpu);
+        Assert.Null(options.GpuNameContains);
+    }
+
+    // Naming the adapter makes the engine use it even when it is integrated graphics.
+    [Fact]
+    public void Asks_the_engine_for_the_chosen_graphics_card_by_name()
+    {
+        var options = PrivateType.App.RuntimeSpeechEngine.Options(ModelDevices.Adapter("Intel(R) Arc(TM) Graphics"));
+
+        Assert.True(options.UseGpu);
+        Assert.Equal("Intel(R) Arc(TM) Graphics", options.GpuNameContains);
+    }
+
+    [Fact]
+    public void Lets_the_engine_choose_the_graphics_card_when_set_to_automatic()
+    {
+        var options = PrivateType.App.RuntimeSpeechEngine.Options(ModelDevices.Automatic);
+
+        Assert.True(options.UseGpu);
+        Assert.Null(options.GpuNameContains);
+    }
 }

@@ -19,7 +19,7 @@ internal static class ImportProbe
             var release = Path.Combine(root, "PrivateType 1.3.0");
             new PortableSettingsStore(Path.Combine(release, "app", "data")).Save(PortableSettings.Default with
             {
-                Vocabulary = [new VocabularyEntry("WireGuard", VocabularyScopes.Shared)],
+                Vocabulary = [new VocabularyEntry("WireGuard")],
                 StartWithWindows = true
             });
             var empty = Path.Combine(root, "Photos");
@@ -28,7 +28,6 @@ internal static class ImportProbe
             VerifyPrompt(outputDirectory, release);
             VerifySettingsImport(outputDirectory, release, empty);
             VerifyNotice(outputDirectory);
-            VerifyActiveModelStaysProtected();
         }
         finally
         {
@@ -116,28 +115,7 @@ internal static class ImportProbe
         }
     }
 
-    private static void VerifyActiveModelStaysProtected()
-    {
-        var store = new ProbeModelStore(SpeechModelCatalog.NemotronId, SpeechModelCatalog.ParakeetId);
-        var window = new SettingsWindow(PortableSettings.Default with { SpeechModel = SpeechModelCatalog.ParakeetId },
-            [new MicrophoneOption("default", "System default microphone")], store, activeModelId: SpeechModelCatalog.NemotronId) { ShowInTaskbar = false, ShowActivated = false };
-        window.Show();
-        try
-        {
-            Flush(window);
-            var active = window.Models.Rows.Single(row => row.Model.Id == SpeechModelCatalog.NemotronId);
-            var imported = window.Models.Rows.Single(row => row.Model.Id == SpeechModelCatalog.ParakeetId);
-            Require(!active.CanDelete && imported.StatusText == "Selected — used after you save",
-                "While reviewing imported settings, the model in use must stay protected and the imported one waits for Save.");
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    private static SettingsWindow Create(string? notice) =>
-        new(PortableSettings.Default, [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty, notice: notice) { ShowInTaskbar = false };
+    private static SettingsWindow Create(string? notice) => ProbeSettings.Window(PortableSettings.Default, notice: notice);
 
     private static void Click(Window window, Button button)
     {

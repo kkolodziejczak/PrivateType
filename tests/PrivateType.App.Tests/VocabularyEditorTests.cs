@@ -7,21 +7,9 @@ namespace PrivateType.App.Tests;
 public sealed class VocabularyEditorTests
 {
     [Fact]
-    public void Changing_scope_filters_rows_without_dropping_other_scopes()
+    public void New_rows_are_listed_and_blank_rows_are_not_saved()
     {
-        var editor = new VocabularyEditor([new("Shared term", "shared"), new("Polski termin", "pl"), new("English term", "en")], "normal");
-
-        Assert.Equal(["Shared term"], editor.Visible.Select(row => row.Phrase));
-        editor.Scope = "pl";
-        Assert.Equal(["Polski termin"], editor.Visible.Select(row => row.Phrase));
-        Assert.Equal(3, editor.Entries.Count);
-        Assert.Contains("Polish", editor.ScopeHint);
-    }
-
-    [Fact]
-    public void New_rows_join_the_visible_scope_and_blank_rows_are_not_saved()
-    {
-        var editor = new VocabularyEditor([], "normal") { Scope = "en" };
+        var editor = new VocabularyEditor([]);
         Assert.True(editor.IsEmpty);
 
         var typed = editor.Add();
@@ -29,50 +17,49 @@ public sealed class VocabularyEditorTests
         editor.Add();
 
         Assert.False(editor.IsEmpty);
-        Assert.Equal([new VocabularyEntry("Kubernetes", "en")], editor.Entries);
-        Assert.Equal("English dictation uses 1 of 200 phrases. 1 of 1,000 stored.", editor.BudgetText);
+        Assert.Equal(2, editor.Rows.Count);
+        Assert.Equal([new VocabularyEntry("Kubernetes")], editor.Entries);
+        Assert.Equal("1 of 1,000 phrases stored.", editor.StoredText);
     }
 
     [Fact]
     public void Removing_a_row_only_affects_that_row()
     {
-        var editor = new VocabularyEditor([new("Keep", "shared"), new("Drop", "shared")], "strong");
+        var editor = new VocabularyEditor([new("Keep"), new("Drop")]);
 
-        editor.Remove(editor.Visible.Single(row => row.Phrase == "Drop"));
+        editor.Remove(editor.Rows.Single(row => row.Phrase == "Drop"));
 
-        Assert.Equal([new VocabularyEntry("Keep", "shared")], editor.Entries);
-        Assert.Equal("strong", editor.Strength);
+        Assert.Equal([new VocabularyEntry("Keep")], editor.Entries);
+        Assert.True(editor.HasPhrases);
+        Assert.Equal(["Keep"], editor.Phrases);
     }
 
     [Fact]
-    public void Lists_packs_for_the_selected_language_unless_showing_all()
+    public void Lists_every_pack_by_name_with_its_phrase_count()
     {
-        var editor = new VocabularyEditor([], "normal", [new("Dev", "en", true, ["Kubernetes"]), new("Names", "shared", false, ["PrivateType"])]);
+        var editor = new VocabularyEditor([], [new("Names", false, ["PrivateType"]), new("Dev", true, ["Kubernetes", "Nginx"])]);
 
-        Assert.Equal(["Names"], editor.VisiblePacks.Select(pack => pack.Name));
-        editor.Scope = "en";
-        Assert.Equal(["Dev"], editor.VisiblePacks.Select(pack => pack.Name));
-        editor.ShowAllPacks = true;
-        Assert.Equal(["Dev", "Names"], editor.VisiblePacks.Select(pack => pack.Name));
-        Assert.Equal("English · 1 phrase", editor.VisiblePacks[0].Summary);
+        Assert.Equal(["Dev", "Names"], editor.PackItems.Select(pack => pack.Name));
+        Assert.Equal(["2 phrases", "1 phrase"], editor.PackItems.Select(pack => pack.Summary));
+        Assert.False(editor.HasNoPacks);
     }
 
     [Fact]
-    public void Enabling_a_pack_updates_the_budget_line()
+    public void Counts_every_stored_phrase_including_disabled_packs()
     {
-        var editor = new VocabularyEditor([new("MVVM", "shared")], "normal", [new("Names", "shared", false, ["PrivateType", "Nemotron"])]);
-        Assert.StartsWith("Automatic dictation uses 1 of 200", editor.BudgetText);
+        var editor = new VocabularyEditor([new("MVVM")], [new("Names", false, ["PrivateType", "Parakeet"])]);
+        Assert.Equal("3 of 1,000 phrases stored.", editor.StoredText);
 
-        editor.VisiblePacks.Single().IsEnabled = true;
+        editor.PackItems.Single().IsEnabled = true;
 
-        Assert.StartsWith("Automatic dictation uses 3 of 200", editor.BudgetText);
+        Assert.Equal("3 of 1,000 phrases stored.", editor.StoredText);
         Assert.True(editor.Packs.Single().IsEnabled);
     }
 
     [Fact]
     public void Suggests_unique_names_from_file_names()
     {
-        var editor = new VocabularyEditor([], "normal", [new("Software development", "en", true, ["a"])]);
+        var editor = new VocabularyEditor([], [new("Software development", true, ["a"])]);
 
         Assert.Equal("Software development", VocabularyEditor.NameFromFile(@"C:\packs\software-development.privatetype-vocabulary.json"));
         Assert.Equal("Product names", VocabularyEditor.NameFromFile("product_names.json"));
@@ -81,28 +68,39 @@ public sealed class VocabularyEditorTests
     }
 
     [Fact]
-    public void Rejects_adding_a_pack_that_overflows_a_language_budget_and_names_it()
+    public void Rejects_adding_a_pack_beyond_the_stored_phrase_limit()
     {
-        var english = Enumerable.Range(0, 150).Select(index => $"en {index}").ToArray();
-        var editor = new VocabularyEditor([], "normal", [new("English", "en", true, english)]);
+        var stored = Enumerable.Range(0, 990).Select(index => $"phrase {index}").ToArray();
+        var editor = new VocabularyEditor([], [new("Large", false, stored)]);
 
-        var error = editor.ValidateAdding(new("More", "en", true, Enumerable.Range(0, 60).Select(index => $"more {index}").ToArray()));
-
-        Assert.NotNull(error);
-        Assert.Contains("English", error);
-        Assert.Null(editor.ValidateAdding(new("Off", "en", false, ["x"])));
+        Assert.NotNull(editor.ValidateAdding(new("More", false, Enumerable.Range(0, 11).Select(index => $"more {index}").ToArray())));
+        Assert.Null(editor.ValidateAdding(new("Fits", false, Enumerable.Range(0, 10).Select(index => $"fits {index}").ToArray())));
     }
 
     [Fact]
     public void Pack_edits_and_removal_change_only_the_local_copy()
     {
-        var editor = new VocabularyEditor([], "normal", [new("Dev", "en", true, ["Kubernetes"])]) { ShowAllPacks = true };
-        var item = editor.VisiblePacks.Single();
+        var editor = new VocabularyEditor([], [new("Dev", true, ["Kubernetes"])]);
+        var item = editor.PackItems.Single();
 
-        editor.ReplacePack(item, new("Development", "pl", true, ["Kubernetes", "Nginx"]));
-        Assert.Equal(("Development", "pl", 2), (editor.Packs.Single().Name, editor.Packs.Single().Scope, editor.Packs.Single().Phrases.Count));
+        editor.ReplacePack(item, new("Development", true, ["Kubernetes", "Nginx"]));
+        Assert.Equal(("Development", 2), (editor.Packs.Single().Name, editor.Packs.Single().Phrases.Count));
 
         editor.RemovePack(item);
         Assert.Empty(editor.Packs);
+        Assert.True(editor.HasNoPacks);
+    }
+
+    [Fact]
+    public void Keeps_corrections_and_drops_blank_correction_rows()
+    {
+        var editor = new VocabularyEditor([], corrections: [new("three d", "3D")]);
+        var added = editor.AddCorrection();
+        editor.AddCorrection();
+        added.Heard = "fusion";
+        added.Phrase = " Fusion 360 ";
+
+        Assert.Equal([new VocabularyCorrection("three d", "3D"), new VocabularyCorrection("fusion", "Fusion 360")], editor.Corrections);
+        Assert.True(editor.HasCorrections);
     }
 }

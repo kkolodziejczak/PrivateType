@@ -14,10 +14,8 @@ public sealed class CreditsTests
         Assert.Equal(
             new Dictionary<string, string>
             {
-                ["NeMo-Speech.cpp"] = "Apache-2.0",
                 ["ParakeetRuntime.Net"] = "MIT",
                 ["System.IO.Abstractions"] = "MIT",
-                ["Vulkan loader"] = "MIT and Apache-2.0",
                 ["NAudio"] = "MIT",
                 [".NET runtime"] = ".NET Library License",
                 ["Kokoro-82M"] = "Apache-2.0"
@@ -27,20 +25,17 @@ public sealed class CreditsTests
     }
 
     [Fact]
-    public void Names_the_engines_bundled_libraries_so_none_reads_as_Apache_licensed()
+    public void Says_the_engine_is_a_port_of_NVIDIAs_code_without_shipping_it()
     {
-        var engine = Credits.Declared.Components.Single(component => component.Name == "NeMo-Speech.cpp");
+        var engine = Credits.Declared.Components.Single(component => component.Name == "ParakeetRuntime.Net");
 
-        Assert.Contains("ggml", engine.Includes);
-        Assert.Contains("under their own licenses", engine.Includes);
+        Assert.Contains("C# port of parts of NVIDIA's NeMo-Speech.cpp (Apache-2.0)", engine.Includes);
     }
 
     [Fact]
-    public void States_the_separately_downloaded_models_with_the_terms_the_model_catalog_links()
+    public void States_the_separately_downloaded_model_with_the_terms_the_model_catalog_links()
     {
-        Assert.Equal(
-            $"{SpeechModelCatalog.Parakeet.LicenseName} (Parakeet) and {SpeechModelCatalog.Nemotron.LicenseName} (Nemotron)",
-            Credits.Declared.ModelTerms);
+        Assert.Equal($"{SpeechModelCatalog.Parakeet.LicenseName} (Parakeet)", Credits.Declared.ModelTerms);
     }
 
     [Fact]

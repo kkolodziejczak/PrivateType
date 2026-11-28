@@ -27,7 +27,7 @@ public sealed class ReadySoundSettingsTests : IDisposable
 
         Assert.Null(result.Warning);
         Assert.Equal("wavein:test-device", result.Settings.MicrophoneId);
-        Assert.Equal(65, Assert.Single(result.Settings.Shortcuts).VirtualKey);
+        Assert.Equal(65, result.Settings.DictationKey);
         Assert.Equal(0.42, result.Settings.PanelLeftFraction);
         Assert.Equal(0.31, result.Settings.PanelTopFraction);
         Assert.Equal("test-display", result.Settings.PanelDisplayDeviceName);

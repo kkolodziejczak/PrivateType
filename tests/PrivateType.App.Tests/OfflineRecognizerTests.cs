@@ -1,4 +1,3 @@
-using System.Text;
 using PrivateType.App;
 using PrivateType.Core;
 using Xunit;
@@ -19,7 +18,7 @@ public sealed class OfflineRecognizerTests
     {
         var engine = new FakeEngine(_ => "Hello from the runtime.");
         await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync);
-        await recognizer.StartAsync(RecognitionRequest.WithoutVocabulary("en-US"), CancellationToken.None);
+        await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
         for (var frame = 0; frame < 3; frame++)
@@ -97,7 +96,7 @@ public sealed class OfflineRecognizerTests
             // For example the model file, which the engine rereads after losing the graphics card.
             throw new IOException("The model file is in use.");
         }, TimeSpan.FromMilliseconds(10));
-        await recognizer.StartAsync(RecognitionRequest.WithoutVocabulary("pl-PL"), CancellationToken.None);
+        await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
         await recognizer.PushPcmAsync(new byte[32_000], CancellationToken.None);
@@ -121,7 +120,7 @@ public sealed class OfflineRecognizerTests
             await previewMayFinish.Task;
             return "Late preview.";
         }, TimeSpan.FromMilliseconds(10));
-        await recognizer.StartAsync(RecognitionRequest.WithoutVocabulary("pl-PL"), CancellationToken.None);
+        await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
         await recognizer.PushPcmAsync(new byte[32_000], CancellationToken.None);
@@ -143,7 +142,7 @@ public sealed class OfflineRecognizerTests
     {
         var engine = new FakeEngine();
         await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(20));
-        await recognizer.StartAsync(RecognitionRequest.WithoutVocabulary("pl-PL"), CancellationToken.None);
+        await recognizer.StartAsync(CancellationToken.None);
         var received = new List<TranscriptUpdate>();
         var twoPreviews = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reader = Task.Run(async () =>
@@ -178,7 +177,7 @@ public sealed class OfflineRecognizerTests
     {
         var engine = new FakeEngine();
         await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(10));
-        await recognizer.StartAsync(RecognitionRequest.WithoutVocabulary("pl-PL"), CancellationToken.None);
+        await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
         await recognizer.PushPcmAsync(new byte[15998], CancellationToken.None);
@@ -190,32 +189,11 @@ public sealed class OfflineRecognizerTests
         Assert.Equal(1, engine.Count);
     }
 
+    // The preview is always on, and one still running on the engine's single worker delays the final pass.
     [Fact]
-    public void Gives_offline_models_longer_to_finish_after_release()
+    public void Gives_a_dictation_time_to_finish_a_running_preview_and_the_final_pass_after_release()
     {
-        Assert.Equal(TimeSpan.FromSeconds(15), DictationApplication.FinalizationTimeout(SpeechModelCatalog.Nemotron, offlinePreview: true));
-        Assert.Equal(TimeSpan.FromSeconds(60), DictationApplication.FinalizationTimeout(SpeechModelCatalog.Parakeet, offlinePreview: false));
-        // A preview still running on the engine's single worker delays the final pass.
-        Assert.Equal(TimeSpan.FromSeconds(120), DictationApplication.FinalizationTimeout(SpeechModelCatalog.Parakeet, offlinePreview: true));
-    }
-
-    [Fact]
-    public void Warms_up_the_server_engine_with_one_second_of_16_kHz_mono_PCM16_silence()
-    {
-        var wav = EngineHost.SilentWav(32_000);
-
-        Assert.Equal(44 + 32_000, wav.Length);
-        Assert.Equal("RIFF", Encoding.ASCII.GetString(wav, 0, 4));
-        Assert.Equal(36 + 32_000, BitConverter.ToInt32(wav, 4));
-        Assert.Equal("WAVEfmt ", Encoding.ASCII.GetString(wav, 8, 8));
-        Assert.Equal(1, BitConverter.ToInt16(wav, 20));
-        Assert.Equal(1, BitConverter.ToInt16(wav, 22));
-        Assert.Equal(16000, BitConverter.ToInt32(wav, 24));
-        Assert.Equal(32000, BitConverter.ToInt32(wav, 28));
-        Assert.Equal(16, BitConverter.ToInt16(wav, 34));
-        Assert.Equal("data", Encoding.ASCII.GetString(wav, 36, 4));
-        Assert.Equal(32_000, BitConverter.ToInt32(wav, 40));
-        Assert.All(wav[44..], sample => Assert.Equal(0, sample));
+        Assert.Equal(TimeSpan.FromSeconds(120), DictationApplication.FinalizationTimeout);
     }
 
     // 100 ms of a square wave at the given amplitude.

@@ -50,7 +50,7 @@ public sealed class TranscriptionTimeForecastTests
             var capture = new FakeCapture();
             var recognizer = new FakeRecognizer { CompletionDelay = TimeSpan.FromSeconds(spokenSeconds * secondsPerSpokenSecond) };
             await using var session = new DictationSession(capture, recognizer, new ForegroundTargetGuard(new FakeForegroundTarget(TargetEligibility.Eligible)),
-                new FakeInjector(), new RecognitionRequest("en-US", [], VocabularyStrengths.Normal), TimeSpan.FromSeconds(10));
+                new FakeInjector(), TimeSpan.FromSeconds(10));
             session.FinalizingCompleted += forecast.Learn;
 
             await session.StartAsync();

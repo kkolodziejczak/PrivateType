@@ -11,7 +11,6 @@ public sealed class DictationSession : IAsyncDisposable
     private readonly IStreamingRecognizer recognizer;
     private readonly ForegroundTargetGuard targetGuard;
     private readonly ITextInjector injector;
-    private readonly RecognitionRequest request;
     private readonly IDictationDiagnostics diagnostics;
     private readonly TimeSpan finalizationTimeout;
     private readonly Func<string, string>? correctText;
@@ -43,7 +42,6 @@ public sealed class DictationSession : IAsyncDisposable
         IStreamingRecognizer recognizer,
         ForegroundTargetGuard targetGuard,
         ITextInjector injector,
-        RecognitionRequest request,
         TimeSpan? finalizationTimeout = null,
         IDictationDiagnostics? diagnostics = null,
         Func<string, string>? correctText = null,
@@ -55,7 +53,6 @@ public sealed class DictationSession : IAsyncDisposable
         this.recognizer = recognizer;
         this.targetGuard = targetGuard;
         this.injector = injector;
-        this.request = request;
         this.finalizationTimeout = finalizationTimeout ?? DefaultFinalizationTimeout;
         this.diagnostics = diagnostics ?? NullDictationDiagnostics.Instance;
     }
@@ -92,14 +89,14 @@ public sealed class DictationSession : IAsyncDisposable
             throw new InvalidOperationException("A dictation session can be started only once.");
 
         started = true;
-        Diagnose("session.started", ("locale", request.LocaleCode), ("vocabularyPhrases", request.Phrases.Count));
+        Diagnose("session.started");
         targetGuard.Capture();
         capture.PcmAvailable += QueuePcmAsync;
         capture.Faulted += ReportFailure;
 
         try
         {
-            await recognizer.StartAsync(request, cancellationToken);
+            await recognizer.StartAsync(cancellationToken);
             pcmPump = PumpPcmAsync();
             updatePump = PumpUpdatesAsync();
             phase = "capture.start";
@@ -195,7 +192,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         finally
         {
-            Finalized?.Invoke(new FinalizedDictation(text, request.LocaleCode) { Inserted = inserted });
+            Finalized?.Invoke(new FinalizedDictation(text) { Inserted = inserted });
         }
     }
 

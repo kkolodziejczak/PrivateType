@@ -2,7 +2,7 @@ namespace PrivateType.Core;
 
 // A taught rewrite: when a dictation contains Heard, write Phrase instead. Heard is what the
 // model produced, which the user chose to keep through Teach or Settings.
-public sealed record VocabularyCorrection(string Heard, string Phrase, string Scope);
+public sealed record VocabularyCorrection(string Heard, string Phrase);
 
 public static class VocabularyCorrectionRules
 {
@@ -19,11 +19,11 @@ public static class VocabularyCorrectionRules
         if (corrections.Count > MaximumCorrections)
             return $"PrivateType can keep at most {MaximumCorrections} corrections.";
 
-        var seen = new HashSet<(string Scope, string Key)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var correction in corrections)
         {
-            if (correction is null || !VocabularyScopes.IsSupported(correction.Scope))
-                return "A correction has an unsupported language.";
+            if (correction is null)
+                return "A correction is empty.";
             if (VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Heard ?? string.Empty)) is { } heardError)
                 return $"Heard wording: {heardError}";
             if (VocabularyRules.ValidatePhrase(VocabularyRules.Normalize(correction.Phrase ?? string.Empty)) is { } phraseError)
@@ -32,8 +32,8 @@ public static class VocabularyCorrectionRules
             var key = Key(correction.Heard!);
             if (key.Length == 0)
                 return "Heard wording needs at least one letter or digit.";
-            if (!seen.Add((correction.Scope, key)))
-                return $"The same heard wording appears twice in {VocabularyScopes.Get(correction.Scope).DisplayName}.";
+            if (!seen.Add(key))
+                return "The same heard wording appears twice.";
         }
 
         return null;
@@ -55,14 +55,14 @@ public static class VocabularyCorrectionRules
         return kept;
     }
 
-    // A newly taught wording replaces an older rule for the same wording and language.
+    // A newly taught wording replaces an older rule for the same wording.
     public static IReadOnlyList<VocabularyCorrection> Merge(IReadOnlyList<VocabularyCorrection> existing, IEnumerable<VocabularyCorrection> taught)
     {
         var merged = existing.ToList();
         foreach (var correction in taught)
         {
             var key = Key(correction.Heard);
-            merged.RemoveAll(item => item.Scope == correction.Scope && Key(item.Heard) == key);
+            merged.RemoveAll(item => Key(item.Heard) == key);
             merged.Add(correction);
         }
 
@@ -283,19 +283,15 @@ public sealed class TranscriptCorrector
     public static TranscriptCorrector Create(
         IReadOnlyList<VocabularyEntry> entries,
         IReadOnlyList<VocabularyPack> packs,
-        IReadOnlyList<VocabularyCorrection> corrections,
-        string localeCode)
+        IReadOnlyList<VocabularyCorrection> corrections)
     {
-        var baseLanguage = RecognitionLocaleCatalog.Get(localeCode).BaseLanguageCode;
-        bool Applies(string scope) => scope == VocabularyScopes.Shared || (baseLanguage is not null && scope == baseLanguage);
-
         var corrector = new TranscriptCorrector();
-        var phrases = entries.Where(entry => Applies(entry.Scope)).Select(entry => (entry.Phrase, entry.Scope))
-            .Concat(packs.Where(pack => pack.IsEnabled && Applies(pack.Scope)).SelectMany(pack => pack.Phrases.Select(phrase => (Phrase: phrase, pack.Scope))));
-        foreach (var (raw, scope) in phrases)
+        var phrases = entries.Select(entry => entry.Phrase)
+            .Concat(packs.Where(pack => pack.IsEnabled).SelectMany(pack => pack.Phrases));
+        foreach (var raw in phrases)
         {
             var phrase = VocabularyRules.Normalize(raw);
-            var variants = SpokenForms.Variants(phrase, SpokenLanguages(scope));
+            var variants = SpokenForms.Variants(phrase, SpokenLanguages);
             if (variants[0].Length > 0 && ChangesCaseOnlySafely(phrase, variants[0]))
                 corrector.Add(new Rule(variants[0], phrase, Taught: false));
             // A single spoken word ("de", "three") is too common to rewrite on its own.
@@ -303,7 +299,7 @@ public sealed class TranscriptCorrector
                 corrector.Add(new Rule(variant, phrase, Taught: false));
         }
 
-        foreach (var correction in corrections.Where(correction => Applies(correction.Scope)))
+        foreach (var correction in corrections)
         {
             var words = MatchText.Tokens(VocabularyRules.Normalize(correction.Heard)).Select(token => token.Key).ToArray();
             if (words.Length > 0)
@@ -383,8 +379,7 @@ public sealed class TranscriptCorrector
 
     // Number and letter words exist for English and Polish only. Both are used, because English
     // terms are often read aloud inside Polish dictation and the other way round.
-    private static IReadOnlyCollection<string> SpokenLanguages(string scope) =>
-        scope is VocabularyScopes.Shared or "en" or "pl" ? ["en", "pl"] : [];
+    private static readonly IReadOnlyCollection<string> SpokenLanguages = ["en", "pl"];
 
     // Fixing only capitalization is safe for several words or unusual casing ("visual studio",
     // "postgresql"), but a lone ordinary word may just be that word, so it is left alone.

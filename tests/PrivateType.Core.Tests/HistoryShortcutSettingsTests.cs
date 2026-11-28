@@ -32,7 +32,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [InlineData(false, true, false, true, KeyF9)]
     public void Accepts_win_or_two_modifiers(bool control, bool shift, bool alt, bool windows, int key)
     {
-        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(control, shift, alt, windows, key), ShortcutBinding.Defaults));
+        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(control, shift, alt, windows, key), DictationKeys.Default));
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [InlineData(false, true, false, false)]
     public void Refuses_a_single_modifier_that_would_block_typing_or_pasting(bool control, bool shift, bool alt, bool windows)
     {
-        var error = HistoryShortcutRules.Validate(new KeyChord(control, shift, alt, windows, KeyV), ShortcutBinding.Defaults);
+        var error = HistoryShortcutRules.Validate(new KeyChord(control, shift, alt, windows, KeyV), DictationKeys.Default);
 
         Assert.Equal("Use Win, or two of Ctrl, Alt, and Shift, so the recent dictations shortcut doesn't block typing or pasting.", error);
     }
@@ -51,7 +51,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [InlineData(true)]
     public void Refuses_ctrl_alt_because_it_is_altgr(bool shift)
     {
-        var error = HistoryShortcutRules.Validate(new KeyChord(Control: true, Shift: shift, Alt: true, Windows: false, KeyH), ShortcutBinding.Defaults);
+        var error = HistoryShortcutRules.Validate(new KeyChord(Control: true, Shift: shift, Alt: true, Windows: false, KeyH), DictationKeys.Default);
 
         Assert.Equal("Ctrl+Alt is AltGr on many keyboards and types letters such as ą. Choose another recent dictations shortcut.", error);
     }
@@ -59,23 +59,23 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [Fact]
     public void Refuses_a_key_that_is_not_a_letter_number_or_function_key()
     {
-        var error = HistoryShortcutRules.Validate(new KeyChord(false, true, false, true, 0x20), ShortcutBinding.Defaults);
+        var error = HistoryShortcutRules.Validate(new KeyChord(false, true, false, true, 0x20), DictationKeys.Default);
 
         Assert.Equal("Use a letter, number, or function key for the recent dictations shortcut.", error);
     }
 
     [Fact]
-    public void Refuses_the_exact_combination_of_a_dictation_shortcut()
+    public void Refuses_the_exact_combination_of_the_dictation_shortcut()
     {
-        var error = HistoryShortcutRules.Validate(new KeyChord(true, true, false, false, KeyR), ShortcutBinding.Defaults);
+        var error = HistoryShortcutRules.Validate(new KeyChord(true, true, false, false, KeyR), DictationKeys.Default);
 
-        Assert.Equal("Ctrl+Shift+R is already a dictation shortcut.", error);
+        Assert.Equal("Ctrl+Shift+R is already the dictation shortcut.", error);
     }
 
     [Fact]
     public void Allows_the_dictation_key_with_extra_modifiers_because_only_exact_matches_open_the_list()
     {
-        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(true, true, false, true, KeyR), ShortcutBinding.Defaults));
+        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(true, true, false, true, KeyR), DictationKeys.Default));
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
         var settings = PortableSettings.Default with
         {
             HistoryShortcut = new KeyChord(true, true, false, false, KeyH),
-            Shortcuts = [new ShortcutBinding(RecognitionLocaleCatalog.English, KeyH)]
+            DictationKey = KeyH
         };
 
-        Assert.Equal("Ctrl+Shift+H is already a dictation shortcut.", PortableSettingsValidator.Validate(settings));
+        Assert.Equal("Ctrl+Shift+H is already the dictation shortcut.", PortableSettingsValidator.Validate(settings));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [Fact]
     public void Settings_saved_before_the_shortcut_existed_use_the_default()
     {
-        var result = Load("""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }] }""");
+        var result = Load("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82 }""");
 
         Assert.Null(result.Warning);
         Assert.Equal(KeyChord.DefaultHistory, result.Settings.HistoryShortcut);
@@ -114,7 +114,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [Fact]
     public void A_damaged_shortcut_is_reset_alone()
     {
-        var result = Load("""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "HistoryShortcut": { "Control": true, "VirtualKey": 86 }, "ReadySoundVolume": 40 }""");
+        var result = Load("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82, "HistoryShortcut": { "Control": true, "VirtualKey": 86 }, "ReadySoundVolume": 40 }""");
 
         Assert.Equal(KeyChord.DefaultHistory, result.Settings.HistoryShortcut);
         Assert.Equal(40, result.Settings.ReadySoundVolume);
@@ -127,7 +127,7 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [InlineData("[1, 2]")]
     public void A_shortcut_of_the_wrong_shape_is_reset_alone(string shortcut)
     {
-        var result = Load($$"""{ "SchemaVersion": 2, "MicrophoneId": "wasapi:test", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "HistoryShortcut": {{shortcut}}, "ReadySoundVolume": 40 }""");
+        var result = Load($$"""{ "SchemaVersion": 3, "MicrophoneId": "wasapi:test", "DictationKey": 82, "HistoryShortcut": {{shortcut}}, "ReadySoundVolume": 40 }""");
 
         Assert.Equal(KeyChord.DefaultHistory, result.Settings.HistoryShortcut);
         Assert.Equal("wasapi:test", result.Settings.MicrophoneId);

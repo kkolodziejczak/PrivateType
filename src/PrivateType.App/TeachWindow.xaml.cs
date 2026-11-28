@@ -53,16 +53,16 @@ public sealed class TeachFixRow
     internal const string ReadyState = "Ready to save";
     internal const string EditingState = "Being edited";
 
-    public TeachFixRow(TeachFix fix) : this(fix.Entry.Phrase, fix.Heard, fix.Entry.Scope, state: null) => Fix = fix;
+    public TeachFixRow(TeachFix fix) : this(fix.Entry.Phrase, fix.Heard, state: null) => Fix = fix;
 
-    private TeachFixRow(string phrase, string heard, string scope, string? state)
+    private TeachFixRow(string phrase, string heard, string? state)
     {
         Phrase = phrase;
-        Detail = $"Replaces “{heard}” · {VocabularyScopes.Get(scope).DisplayName}";
+        Detail = $"Replaces “{heard}”";
         DraftState = state;
     }
 
-    internal static TeachFixRow Draft(string phrase, string heard, string scope, bool ready) => new(phrase, heard, scope, ready ? ReadyState : EditingState);
+    internal static TeachFixRow Draft(string phrase, string heard, bool ready) => new(phrase, heard, ready ? ReadyState : EditingState);
 
     public TeachFix? Fix { get; }
     public string Phrase { get; }
@@ -85,7 +85,6 @@ public partial class TeachWindow : Window
     private readonly ObservableCollection<TeachFixRow> fixRows = [];
     private readonly Func<TaughtTerms, string?> save;
     private string lastPrefill = string.Empty;
-    private string? savedScope;
 
     public TeachWindow(FinalizedDictation dictation, Func<TaughtTerms, string?> save)
     {
@@ -96,33 +95,22 @@ public partial class TeachWindow : Window
         words = spans.Select((span, index) => new TeachWord(index, sentence.Substring(span.Start, span.Length))).ToArray();
         WordList.ItemsSource = words;
         FixList.ItemsSource = fixRows;
-        ScopeBox.ItemsSource = VocabularyScopes.All;
-        ScopeBox.SelectedValue = SuggestedScope(dictation.LocaleCode);
         UpdateState();
     }
 
-    // Automatic has no base language, so it suggests Shared.
-    internal static string SuggestedScope(string localeCode) =>
-        RecognitionLocaleCatalog.Get(localeCode).BaseLanguageCode ?? VocabularyScopes.Shared;
-
-    // "Saved 2 fixes to Polish and Shared across languages."
     // "Future dictations use it." for one saved fix, "use them" for several.
     internal static string SavedNote(int count) =>
         $"Future dictations use {(count == 1 ? "it" : "them")}. You can review or edit {(count == 1 ? "it" : "them")} on the Vocabulary page in Settings.";
 
-    internal static string SavedSummary(IReadOnlyList<VocabularyEntry> entries)
-    {
-        var scopes = entries.Select(entry => entry.Scope).Distinct().Select(scope => VocabularyScopes.Get(scope).DisplayName).ToArray();
-        var names = scopes.Length == 1 ? scopes[0] : $"{string.Join(", ", scopes[..^1])} and {scopes[^1]}";
-        return $"Saved {entries.Count} {(entries.Count == 1 ? "fix" : "fixes")} to {names}.";
-    }
+    // "Saved 2 fixes."
+    internal static string SavedSummary(int count) => $"Saved {count} {(count == 1 ? "fix" : "fixes")}.";
 
     internal IReadOnlyList<TeachWord> Words => words;
 
     internal IReadOnlyList<TeachFix> Fixes => fixes.Fixes;
 
-    // Set when the user asks to see the saved terms; the owner opens that vocabulary language.
-    public string? VocabularyScopeToOpen { get; private set; }
+    // Set when the user asks to see the saved terms; the owner then opens the Vocabulary page.
+    public bool OpensVocabularyAfterClose { get; private set; }
 
     internal void ActivateWord(int index)
     {
@@ -205,12 +193,6 @@ public partial class TeachWindow : Window
             UpdateState();
     }
 
-    private void ScopeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (SaveButton is not null)
-            UpdateState();
-    }
-
     private bool SelectionOverlapsFix => selection.Range is { } range && fixes.Overlaps(range.First, range.Last);
 
     private bool CanAddCurrent
@@ -218,7 +200,7 @@ public partial class TeachWindow : Window
         get
         {
             var desired = VocabularyRules.Normalize(DesiredBox.Text);
-            return selection.Range is not null && !SelectionOverlapsFix && ScopeBox.SelectedValue is string
+            return selection.Range is not null && !SelectionOverlapsFix
                 && desired.Length > 0 && VocabularyRules.ValidatePhrase(desired) is null;
         }
     }
@@ -242,18 +224,18 @@ public partial class TeachWindow : Window
     private void ShowFixRows(bool draftReady)
     {
         fixRows.Clear();
-        if (selection.Range is not null && ScopeBox.SelectedValue is string scope)
-            fixRows.Add(TeachFixRow.Draft(VocabularyRules.Normalize(DesiredBox.Text), HeardText(), scope, draftReady));
+        if (selection.Range is not null)
+            fixRows.Add(TeachFixRow.Draft(VocabularyRules.Normalize(DesiredBox.Text), HeardText(), draftReady));
         foreach (var fix in fixes.Fixes)
             fixRows.Add(new TeachFixRow(fix));
     }
 
     private void AddCurrentFix()
     {
-        if (!CanAddCurrent || selection.Range is not { } range || ScopeBox.SelectedValue is not string scope)
+        if (!CanAddCurrent || selection.Range is not { } range)
             return;
 
-        var fix = new TeachFix(range.First, range.Last, new VocabularyEntry(VocabularyRules.Normalize(DesiredBox.Text), scope), HeardText());
+        var fix = new TeachFix(range.First, range.Last, new VocabularyEntry(VocabularyRules.Normalize(DesiredBox.Text)), HeardText());
         if (!fixes.TryAdd(fix))
             return;
 
@@ -300,14 +282,13 @@ public partial class TeachWindow : Window
             return;
         }
 
-        ShowSaved(taught.Entries);
+        ShowSaved(taught.Entries.Count);
     }
 
-    private void ShowSaved(IReadOnlyList<VocabularyEntry> entries)
+    private void ShowSaved(int count)
     {
-        savedScope = entries[0].Scope;
-        SavedText.Text = SavedSummary(entries);
-        SavedNoteText.Text = SavedNote(entries.Count);
+        SavedText.Text = SavedSummary(count);
+        SavedNoteText.Text = SavedNote(count);
         EditPanel.Visibility = Visibility.Collapsed;
         SavedPanel.Visibility = Visibility.Visible;
         SaveButton.IsDefault = false;
@@ -317,7 +298,7 @@ public partial class TeachWindow : Window
 
     private void OpenVocabulary(object sender, RoutedEventArgs e)
     {
-        VocabularyScopeToOpen = savedScope;
+        OpensVocabularyAfterClose = true;
         DialogResult = true;
     }
 

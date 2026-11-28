@@ -53,25 +53,6 @@
             <TextBox x:Name="NameBox" Grid.Column="1" Height="30" FontSize="13" MaxLength="80" AutomationProperties.Name="Pack name" />
           </Grid>
         </Border>
-        <Border Style="{StaticResource TableRow}">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="96" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Style="{StaticResource RowLabel}" Text="Language" />
-            <Border Grid.Column="1" Style="{StaticResource FieldFrame}">
-              <ComboBox x:Name="ScopeBox" Margin="-1" SelectedValuePath="Code"
-                        IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName" MaxDropDownHeight="320" AutomationProperties.Name="Pack language">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding DisplayName}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </Border>
-          </Grid>
-        </Border>
 
         <TextBlock Style="{StaticResource GroupLabel}" Margin="0,18,0,8" Text="PHRASES" />
         <!-- Each phrase is a real text field, so it keeps its box; the remove key sits beside it, its face (above its 2 px edge) centred on the field. -->

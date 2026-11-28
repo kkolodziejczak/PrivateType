@@ -74,11 +74,11 @@ internal sealed class FakeRecognizer : IStreamingRecognizer
     public Exception? StartFailure { get; set; }
     private int activePushes;
 
-    public RecognitionRequest? StartedRequest { get; private set; }
+    public bool Started { get; private set; }
 
-    public Task StartAsync(RecognitionRequest request, CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken)
     {
-        StartedRequest = request;
+        Started = true;
         if (StartFailure is not null)
             throw StartFailure;
         return Task.CompletedTask;

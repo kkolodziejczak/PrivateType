@@ -24,7 +24,7 @@ internal sealed record Credits(IReadOnlyList<CreditedComponent> Components, IRea
         return JsonSerializer.Deserialize<Credits>(stream, Json) ?? throw new InvalidDataException("Credits.json is empty.");
     }
 
-    // "CC-BY-4.0 (Parakeet) and OpenMDW-1.1 (Nemotron)", the same wording the notices use.
+    // "CC-BY-4.0 (Parakeet)", the same wording the notices use.
     public string ModelTerms => JoinWithAnd(Models.Select(model => $"{model.License} ({model.Name})").ToList());
 
     private static string JoinWithAnd(IReadOnlyList<string> items)

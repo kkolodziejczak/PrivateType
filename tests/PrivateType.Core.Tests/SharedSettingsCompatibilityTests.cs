@@ -13,7 +13,7 @@ public sealed class SharedSettingsCompatibilityTests : IDisposable
     [Fact]
     public void Saving_keeps_settings_this_version_does_not_know()
     {
-        var store = Write("""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "FutureFeature": { "Level": 3 }, "FutureFlag": true }""");
+        var store = Write("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82, "FutureFeature": { "Level": 3 }, "FutureFlag": true }""");
 
         var loaded = store.Load();
         store.Save(loaded.Settings with { ReadySoundVolume = 55 });
@@ -28,7 +28,7 @@ public sealed class SharedSettingsCompatibilityTests : IDisposable
     [Fact]
     public void Saving_other_settings_over_a_newer_file_keeps_its_unknown_settings_and_schema()
     {
-        var store = Write("""{ "SchemaVersion": 9, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "FutureFeature": { "Level": 3 } }""");
+        var store = Write("""{ "SchemaVersion": 9, "MicrophoneId": "default", "DictationKey": 82, "FutureFeature": { "Level": 3 } }""");
 
         store.Save(PortableSettings.Default with { ReadySoundVolume = 20 });
 
@@ -51,7 +51,7 @@ public sealed class SharedSettingsCompatibilityTests : IDisposable
     [Fact]
     public void Saving_never_lowers_a_newer_schema_version()
     {
-        var store = Write("""{ "SchemaVersion": 9, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }] }""");
+        var store = Write("""{ "SchemaVersion": 9, "MicrophoneId": "default", "DictationKey": 82 }""");
 
         store.Save(store.Load().Settings);
 

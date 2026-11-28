@@ -22,8 +22,8 @@ public partial class DictationBubble : Window
 {
     internal const bool RecordingWaveformBlinks = false;
     internal const int SpectrumBarCount = 44;
-    // The live level is drawn as a few bars, each the loudest of its group of spectrum bins.
-    internal const int MeterBarCount = 5;
+    // The live level is drawn as a row of bars, each the loudest of its group of spectrum bins.
+    internal const int MeterBarCount = 20;
     internal const string ModelLoadingTitle = "Loading the model";
     internal const string ModelLoadingHint = "Keep holding. Listening starts when it's ready.";
     internal const string ModelLoadingToggleHint = "Listening starts when it's ready.";
@@ -46,7 +46,6 @@ public partial class DictationBubble : Window
     private const double ReadyWidth = 64;
     internal const double ActiveWidth = 360;
     private const double WorkAreaBottomClearance = 8;
-    private const double BindingsCardGap = 4;
     private const double MinimumVisibleExtent = 24;
     private const nint HtClient = 1;
     private const nint HtTransparent = -1;
@@ -59,10 +58,8 @@ public partial class DictationBubble : Window
     private bool recordingVisualsActive;
     private bool dragActive;
     private bool noticeShown;
-    private IReadOnlyList<ShortcutBinding> bindings = ShortcutBinding.Defaults;
     // A dictation that wasn't inserted, held in memory only while its notice is up; never written anywhere.
     private string? heldText;
-    private bool restingModelLoaded;
     private PointInt dragGrabOffset;
     private readonly NativeMethods.MouseHookProc mouseHookProc;
     private nint mouseHook;
@@ -74,8 +71,6 @@ public partial class DictationBubble : Window
         Menu.PlacementTarget = BubbleShell;
         Menu.Placement = PlacementMode.Right;
         Menu.HorizontalOffset = 8;
-        // The menu and the shortcut card never share the screen: the menu closes the card, and the card won't open over it.
-        Menu.Opened += (_, _) => HideBindingsCard();
         CreateWaveformBars();
         stillLoadingTimer.Tick += (_, _) =>
         {
@@ -144,19 +139,13 @@ public partial class DictationBubble : Window
             ApplyPosition(settings);
         }
 
-        var cardWasOpen = BindingsPopup.IsOpen;
         LeaveState(active: false);
         BubbleShell.Opacity = OpacityForReadyState(modelLoaded);
         ApplyReadyVisuals(modelLoaded);
         AnnounceState(modelLoaded ? "Ready" : "Model not loaded");
         SetWidthAroundCenter(ReadyWidth);
-        bindings = settings.Shortcuts;
         RestLayer.Visibility = Visibility.Visible;
         Card.Visibility = Visibility.Collapsed;
-        // A refresh while the card is up, as when the idle model unloads, keeps it: the pointer still rests on the key and
-        // no new hover follows. It never opens one, so a hover gone stale after the bubble moved can't open a card.
-        if (cardWasOpen)
-            ShowBindingsCard();
     }
 
     // Shows the bubble where the text will go: the monitor of the window being dictated into.
@@ -203,7 +192,7 @@ public partial class DictationBubble : Window
         foreground != nint.Zero && processId != 0 && processId != ownProcessId &&
         className is not ("Progman" or "WorkerW");
 
-    public void ShowRecording(string localeCode)
+    public void ShowRecording()
     {
         if (recordingVisualsActive)
             return;
@@ -211,7 +200,7 @@ public partial class DictationBubble : Window
         var selectedWorkArea = CurrentWorkArea();
         LeaveState(active: true);
         recordingVisualsActive = true;
-        ShowCard(CardMark.Listening, ListeningTitle, LanguageName(localeCode));
+        ShowCard(CardMark.Listening, ListeningTitle, detail: null);
         AnnounceState(ListeningTitle);
         ResetAudioVisuals();
         SetWidthAroundCenter(ActiveWidth, selectedWorkArea);
@@ -395,19 +384,10 @@ public partial class DictationBubble : Window
         _ => "the window closed"
     };
 
-    // The language as people say it: "English", not "English (United States)" or "EN".
-    internal static string LanguageName(string localeCode)
-    {
-        var name = RecognitionLocaleCatalog.Get(localeCode).DisplayName;
-        var bracket = name.IndexOf(" (", StringComparison.Ordinal);
-        return bracket < 0 ? name : name[..bracket];
-    }
-
     // Every state starts from the same empty card: no words, no hint, no keys, no motion, no held text.
     private void LeaveState(bool active)
     {
         CloseMenu();
-        HideBindingsCard();
         this.active = active;
         recordingVisualsActive = false;
         noticeShown = false;
@@ -463,82 +443,6 @@ public partial class DictationBubble : Window
             key.Visibility = shown.Contains(key) ? Visibility.Visible : Visibility.Collapsed;
         ActionRow.Visibility = shown.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    // Hovering the resting key lists the shortcuts as keys, one line per language: under the key, or over it where
-    // there is no room below. The card is a popup of its own: the bubble window never moves or resizes for it, because
-    // Windows hit-tests this transparent window by its last drawn pixels, and a window moving under the pointer loses it,
-    // closes the card, finds the pointer again and opens it: a card flickering on and off.
-    private void EnterRestingKey(object sender, System.Windows.Input.MouseEventArgs e) => ShowBindingsCard();
-
-    internal void ShowBindingsCard()
-    {
-        if (active || noticeShown || dragActive || Menu.IsOpen || Card.Visibility == Visibility.Visible || BindingsPopup.IsOpen)
-            return;
-
-        BindingsList.Children.Clear();
-        foreach (var binding in HotkeyCatalog.FromBindings(bindings))
-            BindingsList.Children.Add(BindingRow(binding.Label, LanguageName(binding.LocaleCode)));
-        BindingsCard.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-        var card = BindingsCard.DesiredSize;
-        var above = Top + ActualHeight + BindingsCardGap + card.Height > CurrentWorkArea().Bottom - WorkAreaBottomClearance;
-        BindingsPopup.Placement = above ? PlacementMode.Top : PlacementMode.Bottom;
-        BindingsPopup.HorizontalOffset = (Pill.ActualWidth - card.Width) / 2;
-        BindingsPopup.VerticalOffset = above ? -BindingsCardGap : BindingsCardGap;
-        BubbleShell.Opacity = 1;
-        BindingsPopup.IsOpen = true;
-    }
-
-    private void LeaveRestingKey(object sender, System.Windows.Input.MouseEventArgs e) => HideBindingsCard();
-
-    // The card opens only at rest, so closing it returns the key to its resting look, however it closes: the pointer
-    // leaving, a drag grabbing the key, or a new state (which then sets its own look).
-    private void HideBindingsCard()
-    {
-        if (!BindingsPopup.IsOpen)
-            return;
-        BindingsPopup.IsOpen = false;
-        BubbleShell.Opacity = OpacityForReadyState(restingModelLoaded);
-    }
-
-    // One shortcut: its keys, then the language it dictates in.
-    private static StackPanel BindingRow(string label, string language)
-    {
-        var row = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-        foreach (var key in KeycapLegendsConverter.Split(label))
-            row.Children.Add(Keycap(key.Legend, first: row.Children.Count == 0));
-        row.Children.Add(new TextBlock
-        {
-            Text = language,
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = System.Windows.VerticalAlignment.Center,
-            FontFamily = (System.Windows.Media.FontFamily)System.Windows.Application.Current.Resources["AppFont"],
-            FontSize = 12,
-            Foreground = Brush("ColorNeutral400")
-        });
-        System.Windows.Automation.AutomationProperties.SetName(row, $"{label}, {language}");
-        return row;
-    }
-
-    private static Border Keycap(string legend, bool first) => new()
-    {
-        MinWidth = 22,
-        Height = 20,
-        Margin = new Thickness(first ? 0 : 3, 0, 0, 0),
-        Padding = new Thickness(5, 0, 5, 0),
-        CornerRadius = new CornerRadius(4),
-        Background = Brush("ColorKeycap"),
-        BorderBrush = Brush("ColorKeycapEdge"),
-        BorderThickness = new Thickness(0, 0, 0, 2),
-        Child = new TextBlock
-        {
-            Text = legend,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalAlignment = System.Windows.VerticalAlignment.Center,
-            FontFamily = (System.Windows.Media.FontFamily)System.Windows.Application.Current.Resources["MonoFont"],
-            FontSize = 11,
-            Foreground = Brush("ColorText")
-        }
-    };
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -636,7 +540,7 @@ public partial class DictationBubble : Window
             {
                 Width = 3,
                 Height = 20,
-                Margin = new Thickness(1.5, 0, 1.5, 0),
+                Margin = new Thickness(0.5, 0, 0.5, 0),
                 RadiusX = 1.5,
                 RadiusY = 1.5,
                 VerticalAlignment = System.Windows.VerticalAlignment.Center,
@@ -649,15 +553,13 @@ public partial class DictationBubble : Window
         }
     }
 
-    // At rest only the key is a resting key; the card's keys are a pointer's only way to act on a notice.
     // The outline key's inside: one step from clear, too faint to see, so Windows still finds this transparent window there.
-    // A fully clear pixel passes the pointer through, and the shortcut card would close between the ring and the microphone.
+    // A fully clear pixel passes the pointer through, so the hollow key could not be grabbed between the ring and the microphone.
     private static readonly System.Windows.Media.Brush HollowKeyFill =
         (System.Windows.Media.Brush)new SolidColorBrush(System.Windows.Media.Color.FromArgb(1, 0, 0, 0)).GetAsFrozen();
 
     private void ApplyReadyVisuals(bool modelLoaded)
     {
-        restingModelLoaded = modelLoaded;
         // Without a model the key is only an outline: nothing is loaded behind it yet. It is drawn at full opacity, and
         // ColorNeutral400 keeps 3:1 against the capture desktop (#5A636E) and a near-black backdrop alike.
         var fill = modelLoaded ? "ColorKeycap" : null;
@@ -765,22 +667,11 @@ public partial class DictationBubble : Window
             case DragHookAction.End:
                 dragActive = false;
                 ReportPosition();
-                ShowBindingsCardIfOnKeyFace(lParam);
                 // We suppressed the matching button-down, so suppress the up too.
                 return 1;
         }
 
         return NativeMethods.CallNextHookEx(mouseHook, code, wParam, lParam);
-    }
-
-    // The bubble landed under the pointer, and no new hover follows the drop, so the drop itself brings the card back
-    // for a pointer on the key. Only on the key's round face: a corner of its square passes the pointer through, WPF
-    // never sees it there, and no leave would close the card.
-    private void ShowBindingsCardIfOnKeyFace(nint lParam)
-    {
-        var cursor = CursorInWindowSpace(lParam, new WindowInteropHelper(this).Handle);
-        if (IconTile.IsVisible && IconTile.InputHitTest(IconTile.PointFromScreen(new System.Windows.Point(cursor.X, cursor.Y))) is not null)
-            ShowBindingsCard();
     }
 
     internal static bool DismissesMenu(bool menuOpen, nint message, bool overMenu) =>
@@ -810,7 +701,6 @@ public partial class DictationBubble : Window
 
     private void StartDrag(nint lParam)
     {
-        HideBindingsCard();
         var handle = new WindowInteropHelper(this).Handle;
         var cursor = CursorInWindowSpace(lParam, handle);
         NativeMethods.GetWindowRect(handle, out var window);

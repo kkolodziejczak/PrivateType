@@ -93,18 +93,18 @@ public partial class DictationHistoryWindow : Window
         _ => "cleared when PrivateType exits"
     };
 
-    // The empty list names the first dictation shortcut as the keys to press.
+    // The empty list names the dictation shortcut as the keys to press.
     private string shortcutVerb = "Hold your dictation shortcut";
     private string shortcutRest = "and speak in any app.";
     private string? shortcutLabel;
 
     private void ShowFirstShortcut(PortableSettings? settings)
     {
-        var first = shortcutLabel = settings?.Shortcuts.Count > 0 ? HotkeyCatalog.FromBindings(settings.Shortcuts)[0].Label : null;
+        var label = shortcutLabel = settings is null ? null : HotkeyCatalog.Dictation(settings.DictationKey).Label;
         var toggle = settings?.ShortcutMode == DictationShortcutModes.Toggle;
-        shortcutVerb = (toggle ? "Press" : "Hold") + (first is null ? " your dictation shortcut" : string.Empty);
+        shortcutVerb = (toggle ? "Press" : "Hold") + (label is null ? " your dictation shortcut" : string.Empty);
         shortcutRest = toggle ? "and speak, then press it again." : "and speak in any app.";
-        EmptyShortcutKeys.ItemsSource = KeycapLegendsConverter.Split(first);
+        EmptyShortcutKeys.ItemsSource = KeycapLegendsConverter.Split(label);
     }
 
     internal int VisibleCount => EntriesList.Items.Count;
@@ -281,10 +281,7 @@ public sealed record DictationHistoryItem(DictationHistoryEntry Entry, string Pr
     internal static DictationHistoryItem From(DictationHistoryEntry entry, DateTimeOffset now, TimeZoneInfo timeZone)
     {
         var preview = string.Join(' ', entry.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var language = RecognitionLocaleCatalog.IsSupported(entry.LocaleCode)
-            ? RecognitionLocaleCatalog.Get(entry.LocaleCode).DisplayName
-            : entry.LocaleCode;
-        return new DictationHistoryItem(entry, preview, $"{Age(entry.FinishedAt, now, timeZone)} · {language}", !entry.Inserted);
+        return new DictationHistoryItem(entry, preview, Age(entry.FinishedAt, now, timeZone), !entry.Inserted);
     }
 
     internal static string Age(DateTimeOffset finishedAt, DateTimeOffset now, TimeZoneInfo timeZone)

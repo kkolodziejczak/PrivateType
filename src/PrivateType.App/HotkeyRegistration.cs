@@ -3,7 +3,7 @@ using PrivateType.Core;
 
 namespace PrivateType.App;
 
-internal sealed record HotkeyDefinition(int Id, string LocaleCode, int VirtualKey, uint Modifiers, string Label);
+internal sealed record HotkeyDefinition(int Id, int VirtualKey, uint Modifiers, string Label);
 
 internal static class HotkeyCatalog
 {
@@ -11,77 +11,32 @@ internal static class HotkeyCatalog
     internal const uint ModifierShift = 0x0004;
     private const uint ModifierNoRepeat = 0x4000;
 
-    internal static readonly HotkeyDefinition Polish = new(1, RecognitionLocaleCatalog.Polish, 0x52, ModifierControl | ModifierShift, "Ctrl+Shift+R");
-    internal static readonly HotkeyDefinition English = new(2, RecognitionLocaleCatalog.English, 0x45, ModifierControl | ModifierShift, "Ctrl+Shift+E");
-    internal static readonly IReadOnlyList<HotkeyDefinition> All = [Polish, English];
-
-    internal static IReadOnlyList<HotkeyDefinition> FromBindings(IReadOnlyList<ShortcutBinding> bindings)
+    // The dictation shortcut: Ctrl+Shift plus the chosen key.
+    internal static HotkeyDefinition Dictation(int virtualKey)
     {
-        var validationError = PortableSettingsValidator.Validate(new PortableSettings("configured", bindings));
-        if (validationError is not null)
-            throw new ArgumentException(validationError, nameof(bindings));
+        if (!DictationKeys.IsSupported(virtualKey))
+            throw new ArgumentOutOfRangeException(nameof(virtualKey), virtualKey, "The dictation shortcut must use a letter, number, or function key with Ctrl+Shift.");
 
-        return bindings.Select((binding, index) => new HotkeyDefinition(
-            index + 1,
-            binding.LocaleCode,
-            binding.VirtualKey,
-            ModifierControl | ModifierShift,
-            $"Ctrl+Shift+{KeyNames.Label(binding.VirtualKey)}")).ToArray();
+        return new HotkeyDefinition(1, virtualKey, ModifierControl | ModifierShift, $"Ctrl+Shift+{KeyNames.Label(virtualKey)}");
     }
 
-    internal static uint ToRegistrationModifiers(HotkeyDefinition hotkey)
-    {
-        return hotkey.Modifiers | ModifierNoRepeat;
-    }
+    internal static uint ToRegistrationModifiers(HotkeyDefinition hotkey) => hotkey.Modifiers | ModifierNoRepeat;
 }
 
-internal sealed record HotkeyRegistrationAttempt(HotkeyDefinition Hotkey, bool Succeeded, int ErrorCode);
-
-internal sealed class HotkeyAvailability
-{
-    private HotkeyAvailability(IReadOnlyList<HotkeyRegistrationAttempt> attempts)
-    {
-        Attempts = attempts;
-        EnabledHotkeys = attempts.Where(attempt => attempt.Succeeded).Select(attempt => attempt.Hotkey).ToArray();
-        DisabledHotkeys = attempts.Where(attempt => !attempt.Succeeded).Select(attempt => attempt.Hotkey).ToArray();
-    }
-
-    public IReadOnlyList<HotkeyRegistrationAttempt> Attempts { get; }
-    public IReadOnlyList<HotkeyDefinition> EnabledHotkeys { get; }
-    public IReadOnlyList<HotkeyDefinition> DisabledHotkeys { get; }
-    public IReadOnlyList<string> EnabledLocales => EnabledHotkeys.Select(hotkey => hotkey.LocaleCode).ToArray();
-    public IReadOnlyList<string> DisabledLocales => DisabledHotkeys.Select(hotkey => hotkey.LocaleCode).ToArray();
-    public bool CanStart => EnabledHotkeys.Count > 0;
-
-    public static HotkeyAvailability FromRegistrationResults(IReadOnlyList<HotkeyRegistrationAttempt> attempts)
-    {
-        return new HotkeyAvailability(attempts);
-    }
-
-    public string DescribeDisabledHotkeys()
-    {
-        return string.Join(", ", DisabledHotkeys.Select(hotkey => hotkey.Label));
-    }
-}
-
+// Holds the dictation shortcut for this process, so Windows gives it to no other program.
 internal sealed class HotkeyReservation : IDisposable
 {
-    private readonly IReadOnlyList<HotkeyDefinition> reservedHotkeys;
     private bool disposed;
 
-    private HotkeyReservation(HotkeyAvailability availability)
-    {
-        Availability = availability;
-        reservedHotkeys = availability.EnabledHotkeys;
-    }
+    private HotkeyReservation(HotkeyDefinition hotkey) => Hotkey = hotkey;
 
-    public HotkeyAvailability Availability { get; }
+    public HotkeyDefinition Hotkey { get; }
 
-    public static HotkeyReservation Reserve(IReadOnlyList<HotkeyDefinition> hotkeys)
-    {
-        var attempts = hotkeys.Select(TryReserve).ToArray();
-        return new HotkeyReservation(HotkeyAvailability.FromRegistrationResults(attempts));
-    }
+    // Null when another program (often another PrivateType copy) already holds the shortcut.
+    public static HotkeyReservation? TryReserve(HotkeyDefinition hotkey) =>
+        RegisterHotKey(nint.Zero, hotkey.Id, HotkeyCatalog.ToRegistrationModifiers(hotkey), (uint)hotkey.VirtualKey)
+            ? new HotkeyReservation(hotkey)
+            : null;
 
     public void Dispose()
     {
@@ -89,14 +44,7 @@ internal sealed class HotkeyReservation : IDisposable
             return;
 
         disposed = true;
-        foreach (var hotkey in reservedHotkeys)
-            UnregisterHotKey(nint.Zero, hotkey.Id);
-    }
-
-    private static HotkeyRegistrationAttempt TryReserve(HotkeyDefinition hotkey)
-    {
-        var succeeded = RegisterHotKey(nint.Zero, hotkey.Id, HotkeyCatalog.ToRegistrationModifiers(hotkey), (uint)hotkey.VirtualKey);
-        return new HotkeyRegistrationAttempt(hotkey, succeeded, succeeded ? 0 : Marshal.GetLastWin32Error());
+        UnregisterHotKey(nint.Zero, Hotkey.Id);
     }
 
     [DllImport("user32.dll", SetLastError = true)]

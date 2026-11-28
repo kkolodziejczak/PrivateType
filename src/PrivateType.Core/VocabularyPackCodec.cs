@@ -7,8 +7,8 @@ namespace PrivateType.Core;
 // Messages describe the problem without quoting file content.
 public sealed class VocabularyPackFormatException(string message) : Exception(message);
 
-// A share file is a UTF-8 JSON array of phrase strings and nothing else: no scope, strength,
-// name, ID, version, or provenance. Reading is bounded and never follows content-provided paths.
+// A share file is a UTF-8 JSON array of phrase strings and nothing else: no name, ID, version,
+// or provenance. Reading is bounded and never follows content-provided paths.
 public static class VocabularyPackCodec
 {
     public const string Extension = ".privatetype-vocabulary.json";
@@ -64,8 +64,8 @@ public static class VocabularyPackCodec
         {
             if (document.RootElement.ValueKind != JsonValueKind.Array)
                 throw new VocabularyPackFormatException("A vocabulary pack must be a list of phrases in square brackets.");
-            if (document.RootElement.GetArrayLength() > VocabularyRules.MaximumEntries)
-                throw new VocabularyPackFormatException($"A vocabulary pack can hold at most {VocabularyRules.MaximumEntries} phrases.");
+            if (document.RootElement.GetArrayLength() > VocabularyRules.MaximumStoredPhrases)
+                throw new VocabularyPackFormatException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"A vocabulary pack can hold at most {VocabularyRules.MaximumStoredPhrases:N0} phrases."));
 
             var phrases = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);

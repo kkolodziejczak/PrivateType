@@ -6,18 +6,18 @@ namespace PrivateType.App.Tests;
 
 public sealed class DictationModeTests
 {
-    private static readonly HotkeyDefinition Polish = new(1, "pl-PL", 0x52, 0, "Ctrl+Shift+R");
-    private static readonly HotkeyDefinition English = new(2, "en-US", 0x45, 0, "Ctrl+Shift+E");
+    private static readonly HotkeyDefinition Dictation = HotkeyCatalog.Dictation(0x52);
+    private static readonly HotkeyDefinition Other = HotkeyCatalog.Dictation(0x45);
 
     [Fact]
     public void Toggle_starts_on_the_first_press_and_stops_on_the_next()
     {
         var tracker = new HeldShortcutTracker();
 
-        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Polish));
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(0x52));
-        Assert.Same(Polish, tracker.Held);
-        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Polish));
+        Assert.Same(Dictation, tracker.Held);
+        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(0x52));
         Assert.Null(tracker.Held);
     }
@@ -27,22 +27,22 @@ public sealed class DictationModeTests
     {
         var tracker = new HeldShortcutTracker();
 
-        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Polish));
-        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Polish));
-        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Polish));
-        Assert.Same(Polish, tracker.Held);
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
+        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
+        Assert.Same(Dictation, tracker.Held);
     }
 
     [Fact]
     public void Toggle_ignores_a_different_shortcut_while_dictating()
     {
         var tracker = new HeldShortcutTracker();
-        tracker.ToggleKeyDown(Polish);
+        tracker.ToggleKeyDown(Dictation);
         tracker.ToggleKeyUp(0x52);
 
-        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(English));
+        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Other));
         Assert.True(tracker.ToggleKeyUp(0x45));
-        Assert.Same(Polish, tracker.Held);
+        Assert.Same(Dictation, tracker.Held);
         Assert.False(tracker.ToggleKeyUp(0x41));
     }
 

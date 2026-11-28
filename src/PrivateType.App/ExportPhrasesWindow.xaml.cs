@@ -11,7 +11,7 @@ public sealed class ExportPhraseChoice(string phrase)
     public bool IsSelected { get; set; } = true;
 }
 
-// Reviews exactly which phrases are written. Scope, name, and strength never leave the app.
+// Reviews exactly which phrases are written. The pack's name and on switch never leave the app.
 public partial class ExportPhrasesWindow : Window
 {
     private readonly IReadOnlyList<ExportPhraseChoice> choices;

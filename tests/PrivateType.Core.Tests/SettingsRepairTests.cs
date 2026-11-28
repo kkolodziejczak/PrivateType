@@ -12,8 +12,9 @@ public sealed class SettingsRepairTests : IDisposable
     {
         var result = Load("""
             {
+              "SchemaVersion": 3,
               "MicrophoneId": "wasapi:test-endpoint",
-              "Shortcuts": [{ "Language": 1, "VirtualKey": 69 }],
+              "DictationKey": 69,
               "StartWithWindows": true,
               "ModelIdleTimeoutMinutes": 7,
               "ReadySound": "chime",
@@ -22,28 +23,29 @@ public sealed class SettingsRepairTests : IDisposable
             """);
 
         Assert.Equal("wasapi:test-endpoint", result.Settings.MicrophoneId);
-        Assert.Equal(69, Assert.Single(result.Settings.Shortcuts).VirtualKey);
+        Assert.Equal(69, result.Settings.DictationKey);
         Assert.True(result.Settings.StartWithWindows);
-        Assert.Equal(10, result.Settings.ModelIdleTimeoutMinutes);
+        Assert.Equal(ModelIdleTimeouts.EachDictation, result.Settings.ModelIdleTimeoutMinutes);
         Assert.Equal("chime", result.Settings.ReadySound);
         Assert.Equal(40, result.Settings.ReadySoundVolume);
         Assert.Equal("Some saved settings were invalid and have been reset: model idle timeout.", result.Warning);
     }
 
     [Fact]
-    public void Restores_default_shortcuts_when_the_shortcut_list_is_missing()
+    public void Uses_the_default_dictation_key_when_it_is_missing()
     {
         var result = Load("""
             {
+              "SchemaVersion": 3,
               "MicrophoneId": "wasapi:test-endpoint",
               "ModelIdleTimeoutMinutes": 15
             }
             """);
 
-        Assert.Equal(ShortcutBinding.Defaults, result.Settings.Shortcuts);
+        Assert.Null(result.Warning);
+        Assert.Equal(DictationKeys.Default, result.Settings.DictationKey);
         Assert.Equal("wasapi:test-endpoint", result.Settings.MicrophoneId);
         Assert.Equal(15, result.Settings.ModelIdleTimeoutMinutes);
-        Assert.Contains("shortcuts", result.Warning);
     }
 
     [Fact]
@@ -73,7 +75,7 @@ public sealed class SettingsRepairTests : IDisposable
         Assert.Equal("hold", PortableSettings.Default.ShortcutMode);
         Assert.Equal("paste", PortableSettings.Default.InsertionMode);
 
-        var result = Load("""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "ShortcutMode": "tap", "InsertionMode": "type" }""");
+        var result = Load("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82, "ShortcutMode": "tap", "InsertionMode": "type" }""");
 
         Assert.Equal("hold", result.Settings.ShortcutMode);
         Assert.Equal("type", result.Settings.InsertionMode);
@@ -99,7 +101,7 @@ public sealed class SettingsRepairTests : IDisposable
         Assert.Equal(DictationHistoryRetentions.UntilExit, PortableSettings.Default.DictationHistory);
         Assert.False(PortableSettings.Default.IncludeInClipboardHistory);
 
-        var result = Load("""{ "SchemaVersion": 2, "MicrophoneId": "default", "Shortcuts": [{ "LocaleCode": "pl-PL", "VirtualKey": 82 }], "DictationHistory": "forever", "IncludeInClipboardHistory": true }""");
+        var result = Load("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82, "DictationHistory": "forever", "IncludeInClipboardHistory": true }""");
 
         Assert.Equal(DictationHistoryRetentions.UntilExit, result.Settings.DictationHistory);
         Assert.True(result.Settings.IncludeInClipboardHistory);

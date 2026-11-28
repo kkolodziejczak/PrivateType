@@ -17,7 +17,7 @@ public static class DictationHistoryRetentions
     };
 }
 
-public sealed record DictationHistoryEntry(long Id, string Text, string LocaleCode, DateTimeOffset FinishedAt, bool Inserted);
+public sealed record DictationHistoryEntry(long Id, string Text, DateTimeOffset FinishedAt, bool Inserted);
 
 // Recent dictations for pasting again with the history shortcut, newest first. Entries live only
 // in memory: nothing is written to files, settings, or diagnostics, and the owner clears them on exit.
@@ -53,7 +53,7 @@ public sealed class DictationHistory(TimeProvider clock)
         if (!IsEnabled || string.IsNullOrWhiteSpace(dictation.Text))
             return;
 
-        entries.Insert(0, new DictationHistoryEntry(++nextId, dictation.Text, dictation.LocaleCode, clock.GetUtcNow(), dictation.Inserted));
+        entries.Insert(0, new DictationHistoryEntry(++nextId, dictation.Text, clock.GetUtcNow(), dictation.Inserted));
         if (entries.Count > Capacity)
             entries.RemoveRange(Capacity, entries.Count - Capacity);
         Prune();

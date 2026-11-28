@@ -38,10 +38,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Download pinned NeMo-Speech.cpp runtime
-        shell: pwsh
-        run: ./Get-NemoSpeechRuntime.ps1
-
       - name: Test .NET projects and rendered layouts
         shell: pwsh
         run: |

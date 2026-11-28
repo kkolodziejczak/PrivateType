@@ -25,16 +25,15 @@ public sealed class DictationSessionTests
     }
 
     [Fact]
-    public async Task Starts_the_recognizer_with_the_composed_request()
+    public async Task Starts_the_recognizer_when_the_dictation_starts()
     {
         var recognizer = new FakeRecognizer();
         await using var session = CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(), new FakeInjector());
+        Assert.False(recognizer.Started);
 
         await session.StartAsync();
 
-        Assert.Equal("pl-PL", recognizer.StartedRequest!.LocaleCode);
-        Assert.Equal(["PrivateType"], recognizer.StartedRequest.Phrases);
-        Assert.Equal("strong", recognizer.StartedRequest.VocabularyStrength);
+        Assert.True(recognizer.Started);
     }
 
     [Theory]
@@ -79,7 +78,7 @@ public sealed class DictationSessionTests
         recognizer.CompletionUpdates.Add(new TranscriptUpdate("bezpieczny tekst", true, "commit-1"));
         var presentations = new List<DictationPresentation>();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget(TargetEligibility.Changed)),
-            new FakeInjector(), RecognitionRequest.WithoutVocabulary("pl-PL"), TimeSpan.FromSeconds(1), keptTextHint: "Press Win+Shift+V to paste it.");
+            new FakeInjector(), TimeSpan.FromSeconds(1), keptTextHint: "Press Win+Shift+V to paste it.");
         session.PresentationChanged += presentations.Add;
 
         await session.StartAsync();
@@ -220,10 +219,8 @@ public sealed class DictationSessionTests
         };
         var firstCapture = new FakeCapture();
         var createdSessions = 0;
-        var languages = new List<string>();
-        var coordinator = new DictationSessionCoordinator(language =>
+        var coordinator = new DictationSessionCoordinator(() =>
         {
-            languages.Add(language);
             createdSessions++;
             if (createdSessions == 1)
                 return CreateSession(firstCapture, firstRecognizer, new FakeForegroundTarget(), new FakeInjector());
@@ -233,16 +230,15 @@ public sealed class DictationSessionTests
             return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
         });
 
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
         var release = coordinator.ReleaseAsync();
         await firstRecognizer.CompleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
-        var nextHold = coordinator.HoldAsync("en-US");
+        var nextHold = coordinator.HoldAsync();
         firstRecognizer.CompleteGate.SetResult();
         await release;
         await nextHold;
 
         Assert.Equal(2, createdSessions);
-        Assert.Equal(["pl-PL", "en-US"], languages);
         await coordinator.DisposeAsync();
     }
 
@@ -285,7 +281,7 @@ public sealed class DictationSessionTests
         var firstCapture = new FakeCapture();
         var firstRecognizer = new FakeRecognizer { BlockPushUntilCancellation = true };
         var createdSessions = 0;
-        var coordinator = new DictationSessionCoordinator(_ =>
+        var coordinator = new DictationSessionCoordinator(() =>
         {
             createdSessions++;
             if (createdSessions == 1)
@@ -296,11 +292,11 @@ public sealed class DictationSessionTests
             return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
         });
 
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
         await firstCapture.EmitAsync(1, 2, 3);
         await firstRecognizer.PushStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var release = coordinator.ReleaseAsync();
-        var nextHold = coordinator.HoldAsync("en-US");
+        var nextHold = coordinator.HoldAsync();
         await release;
         await nextHold;
 
@@ -316,11 +312,11 @@ public sealed class DictationSessionTests
         {
             CompleteGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector()));
         await coordinator.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(1));
 
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
         var release = coordinator.ReleaseAsync();
         await recognizer.CompleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var idle = coordinator.WhenIdleAsync();
@@ -338,11 +334,11 @@ public sealed class DictationSessionTests
     {
         var capture = new FakeCapture();
         var recognizer = new FakeRecognizer();
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector()));
         Assert.True(coordinator.IsIdle);
 
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
         var idle = coordinator.WhenIdleAsync();
         await Task.Delay(50);
         Assert.False(idle.IsCompleted);
@@ -361,11 +357,11 @@ public sealed class DictationSessionTests
         {
             StartGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()));
 
         Assert.False(coordinator.IsRecording);
-        var hold = coordinator.HoldAsync("pl-PL");
+        var hold = coordinator.HoldAsync();
         await capture.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var recordingBeforeMicrophoneReady = coordinator.IsRecording;
         capture.StartGate.SetResult();
@@ -384,10 +380,10 @@ public sealed class DictationSessionTests
         {
             StartGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()));
 
-        var hold = coordinator.HoldAsync("pl-PL");
+        var hold = coordinator.HoldAsync();
         await capture.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
         var release = coordinator.ReleaseAsync();
         capture.StartGate.SetResult();
@@ -405,10 +401,10 @@ public sealed class DictationSessionTests
         var failure = new InvalidOperationException("startup failed");
         var capture = new FakeCapture { StartFailure = microphoneFailure ? failure : null };
         var recognizer = new FakeRecognizer { StartFailure = microphoneFailure ? null : failure };
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, recognizer, new FakeForegroundTarget(), new FakeInjector()));
 
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
 
         Assert.False(coordinator.IsRecording);
         Assert.True(capture.Disposed);
@@ -419,9 +415,9 @@ public sealed class DictationSessionTests
     public async Task Does_not_report_recording_after_a_capture_fault()
     {
         var capture = new FakeCapture();
-        await using var coordinator = new DictationSessionCoordinator(_ =>
+        await using var coordinator = new DictationSessionCoordinator(() =>
             CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector()));
-        await coordinator.HoldAsync("pl-PL");
+        await coordinator.HoldAsync();
 
         capture.Fail(new InvalidOperationException("capture failed"));
 
@@ -482,7 +478,6 @@ public sealed class DictationSessionTests
             recognizer,
             new ForegroundTargetGuard(target),
             injector,
-            new RecognitionRequest("pl-PL", ["PrivateType"], VocabularyStrengths.Strong),
             finalizationTimeout ?? TimeSpan.FromSeconds(1),
             diagnostics);
     }

@@ -14,19 +14,19 @@ internal enum BubblePresentationKind
 // A not-inserted dictation also carries its cause and its whole text.
 internal sealed record BubblePresentation(BubblePresentationKind Kind, string Text, double AudioLevel, TargetEligibility? NotInserted = null, string HeldText = "");
 
-internal sealed record BubbleRenderRequest(string LocaleCode, DictationPresentation Presentation);
-
-internal sealed class LatestPresentationQueue
+// Keeps only the newest value between renders, so a slow UI thread draws the latest state once
+// instead of every state it missed. Enqueue says whether a render must be scheduled.
+internal sealed class LatestValueQueue<T> where T : class
 {
     private readonly object gate = new();
-    private BubbleRenderRequest? latest;
+    private T? latest;
     private bool renderScheduled;
 
-    public bool Enqueue(string localeCode, DictationPresentation presentation)
+    public bool Enqueue(T value)
     {
         lock (gate)
         {
-            latest = new BubbleRenderRequest(localeCode, presentation);
+            latest = value;
             if (renderScheduled)
                 return false;
 
@@ -35,45 +35,14 @@ internal sealed class LatestPresentationQueue
         }
     }
 
-    public bool TryTake(out BubbleRenderRequest? request)
+    public bool TryTake(out T? value)
     {
         lock (gate)
         {
-            request = latest;
+            value = latest;
             latest = null;
             renderScheduled = false;
-            return request is not null;
-        }
-    }
-}
-
-internal sealed class LatestAudioMeterQueue
-{
-    private readonly object gate = new();
-    private AudioMeter? latest;
-    private bool renderScheduled;
-
-    public bool Enqueue(AudioMeter meter)
-    {
-        lock (gate)
-        {
-            latest = meter;
-            if (renderScheduled)
-                return false;
-
-            renderScheduled = true;
-            return true;
-        }
-    }
-
-    public bool TryTake(out AudioMeter? meter)
-    {
-        lock (gate)
-        {
-            meter = latest;
-            latest = null;
-            renderScheduled = false;
-            return meter is not null;
+            return value is not null;
         }
     }
 }

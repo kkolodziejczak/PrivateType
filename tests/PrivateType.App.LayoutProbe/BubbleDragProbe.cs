@@ -38,9 +38,7 @@ internal static class BubbleDragProbe
             VerifyJumpsAcrossBorder(source, target, grabFraction, startsAtTop);
     }
 
-    // A drag starts on the hovered key, so its shortcut card is open and the key drawn at full strength. Grabbing the key
-    // closes the card for the drag. The bubble lands under the pointer, which still rests on the key, so the card is back;
-    // once the pointer leaves, the key returns to its resting look instead of staying solid until the next hover.
+    // The resting key is the drag handle: grabbing it moves the bubble, and the key keeps its resting look throughout.
     private static void VerifyDragRestoresRestingKey()
     {
         foreach (var modelLoaded in new[] { true, false })
@@ -48,57 +46,27 @@ internal static class BubbleDragProbe
             var bubble = new DictationBubble();
             bubble.ShowReady(PortableSettings.Default, modelLoaded);
             bubble.UpdateLayout();
-            var popup = (System.Windows.Controls.Primitives.Popup)bubble.FindName("BindingsPopup");
             var shell = (System.Windows.UIElement)bubble.FindName("BubbleShell");
-            var key = (System.Windows.UIElement)bubble.FindName("IconTile");
-            bubble.ShowBindingsCard();
             var handle = new WindowInteropHelper(bubble).Handle;
             var start = PhysicalRect(handle);
             var x = (start.Left + start.Right) / 2;
             var y = (start.Top + start.Bottom) / 2;
-            var cardOpened = popup.IsOpen;
             var grabbed = Inject(bubble, NativeMethods.WmLButtonDown, x, y) == 1;
             Inject(bubble, NativeMethods.WmMouseMove, x + 30, y);
-            var cardOpenWhileDragging = popup.IsOpen;
             Inject(bubble, NativeMethods.WmLButtonUp, x + 30, y);
             var moved = PhysicalRect(handle).Left != start.Left;
-            var cardOpenAfterDrop = popup.IsOpen;
-            key.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseLeaveEvent });
             var opacity = shell.Opacity;
-            var cardOpenAfterLeave = popup.IsOpen;
             bubble.Close();
 
             var model = modelLoaded ? "with" : "without";
-            if (!cardOpened || !grabbed || !moved)
-                throw new InvalidOperationException($"The drag from the hovered key did not run {model} a model: card opened {cardOpened}, grabbed {grabbed}, moved {moved}.");
-            if (cardOpenWhileDragging || !cardOpenAfterDrop)
-                throw new InvalidOperationException(
-                    $"Dragging {model} a model, the card was {(cardOpenWhileDragging ? "open" : "closed")} during the drag and {(cardOpenAfterDrop ? "open" : "closed")} after the drop with the pointer on the key; it belongs closed, then open.");
+            if (!grabbed || !moved)
+                throw new InvalidOperationException($"The drag from the resting key did not run {model} a model: grabbed {grabbed}, moved {moved}.");
             var expected = DictationBubble.OpacityForReadyState(modelLoaded);
-            if (cardOpenAfterLeave || Math.Abs(opacity - expected) > 0.001)
-                throw new InvalidOperationException(
-                    $"After a drag {model} a model and the pointer leaving, the bubble is at opacity {opacity:F2} with the card {(cardOpenAfterLeave ? "open" : "closed")}; at rest it is {expected:F2} with the card closed.");
+            if (Math.Abs(opacity - expected) > 0.001)
+                throw new InvalidOperationException($"After a drag {model} a model, the bubble is at opacity {opacity:F2}; at rest it is {expected:F2}.");
         }
 
-        Console.WriteLine("PASS: A drag from the hovered key closes the card, brings it back on the drop, and leaves the resting look once the pointer goes, with and without a model.");
-
-        // The key is round. A drop in a corner of its square, outside the circle, is a pointer Windows passes through and
-        // WPF never sees over the key, so no leave would ever close a card opened there.
-        var corner = new DictationBubble();
-        corner.ShowReady(PortableSettings.Default, modelLoaded: true);
-        corner.UpdateLayout();
-        var cornerKey = (System.Windows.UIElement)corner.FindName("IconTile");
-        var grab = cornerKey.PointToScreen(new System.Windows.Point(2, 2));
-        var (gx, gy) = ((int)grab.X, (int)grab.Y);
-        var grabbedCorner = Inject(corner, NativeMethods.WmLButtonDown, gx, gy) == 1;
-        Inject(corner, NativeMethods.WmMouseMove, gx + 30, gy);
-        Inject(corner, NativeMethods.WmLButtonUp, gx + 30, gy);
-        var cardOpenAfterCornerDrop = ((System.Windows.Controls.Primitives.Popup)corner.FindName("BindingsPopup")).IsOpen;
-        corner.Close();
-        if (!grabbedCorner || cardOpenAfterCornerDrop)
-            throw new InvalidOperationException($"A drop outside the key's circle: grabbed {grabbedCorner}, card {(cardOpenAfterCornerDrop ? "open" : "closed")}; it belongs closed.");
-
-        Console.WriteLine("PASS: A drop outside the key's circle leaves the shortcut card shut.");
+        Console.WriteLine("PASS: A drag from the resting key moves the bubble and keeps its resting look, with and without a model.");
     }
 
     // A fast mouse lands anywhere near the border from outside the bubble. The bubble may leave the

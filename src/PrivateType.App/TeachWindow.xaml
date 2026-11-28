@@ -114,8 +114,6 @@
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="12" />
-              <ColumnDefinition Width="180" />
-              <ColumnDefinition Width="12" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
@@ -123,20 +121,9 @@
               <TextBox x:Name="DesiredBox" Margin="0,6,0,0" Height="34" Padding="8,0" MaxLength="120" FontSize="13"
                        TextChanged="DesiredChanged" PreviewKeyDown="DesiredKeyDown" AutomationProperties.Name="Write it as" />
             </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock FontSize="12" Foreground="{DynamicResource ColorNeutral400}" Text="Save for" />
-              <ComboBox x:Name="ScopeBox" Margin="0,6,0,0" Height="34" Style="{StaticResource FieldComboBox}" SelectedValuePath="Code" IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName"
-                        MaxDropDownHeight="300" AutomationProperties.Name="Save for language" SelectionChanged="ScopeChanged">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </StackPanel>
             <!-- Save fix (filled, in the footer) saves what is typed here; this dashed key only sets it aside to fix more words first,
-                 the same "+ Add" key as Settings uses for another shortcut or phrase. -->
-            <Button x:Name="AddFixButton" Grid.Column="4" Style="{StaticResource GhostKeyButton}" VerticalAlignment="Bottom" Height="34" Content="+ Another fix" Click="AddFix" />
+                 the same "+ Add" key as Settings uses for another phrase. -->
+            <Button x:Name="AddFixButton" Grid.Column="2" Style="{StaticResource GhostKeyButton}" VerticalAlignment="Bottom" Height="34" Content="+ Another fix" Click="AddFix" />
           </Grid>
           <StackPanel x:Name="FixesPanel" Margin="0,8,0,0" Visibility="Collapsed">
             <TextBlock Style="{StaticResource GroupLabel}" Margin="0,14,0,4" Text="FIXES TO SAVE" />

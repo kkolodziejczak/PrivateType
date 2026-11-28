@@ -40,7 +40,7 @@ public static class KeyNames
 
 public static class HistoryShortcutRules
 {
-    public static string? Validate(KeyChord? chord, IReadOnlyList<ShortcutBinding> dictationShortcuts)
+    public static string? Validate(KeyChord? chord, int dictationKey)
     {
         if (chord is null || !KeyNames.IsLetterNumberOrFunctionKey(chord.VirtualKey))
             return "Use a letter, number, or function key for the recent dictations shortcut.";
@@ -53,10 +53,9 @@ public static class HistoryShortcutRules
         if (chord is { Control: true, Alt: true, Windows: false })
             return "Ctrl+Alt is AltGr on many keyboards and types letters such as ą. Choose another recent dictations shortcut.";
 
-        // Dictation shortcuts are Ctrl+Shift plus a key; the history shortcut wins only on an exact match.
-        if (chord is { Control: true, Shift: true, Alt: false, Windows: false }
-            && dictationShortcuts.Any(shortcut => shortcut?.VirtualKey == chord.VirtualKey))
-            return $"{chord.Label} is already a dictation shortcut.";
+        // The dictation shortcut is Ctrl+Shift plus a key; the history shortcut wins only on an exact match.
+        if (chord is { Control: true, Shift: true, Alt: false, Windows: false } && chord.VirtualKey == dictationKey)
+            return $"{chord.Label} is already the dictation shortcut.";
 
         return null;
     }

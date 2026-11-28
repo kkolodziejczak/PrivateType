@@ -86,6 +86,18 @@ internal static class MicrophoneCatalog
 
 internal static class PortablePaths
 {
+    // The portable release runs from its app folder, started by the launcher one folder up; a build
+    // from a checkout has neither. Only a release copy may register itself to start with Windows.
+    internal static bool IsReleaseCopy => IsReleaseLayout(AppContext.BaseDirectory);
+
+    internal static bool IsReleaseLayout(string baseDirectory)
+    {
+        var applicationDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDirectory));
+        return EarlierCopy.IsAppFolder(applicationDirectory)
+            && Path.GetDirectoryName(applicationDirectory) is { } release
+            && File.Exists(Path.Combine(release, "PrivateType.exe"));
+    }
+
     // This copy's own data folder. Copies up to 1.3 kept their settings here.
     internal static string DataDirectory => DataDirectoryFor(AppContext.BaseDirectory);
 
@@ -130,27 +142,6 @@ internal static class PortablePaths
 
     private static string DataDirectoryFor(string baseDirectory)
         => Path.Combine(Path.GetFullPath(baseDirectory), "data");
-}
-
-// Resolves where each catalog model lives and hands out one provisioner per model.
-internal sealed class SpeechModelLibrary(IModelDownloadClient downloader)
-{
-    private readonly Dictionary<string, (ModelStorageLocation Storage, ModelProvisioner Provisioner)> models = new(StringComparer.Ordinal);
-
-    public ModelStorageLocation Storage(SpeechModelDefinition model) => Resolve(model).Storage;
-
-    public ModelProvisioner Provisioner(SpeechModelDefinition model) => Resolve(model).Provisioner;
-
-    private (ModelStorageLocation Storage, ModelProvisioner Provisioner) Resolve(SpeechModelDefinition model)
-    {
-        if (!models.TryGetValue(model.Id, out var entry))
-        {
-            var storage = ModelStoragePolicy.Resolve(model.Manifest);
-            entry = (storage, new ModelProvisioner(storage.Directory, model.Manifest, downloader));
-            models[model.Id] = entry;
-        }
-        return entry;
-    }
 }
 
 internal sealed class HttpModelDownloadClient : IModelDownloadClient, IDisposable

@@ -6,7 +6,7 @@ namespace PrivateType.App.Tests;
 
 public sealed class MicrophoneAndShortcutTests
 {
-    private static readonly HotkeyDefinition Polish = new(1, "pl-PL", 0x52, 0, "Ctrl+Shift+R");
+    private static readonly HotkeyDefinition Dictation = HotkeyCatalog.Dictation(0x52);
 
     private static readonly IReadOnlyList<MicrophoneOption> Microphones =
     [
@@ -43,8 +43,8 @@ public sealed class MicrophoneAndShortcutTests
     {
         var tracker = new HeldShortcutTracker();
 
-        Assert.True(tracker.TryPress(Polish));
-        Assert.False(tracker.TryPress(Polish));
+        Assert.True(tracker.TryPress(Dictation));
+        Assert.False(tracker.TryPress(Dictation));
         Assert.Equal(HeldKeyUpResult.PassThrough, tracker.KeyUp(0x45));
         Assert.Equal(HeldKeyUpResult.Released, tracker.KeyUp(0x52));
         Assert.Null(tracker.Held);
@@ -54,42 +54,42 @@ public sealed class MicrophoneAndShortcutTests
     public void Watchdog_keeps_a_shortcut_held_while_its_key_is_down()
     {
         var tracker = new HeldShortcutTracker();
-        tracker.TryPress(Polish);
+        tracker.TryPress(Dictation);
 
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => true));
-        Assert.Same(Polish, tracker.Held);
+        Assert.Same(Dictation, tracker.Held);
     }
 
     [Fact]
     public void Watchdog_ignores_the_key_reading_up_before_auto_repeat_shows_it_down()
     {
         var tracker = new HeldShortcutTracker();
-        tracker.TryPress(Polish);
+        tracker.TryPress(Dictation);
 
         // The hook swallowed the key-down, so the async key state still reads up.
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => false));
-        Assert.Same(Polish, tracker.Held);
-        Assert.False(tracker.TryPress(Polish));
+        Assert.Same(Dictation, tracker.Held);
+        Assert.False(tracker.TryPress(Dictation));
     }
 
     [Fact]
     public void Watchdog_needs_the_key_seen_down_again_for_every_press()
     {
         var tracker = new HeldShortcutTracker();
-        tracker.TryPress(Polish);
+        tracker.TryPress(Dictation);
         tracker.ReleaseIfPhysicallyUp(_ => true);
         tracker.KeyUp(0x52);
-        tracker.TryPress(Polish);
+        tracker.TryPress(Dictation);
 
         Assert.False(tracker.ReleaseIfPhysicallyUp(_ => false));
-        Assert.Same(Polish, tracker.Held);
+        Assert.Same(Dictation, tracker.Held);
     }
 
     [Fact]
     public void Watchdog_releases_a_missed_key_up_and_swallows_the_late_one()
     {
         var tracker = new HeldShortcutTracker();
-        tracker.TryPress(Polish);
+        tracker.TryPress(Dictation);
         tracker.ReleaseIfPhysicallyUp(_ => true);
 
         Assert.True(tracker.ReleaseIfPhysicallyUp(_ => false));

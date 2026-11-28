@@ -14,8 +14,8 @@ public sealed class QuickTeachTests
         buffer.Changed += () => changes++;
 
         Assert.False(buffer.HasValue);
-        buffer.Replace(new FinalizedDictation("first sentence", "en-US"));
-        buffer.Replace(new FinalizedDictation("second sentence", "pl-PL"));
+        buffer.Replace(new FinalizedDictation("first sentence"));
+        buffer.Replace(new FinalizedDictation("second sentence"));
 
         Assert.True(buffer.HasValue);
         Assert.Equal("second sentence", buffer.Current!.Text);
@@ -31,7 +31,7 @@ public sealed class QuickTeachTests
     {
         var buffer = new EphemeralTranscriptBuffer();
 
-        buffer.Replace(new FinalizedDictation("   ", "en-US"));
+        buffer.Replace(new FinalizedDictation("   "));
 
         Assert.False(buffer.HasValue);
     }
@@ -127,13 +127,13 @@ public sealed class QuickTeachTests
     public void Fix_list_keeps_non_overlapping_fixes_in_sentence_order()
     {
         var fixes = new TeachFixList();
-        var mvvm = new TeachFix(3, 5, new VocabularyEntry("MVVM", "en"));
-        var app = new TeachFix(1, 1, new VocabularyEntry("App", VocabularyScopes.Shared));
+        var mvvm = new TeachFix(3, 5, new VocabularyEntry("MVVM"));
+        var app = new TeachFix(1, 1, new VocabularyEntry("App"));
 
         Assert.True(fixes.TryAdd(mvvm));
         Assert.True(fixes.TryAdd(app));
-        Assert.False(fixes.TryAdd(new TeachFix(5, 6, new VocabularyEntry("other", "en"))));
-        Assert.False(fixes.TryAdd(new TeachFix(0, 7, new VocabularyEntry("other", "en"))));
+        Assert.False(fixes.TryAdd(new TeachFix(5, 6, new VocabularyEntry("other"))));
+        Assert.False(fixes.TryAdd(new TeachFix(0, 7, new VocabularyEntry("other"))));
 
         Assert.Equal([app, mvvm], fixes.Fixes);
         Assert.True(fixes.Covers(4));
@@ -143,28 +143,28 @@ public sealed class QuickTeachTests
 
         fixes.Remove(mvvm);
         Assert.False(fixes.Covers(4));
-        Assert.True(fixes.TryAdd(new TeachFix(4, 6, new VocabularyEntry("other", "en"))));
+        Assert.True(fixes.TryAdd(new TeachFix(4, 6, new VocabularyEntry("other"))));
     }
 
     [Fact]
     public void Fix_list_saves_a_repeated_phrase_once()
     {
         var fixes = new TeachFixList();
-        fixes.TryAdd(new TeachFix(0, 0, new VocabularyEntry("MVVM", "en")));
-        fixes.TryAdd(new TeachFix(4, 4, new VocabularyEntry("MVVM", "en")));
-        fixes.TryAdd(new TeachFix(6, 6, new VocabularyEntry("MVVM", "pl")));
+        fixes.TryAdd(new TeachFix(0, 0, new VocabularyEntry("MVVM")));
+        fixes.TryAdd(new TeachFix(2, 2, new VocabularyEntry("WPF")));
+        fixes.TryAdd(new TeachFix(4, 4, new VocabularyEntry("MVVM")));
 
-        Assert.Equal([new VocabularyEntry("MVVM", "en"), new VocabularyEntry("MVVM", "pl")], fixes.Entries);
+        Assert.Equal([new VocabularyEntry("MVVM"), new VocabularyEntry("WPF")], fixes.Entries);
     }
 
     [Fact]
     public void Merge_appends_only_new_phrases_after_the_existing_ones()
     {
-        IReadOnlyList<VocabularyEntry> existing = [new("Kubernetes", VocabularyScopes.Shared), new("MVVM", "en")];
+        IReadOnlyList<VocabularyEntry> existing = [new("Kubernetes"), new("MVVM")];
 
-        var merged = TaughtVocabulary.Merge(existing, [new("MVVM", "en"), new("WPF", "en"), new("WPF", "en"), new("MVVM", "pl")]);
+        var merged = TaughtVocabulary.Merge(existing, [new("MVVM"), new("WPF"), new("WPF"), new("Kubernetes"), new("XAML")]);
 
-        Assert.Equal([.. existing, new("WPF", "en"), new("MVVM", "pl")], merged);
+        Assert.Equal([.. existing, new("WPF"), new("XAML")], merged);
     }
 
     [Fact]
@@ -174,13 +174,13 @@ public sealed class QuickTeachTests
         recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", true, "commit-1"));
         var results = new List<FinalizedDictation>();
         await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget(TargetEligibility.Changed)),
-            new FakeInjector(), RecognitionRequest.WithoutVocabulary("en-GB"), TimeSpan.FromSeconds(1));
+            new FakeInjector(), TimeSpan.FromSeconds(1));
         session.Finalized += results.Add;
 
         await session.StartAsync();
         await session.StopAsync();
 
-        Assert.Equal([new FinalizedDictation("synthetic sentence", "en-GB") { Inserted = false }], results);
+        Assert.Equal([new FinalizedDictation("synthetic sentence") { Inserted = false }], results);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class QuickTeachTests
     {
         var results = new List<FinalizedDictation>();
         await using var session = new DictationSession(new FakeCapture(), new FakeRecognizer(), new ForegroundTargetGuard(new FakeForegroundTarget()),
-            new FakeInjector(), RecognitionRequest.WithoutVocabulary("en-GB"), TimeSpan.FromSeconds(1));
+            new FakeInjector(), TimeSpan.FromSeconds(1));
         session.Finalized += results.Add;
 
         await session.StartAsync();

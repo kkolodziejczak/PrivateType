@@ -107,7 +107,7 @@ internal static class SettingsStartupProbe
     }
 
     private static SettingsWindow Create(PortableSettings settings, bool canChangeStartup) =>
-        new(settings, [new MicrophoneOption("default", "System default microphone")], ProbeModelStore.Empty, canChangeStartup: canChangeStartup) { ShowInTaskbar = false };
+        ProbeSettings.Window(settings, canChangeStartup: canChangeStartup);
 
     private static void Capture(Window window, FrameworkElement control, string directory, string name)
     {

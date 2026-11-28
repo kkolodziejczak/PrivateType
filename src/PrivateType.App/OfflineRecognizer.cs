@@ -30,9 +30,9 @@ internal sealed class OfflineRecognizer(
     private Task previewLoop = Task.CompletedTask;
     private long pcmBytes;
 
-    // The model detects the language itself and has no vocabulary boosting, so the request
-    // carries neither; phrase fixes still run on the finished text inside the session.
-    public Task StartAsync(RecognitionRequest request, CancellationToken cancellationToken)
+    // The model detects the language itself and has no vocabulary boosting; phrase fixes run on the
+    // finished text inside the session.
+    public Task StartAsync(CancellationToken cancellationToken)
     {
         if (previewInterval is { } interval)
             previewLoop = Task.Run(() => PreviewAsync(interval, previewStop.Token), CancellationToken.None);

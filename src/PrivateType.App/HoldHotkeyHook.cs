@@ -7,7 +7,7 @@ namespace PrivateType.App;
 
 internal sealed class HoldHotkeyHook : IDisposable
 {
-    internal const string NoAvailableShortcutMessage = "No dictation shortcut is available. Close another PrivateType copy that may be using the configured shortcuts, then try again.";
+    internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, then try again.";
 
     private const int WhKeyboardLl = 13;
     private const int VkControl = 0x11;
@@ -17,11 +17,10 @@ internal sealed class HoldHotkeyHook : IDisposable
     private readonly HeldShortcutTracker held = new();
     private readonly HistoryShortcut history = new();
     private HotkeyReservation? reservation;
-    private IReadOnlyList<HotkeyDefinition> configuredHotkeys = [];
 
     public HoldHotkeyHook() => callback = HookCallback;
 
-    public event Action<string>? Held;
+    public event Action? Held;
     public event Action? Released;
     public event Action? HistoryRequested;
 
@@ -59,16 +58,9 @@ internal sealed class HoldHotkeyHook : IDisposable
 
     private bool toggleMode;
 
-    public HotkeyAvailability Start(IReadOnlyList<HotkeyDefinition> hotkeys)
+    public void Start(HotkeyDefinition hotkey)
     {
-        reservation = HotkeyReservation.Reserve(hotkeys);
-        if (!reservation.Availability.CanStart)
-        {
-            reservation.Dispose();
-            reservation = null;
-            throw new Win32Exception(NoAvailableShortcutMessage);
-        }
-        configuredHotkeys = hotkeys;
+        reservation = HotkeyReservation.TryReserve(hotkey) ?? throw new Win32Exception(NoAvailableShortcutMessage);
 
         hook = SetWindowsHookEx(WhKeyboardLl, callback, GetModuleHandle(Process.GetCurrentProcess().MainModule?.ModuleName), 0);
         if (hook == nint.Zero)
@@ -77,8 +69,6 @@ internal sealed class HoldHotkeyHook : IDisposable
             reservation = null;
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not register the global dictation shortcut.");
         }
-
-        return reservation.Availability;
     }
 
     public void Suspend()
@@ -98,23 +88,14 @@ internal sealed class HoldHotkeyHook : IDisposable
         return true;
     }
 
-    public HotkeyAvailability? Resume(IReadOnlyList<HotkeyDefinition> hotkeys)
+    // False when the shortcut is taken; dictation then stays off until a resume succeeds.
+    public bool Resume(HotkeyDefinition hotkey)
     {
         // Replace an active reservation rather than failing, so a repeated resume cannot leave
-        // the app without working shortcuts.
+        // the app without a working shortcut.
         reservation?.Dispose();
-        reservation = null;
-
-        var replacement = HotkeyReservation.Reserve(hotkeys);
-        if (!replacement.Availability.CanStart)
-        {
-            replacement.Dispose();
-            return null;
-        }
-
-        reservation = replacement;
-        configuredHotkeys = hotkeys;
-        return replacement.Availability;
+        reservation = HotkeyReservation.TryReserve(hotkey);
+        return reservation is not null;
     }
 
     public void Dispose()
@@ -124,7 +105,6 @@ internal sealed class HoldHotkeyHook : IDisposable
         hook = nint.Zero;
         reservation?.Dispose();
         reservation = null;
-        configuredHotkeys = [];
         held.Clear();
     }
 
@@ -147,7 +127,7 @@ internal sealed class HoldHotkeyHook : IDisposable
             return 1;
         }
 
-        var hotkey = reservation?.Availability.EnabledHotkeys.SingleOrDefault(candidate => candidate.VirtualKey == key);
+        var hotkey = reservation?.Hotkey.VirtualKey == key ? reservation.Hotkey : null;
 
         if (ToggleMode)
             return HandleToggle(code, wParam, lParam, key, hotkey);
@@ -155,7 +135,7 @@ internal sealed class HoldHotkeyHook : IDisposable
         if (HotkeyMessage.IsKeyDown(wParam) && held.Held is null && hotkey is not null && IsPressed(VkControl) && IsPressed(VkShift))
         {
             held.TryPress(hotkey);
-            Held?.Invoke(hotkey.LocaleCode);
+            Held?.Invoke();
             return 1;
         }
         if (HotkeyMessage.IsKeyUp(wParam))
@@ -179,7 +159,7 @@ internal sealed class HoldHotkeyHook : IDisposable
             switch (held.ToggleKeyDown(hotkey))
             {
                 case ToggleKeyResult.Started:
-                    Held?.Invoke(hotkey.LocaleCode);
+                    Held?.Invoke();
                     break;
                 case ToggleKeyResult.Stopped:
                     Released?.Invoke();

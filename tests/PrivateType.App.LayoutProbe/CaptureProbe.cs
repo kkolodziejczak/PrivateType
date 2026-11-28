@@ -18,14 +18,13 @@ internal static class CaptureProbe
     private const double Backdrop = 24;
     private static readonly Color Desktop = Color.FromRgb(0x5A, 0x63, 0x6E);
     private static readonly DateTimeOffset Now = new(2026, 10, 2, 12, 0, 0, TimeSpan.Zero);
-    private static readonly MicrophoneOption[] Microphones = [new("default", "System default microphone")];
-    private static readonly VocabularyPack Development = new("Software development", VocabularyScopes.Shared, IsEnabled: true,
+    private static readonly VocabularyPack Development = new("Software development", IsEnabled: true,
         ["GitHub", "TypeScript", "pull request", "CI pipeline"]);
 
     private static PortableSettings Sample => PortableSettings.Default with
     {
-        Vocabulary = [new("PrivateType", VocabularyScopes.Shared), new("Kubernetes", VocabularyScopes.Shared), new("PostgreSQL", VocabularyScopes.Shared), new("WireGuard", VocabularyScopes.Shared)],
-        VocabularyCorrections = [new("three D printing", "3D printing", VocabularyScopes.Shared), new("fusion three sixty", "Fusion 360", VocabularyScopes.Shared)],
+        Vocabulary = [new("PrivateType"), new("Kubernetes"), new("PostgreSQL"), new("WireGuard")],
+        VocabularyCorrections = [new("three D printing", "3D printing"), new("fusion three sixty", "Fusion 360")],
         VocabularyPacks = [Development]
     };
 
@@ -62,23 +61,26 @@ internal static class CaptureProbe
             FocusKeyboard(window, picker);
             picker.IsDropDownOpen = true;
         });
-        Draw(NewSettings(), output, "settings", "settings-general-unload-picker-open", window =>
+        // General's Model section: where the model runs, the device list open, and the unload choices open.
+        Draw(NewSettings(), output, "settings", "settings-general-model", window => ((FrameworkElement)window.FindName("ModelDeviceBox")).BringIntoView());
+        Draw(NewSettings(), output, "settings", "settings-general-device-picker-open", window =>
         {
-            Scroll(window).ScrollToBottom();
-            var picker = (ComboBox)window.FindName("IdleTimeoutBox");
+            var picker = (ComboBox)window.FindName("ModelDeviceBox");
+            picker.BringIntoView();
             FocusKeyboard(window, picker);
             picker.IsDropDownOpen = true;
         });
-        Draw(NewSettings(), output, "settings", "settings-general-unload-each-dictation", window =>
+        Draw(NewSettings(), output, "settings", "settings-general-unload-picker-open", window =>
         {
-            Scroll(window).ScrollToBottom();
-            ((ComboBox)window.FindName("IdleTimeoutBox")).SelectedValue = PrivateType.Core.ModelIdleTimeouts.EachDictation;
+            var picker = (ComboBox)window.FindName("IdleTimeoutBox");
+            picker.BringIntoView();
+            FocusKeyboard(window, picker);
+            picker.IsDropDownOpen = true;
         });
         // A pointer over a picker and over a switch row: each window is placed so that control lies under the pointer where it already is.
         Draw(NewSettings(), output, "settings", "settings-general-hover", window => Hover(window, (FrameworkElement)window.FindName("MicrophoneBox")));
         Draw(NewSettings(), output, "settings", "settings-general-hover-switch", window => Hover(window, (FrameworkElement)window.FindName("ClipboardHistoryCheckBox")));
-        var threeShortcuts = Sample with { Shortcuts = [.. ShortcutBinding.Defaults, new("de-DE", 0x47)] };
-        Draw(new SettingsWindow(threeShortcuts, Microphones, new ProbeModelStore(SpeechModelCatalog.DefaultId)), output, "settings", "settings-general-added-shortcut");
+        Draw(NewSettings(), output, "settings", "settings-general-shortcut-recording", window => FocusKeyboard(window, (Control)window.FindName("DictationKeyBox")));
         Draw(NewSettings(), output, "settings", "settings-dirty", window => ((ComboBox)window.FindName("ShortcutModeBox")).SelectedIndex = 1);
         // An edit on General, then another page: what the footer shows for a change made elsewhere.
         Draw(NewSettings(), output, "settings", "settings-dirty-cross-page", window =>
@@ -101,28 +103,9 @@ internal static class CaptureProbe
             Flush(window);
             FocusKeyboard(window, Descendants((ItemsControl)window.FindName("VocabularyList")).OfType<TextBox>().First());
         });
-        var nemotron = Sample with { SpeechModel = SpeechModelCatalog.NemotronId };
-        Draw(new SettingsWindow(nemotron, Microphones, new ProbeModelStore(SpeechModelCatalog.NemotronId, SpeechModelCatalog.ParakeetId)),
-            output, "settings", "settings-vocabulary-boost", window => Page(window, "VocabularyTab"));
-        var graphicsCard = new EngineDevice("vulkan:1", "NVIDIA GeForce MX450", EngineDeviceKind.GraphicsCard);
-        Draw(NewSettings(ModelDeviceStatus.Of(graphicsCard, fellBack: false, graphicsCard)), output, "settings", "settings-model",
-            window => Page(window, "ModelTab"));
-        var store = new ProbeModelStore(SpeechModelCatalog.DefaultId);
-        Draw(new SettingsWindow(Sample, Microphones, store, deviceStatus: ModelDeviceStatus.Of(graphicsCard, fellBack: false, graphicsCard)),
-            output, "settings", "settings-model-downloading", window =>
-            {
-                Page(window, "ModelTab");
-                var models = (ModelLibraryEditor)((FrameworkElement)window.FindName("ModelPage")).DataContext;
-                _ = models.DownloadAsync(models.Rows.Single(row => row.Model.Id == SpeechModelCatalog.NemotronId));
-                Flush(window);
-                store.PendingProgress!.Report(Nemotron.Manifest.ExpectedBytes * 2 / 5);
-            });
     }
 
-    private static SpeechModelDefinition Nemotron => SpeechModelCatalog.Nemotron;
-
-    private static SettingsWindow NewSettings(ModelDeviceStatus? deviceStatus = null) =>
-        new(Sample, Microphones, new ProbeModelStore(SpeechModelCatalog.DefaultId), deviceStatus: deviceStatus);
+    private static SettingsWindow NewSettings() => ProbeSettings.Window(Sample);
 
     private static void Page(Window window, string tab) => ((RadioButton)window.FindName(tab)).IsChecked = true;
 
@@ -179,20 +162,20 @@ internal static class CaptureProbe
         loading.ShowModelLoading();
         Draw(loading, output, "bubble", "bubble-loading");
         var recording = Ready(loaded: true);
-        recording.ShowRecording("en-US");
+        recording.ShowRecording();
         recording.ShowAudioMeter(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.95 : 0.24).ToArray()));
         recording.ShowTranscript(SpokenText);
         Draw(recording, output, "bubble", "bubble-recording");
         var quiet = Ready(loaded: true);
-        quiet.ShowRecording("en-US");
+        quiet.ShowRecording();
         quiet.ShowAudioMeter(new AudioMeter(0.05, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.16 : 0.03).ToArray()));
         Draw(quiet, output, "bubble", "bubble-recording-quiet");
         var finalizing = Ready(loaded: true);
-        finalizing.ShowRecording("en-US");
+        finalizing.ShowRecording();
         finalizing.ShowFinalizing();
         Draw(finalizing, output, "bubble", "bubble-finalizing");
         var finalizingPreview = Ready(loaded: true);
-        finalizingPreview.ShowRecording("en-US");
+        finalizingPreview.ShowRecording();
         finalizingPreview.ShowTranscript(SpokenText);
         finalizingPreview.ShowFinalizing();
         Draw(finalizingPreview, output, "bubble", "bubble-finalizing-preview");
@@ -240,25 +223,22 @@ internal static class CaptureProbe
         var loadingToggle = Ready(loaded: false);
         loadingToggle.ShowModelLoading(toggleMode: true);
         Draw(loadingToggle, output, "bubble", "bubble-loading-toggle");
-        // A language label longer than "EN", with a short synthetic Polish sentence.
+        // A short synthetic Polish sentence: the model hears the language itself, and the card names none.
         var polish = Ready(loaded: true);
-        polish.ShowRecording("pl-PL");
+        polish.ShowRecording();
         polish.ShowAudioMeter(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.95 : 0.24).ToArray()));
         polish.ShowTranscript("Wyślę link do pobrania zespołowi jeszcze dziś.");
         Draw(polish, output, "bubble", "bubble-recording-polish");
-        Draw(Ready(loaded: true), output, "bubble", "bubble-ready-hover", HoverRestingKey);
-        // Four shortcuts: the hover lists every one, one line per language.
-        var fourShortcuts = new DictationBubble();
-        fourShortcuts.ShowReady(PortableSettings.Default with { Shortcuts = [.. ShortcutBinding.Defaults, new("de-DE", 0x47), new("fr-FR", 0x46)] }, modelLoaded: true);
-        Draw(fourShortcuts, output, "bubble", "bubble-ready-hover-bindings", HoverRestingKey);
+        // The pointer on the resting key shows nothing more.
+        Draw(Ready(loaded: true), output, "bubble", "bubble-ready-hover", window => Hover(window, (FrameworkElement)window.FindName("IconTile")));
         // Listening and transcribing over a page of text in another program: what the card covers.
         var onEditor = Ready(loaded: true);
-        onEditor.ShowRecording("en-US");
+        onEditor.ShowRecording();
         onEditor.ShowAudioMeter(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 15 and < 28 ? 0.95 : 0.24).ToArray()));
         onEditor.ShowTranscript(SpokenText);
         Draw(onEditor, output, "bubble", "bubble-on-editor", onEditor: true);
         var finalizingOnEditor = Ready(loaded: true);
-        finalizingOnEditor.ShowRecording("en-US");
+        finalizingOnEditor.ShowRecording();
         finalizingOnEditor.ShowTranscript(SpokenText);
         finalizingOnEditor.ShowFinalizing();
         Draw(finalizingOnEditor, output, "bubble", "bubble-finalizing-on-editor", onEditor: true);
@@ -269,14 +249,6 @@ internal static class CaptureProbe
             menu.StaysOpen = true;
             menu.IsOpen = true;
         });
-    }
-
-    // The pointer on the resting key: its shortcut card opens as entering the key opens it, then the pointer is put there.
-    private static void HoverRestingKey(Window window)
-    {
-        ((DictationBubble)window).ShowBindingsCard();
-        Flush(window);
-        Hover(window, (FrameworkElement)window.FindName("IconTile"));
     }
 
     private static ContextMenu? BubbleMenu(Window window) =>
@@ -296,19 +268,13 @@ internal static class CaptureProbe
 
     private static void ModelSetup(string output)
     {
-        // The starting design's setup-consent names stay on the states that show a person the same point, so the screenshots line up.
-        // Step 1, choosing: as setup opens, with the other model chosen, and with keyboard focus on the second row while Parakeet stays chosen.
-        Draw(Setup(SpeechModelCatalog.ParakeetId), output, "model-setup", "setup-consent");
-        Draw(Setup(SpeechModelCatalog.NemotronId), output, "model-setup", "setup-consent-nemotron");
-        Draw(Setup(SpeechModelCatalog.ParakeetId), output, "model-setup", "setup-consent-focus", window =>
-            FocusKeyboard(window, Descendants((ItemsControl)window.FindName("ModelChoices")).OfType<RadioButton>().ElementAt(1)));
-        // Step 2, reviewing: on arrival the box is empty; then ticked.
-        Draw(Review(SpeechModelCatalog.ParakeetId, ticked: false), output, "model-setup", "setup-review");
-        Draw(Review(SpeechModelCatalog.ParakeetId, ticked: true), output, "model-setup", "setup-consent-ticked");
-        Draw(Review(SpeechModelCatalog.NemotronId, ticked: false), output, "model-setup", "setup-review-nemotron");
-        Draw(Review(SpeechModelCatalog.NemotronId, ticked: true), output, "model-setup", "setup-consent-nemotron-ticked");
+        // Setup opens on the terms: on arrival the box is empty, then ticked, then with keyboard focus on the terms link.
+        Draw(Review(ticked: false), output, "model-setup", "setup-review");
+        Draw(Review(ticked: true), output, "model-setup", "setup-consent-ticked");
+        Draw(Review(ticked: false), output, "model-setup", "setup-review-focus", window =>
+            FocusKeyboard(window, (IInputElement)window.FindName("TermsCheckBox")));
         // A portable-local copy has the longest storage sentence: the tightest fit.
-        Draw(Review(SpeechModelCatalog.ParakeetId, ticked: false, ModelStorageMode.Portable), output, "model-setup", "setup-consent-portable");
+        Draw(Review(ticked: false, ModelStorageMode.Portable), output, "model-setup", "setup-consent-portable");
         // The app reports the chosen model's manifest size as the download total.
         var total = SpeechModelCatalog.Parakeet.Manifest.ExpectedBytes;
         var downloadStart = new ModelSetupWindow();
@@ -322,19 +288,13 @@ internal static class CaptureProbe
         Draw(verifying, output, "model-setup", "setup-verifying");
         var failure = new ModelSetupWindow();
         failure.ShowProgress(400L * 1024 * 1024, total);
-        failure.ShowFailure("Unable to read data from the transport connection.", connectionDropped: true);
+        failure.ShowFailure("Unable to read data from the transport connection.", SetupFailure.ConnectionDropped);
         Draw(failure, output, "model-setup", "setup-failure");
         // A failure that is not a dropped connection, with a system message long enough to wrap.
         var otherFailure = new ModelSetupWindow();
         otherFailure.ShowProgress(400L * 1024 * 1024, total);
-        otherFailure.ShowFailure("The downloaded file did not match the size the server reported. Expected 714080256 bytes and received 419430400 bytes.", connectionDropped: false);
+        otherFailure.ShowFailure("The downloaded file did not match the size the server reported. Expected 714080256 bytes and received 419430400 bytes.", SetupFailure.Unfinished);
         Draw(otherFailure, output, "model-setup", "setup-failure-other");
-        var missing = new ModelSetupWindow();
-        missing.ShowMissingEnginePrerequisite();
-        Draw(missing, output, "model-setup", "setup-engine-missing");
-        var couldNotStart = new ModelSetupWindow();
-        couldNotStart.ShowEngineStartPrerequisite();
-        Draw(couldNotStart, output, "model-setup", "setup-engine-start");
         // The whole file arrived but failed its check against the pinned size and hash.
         var checkFailed = new ModelSetupWindow();
         checkFailed.ShowProgress(total, total);
@@ -344,23 +304,12 @@ internal static class CaptureProbe
         diskFull.ShowProgress(400L * 1024 * 1024, total);
         diskFull.ShowFailure(new IOException("There is not enough space on the disk.", unchecked((int)0x80070070)), @"C:\");
         Draw(diskFull, output, "model-setup", "setup-failure-disk-full");
-        var couldNotStartFocus = new ModelSetupWindow();
-        couldNotStartFocus.ShowEngineStartPrerequisite();
-        Draw(couldNotStartFocus, output, "model-setup", "setup-engine-start-focus", window => FocusKeyboard(window, (IInputElement)window.FindName("VisualCppLink")));
     }
 
-    private static ModelSetupWindow Setup(string modelId, ModelStorageMode storage = ModelStorageMode.Shared)
+    // Setup as it opens, with the terms box ticked or not.
+    private static ModelSetupWindow Review(bool ticked, ModelStorageMode storage = ModelStorageMode.Shared)
     {
-        var setup = new ModelSetupWindow(modelId);
-        setup.ShowDownloadConsent(storage);
-        return setup;
-    }
-
-    // Reached the way a person does: Continue on step 1, then the box ticked or not.
-    private static ModelSetupWindow Review(string modelId, bool ticked, ModelStorageMode storage = ModelStorageMode.Shared)
-    {
-        var review = Setup(modelId, storage);
-        ((Button)review.FindName("ContinueButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var review = new ModelSetupWindow(storage);
         ((CheckBox)review.FindName("TermsCheckBox")).IsChecked = ticked;
         return review;
     }
@@ -369,13 +318,13 @@ internal static class CaptureProbe
     {
         var clock = new FixedClock(Now.AddDays(-1));
         var history = new DictationHistory(clock);
-        history.Add(new FinalizedDictation("Order more filament before the weekend print run.", "en-US"));
+        history.Add(new FinalizedDictation("Order more filament before the weekend print run."));
         clock.Now = Now.AddMinutes(-42);
-        history.Add(new FinalizedDictation("Przypomnij mi o spotkaniu z zespołem w czwartek rano.", "pl-PL"));
+        history.Add(new FinalizedDictation("Przypomnij mi o spotkaniu z zespołem w czwartek rano."));
         clock.Now = Now.AddMinutes(-3);
-        history.Add(new FinalizedDictation("Thanks for the review. I moved the retry into the download client and kept the timeout where it was, so the settings page no longer waits on the network before it opens.", "en-US") { Inserted = false });
+        history.Add(new FinalizedDictation("Thanks for the review. I moved the retry into the download client and kept the timeout where it was, so the settings page no longer waits on the network before it opens.") { Inserted = false });
         clock.Now = Now;
-        history.Add(new FinalizedDictation("Short note.", "auto"));
+        history.Add(new FinalizedDictation("Short note."));
         Draw(new DictationHistoryWindow(history, clock, () => 100), output, "history", "history-list");
         // The not-inserted row selected from the keyboard: its actions are the row's own keys (Enter pastes, Del removes).
         Draw(new DictationHistoryWindow(history, clock, () => 100), output, "history", "history-list-focus", window =>
@@ -391,8 +340,8 @@ internal static class CaptureProbe
     private static void Teach(string output)
     {
         const string sentence = "The app uses model view model for the settings screen.";
-        Draw(new TeachWindow(new FinalizedDictation(sentence, "en-US"), _ => null), output, "teach", "teach-start");
-        Draw(new TeachWindow(new FinalizedDictation(sentence, "en-US"), _ => null), output, "teach", "teach-fix", window =>
+        Draw(new TeachWindow(new FinalizedDictation(sentence), _ => null), output, "teach", "teach-start");
+        Draw(new TeachWindow(new FinalizedDictation(sentence), _ => null), output, "teach", "teach-fix", window =>
         {
             var chips = Descendants((ItemsControl)window.FindName("WordList")).OfType<ToggleButton>().ToList();
             Toggle(chips[3]);
@@ -401,20 +350,20 @@ internal static class CaptureProbe
             Flush(window);
             ((TextBox)window.FindName("DesiredBox")).Text = "MVVM";
         });
-        Draw(new TeachWindow(new FinalizedDictation(sentence, "en-US"), _ => null), output, "teach", "teach-fixes-pending", window =>
+        Draw(new TeachWindow(new FinalizedDictation(sentence), _ => null), output, "teach", "teach-fixes-pending", window =>
         {
             var teach = (TeachWindow)window;
             AddFix(teach, 3, 5, "MVVM");
             AddFix(teach, 8, 8, "settings view");
         });
-        Draw(new TeachWindow(new FinalizedDictation(sentence, "en-US"), _ => null), output, "teach", "teach-saved", window =>
+        Draw(new TeachWindow(new FinalizedDictation(sentence), _ => null), output, "teach", "teach-saved", window =>
         {
             var teach = (TeachWindow)window;
             AddFix(teach, 3, 5, "MVVM");
             Click((Button)teach.FindName("SaveButton"));
         });
         const string longSentence = "After the stand-up we agreed to move the cube nets deployment to the staging cluster, rerun the post gress migration on Thursday, and ask the wire guard maintainers whether the new handshake timeout is configurable per peer.";
-        Draw(new TeachWindow(new FinalizedDictation(longSentence, "en-US"), _ => null), output, "teach", "teach-long", window =>
+        Draw(new TeachWindow(new FinalizedDictation(longSentence), _ => null), output, "teach", "teach-long", window =>
         {
             var teach = (TeachWindow)window;
             AddFix(teach, 8, 9, "Kubernetes");
@@ -424,7 +373,7 @@ internal static class CaptureProbe
             ((TextBox)teach.FindName("DesiredBox")).Text = "PostgreSQL";
         });
         // A range that runs from the end of one line of words onto the next, beside a set-aside fix longer than the words it replaces.
-        Draw(new TeachWindow(new FinalizedDictation(longSentence, "en-US"), _ => null), output, "teach", "teach-range-wrap", window =>
+        Draw(new TeachWindow(new FinalizedDictation(longSentence), _ => null), output, "teach", "teach-range-wrap", window =>
         {
             var teach = (TeachWindow)window;
             AddFix(teach, 25, 26, "WireGuard VPN tunnel");
@@ -458,11 +407,11 @@ internal static class CaptureProbe
 
     private static void Vocabulary(string output)
     {
-        var importing = new VocabularyEditor([], "normal", [Development]);
+        var importing = new VocabularyEditor([], [Development]);
         Draw(new ImportPackWindow("software-development" + VocabularyPackCodec.Extension, ["Grafana", "Terraform", "Zigbee"], importing),
-            output, "import-pack", "import-pack-preview", window => ((ComboBox)window.FindName("ScopeBox")).SelectedValue = "en");
-        var editing = new VocabularyEditor([], "normal", [Development]) { ShowAllPacks = true };
-        Draw(new PackEditorWindow(editing.VisiblePacks.Single(), editing), output, "pack-editor", "pack-editor");
+            output, "import-pack", "import-pack-preview");
+        var editing = new VocabularyEditor([], [Development]);
+        Draw(new PackEditorWindow(editing.PackItems.Single(), editing), output, "pack-editor", "pack-editor");
         Draw(new ExportPhrasesWindow("Software development", Development.Phrases, "Software development"), output, "export", "export-review");
         const string longPack = "Mechanical engineering and additive manufacturing for production tooling";
         string[] longPhrases = ["fused deposition modelling", "selective laser sintering", "thermoplastic polyurethane filament",

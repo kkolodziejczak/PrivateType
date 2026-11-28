@@ -34,16 +34,6 @@ if (Test-Path -LiteralPath $WorkingDirectory) {
 }
 
 $engineFiles = @(
-    'nemo-speech.exe',
-    'nemo_speech_asr.dll',
-    'ggml.dll',
-    'ggml-base.dll',
-    'ggml-cpu.dll',
-    'ggml-vulkan.dll',
-    'vulkan-1.dll'
-)
-
-$inProcessEngineFiles = @(
     'ParakeetRuntime.Net.dll',
     'TestableIO.System.IO.Abstractions.Wrappers.dll',
     'Testably.Abstractions.FileSystem.Interface.dll'
@@ -53,18 +43,6 @@ $noticeFiles = @(
     'LICENSE',
     'licenses\THIRD-PARTY-NOTICES.txt',
     'licenses\PrivateType-MIT.txt',
-    'licenses\NeMo-Speech.cpp\LICENSE',
-    'licenses\NeMo-Speech.cpp\NOTICE',
-    'licenses\NeMo-Speech.cpp\THIRD_PARTY_NOTICES.md',
-    'licenses\NeMo-Speech.cpp\third_party\cpp-httplib\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\ggml\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\llama.cpp\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\miniaudio\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\vcpkg\abseil\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\vcpkg\protobuf\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\vcpkg\sentencepiece\LICENSE',
-    'licenses\NeMo-Speech.cpp\third_party\vcpkg\utf8-range\LICENSE',
-    'licenses\VulkanRT-License.txt',
     'licenses\NAudio-MIT.txt',
     'licenses\ParakeetRuntime.Net-MIT.txt',
     'licenses\ParakeetRuntime.Net-THIRD-PARTY-NOTICES.md',
@@ -114,12 +92,12 @@ try {
             }
         }
     }
+    # The speech engine runs inside the app, so its files sit beside the app's own.
     foreach ($engineFile in $engineFiles) {
-        Assert-ReleaseFile (Join-Path $releaseDirectory "app\engine\bin\$engineFile")
+        Assert-ReleaseFile (Join-Path $releaseDirectory "app\$engineFile")
     }
-    # Parakeet runs in the app's own process, so the server check below does not cover it.
-    foreach ($inProcessFile in $inProcessEngineFiles) {
-        Assert-ReleaseFile (Join-Path $releaseDirectory "app\$inProcessFile")
+    if (Test-Path -LiteralPath (Join-Path $releaseDirectory 'app\engine')) {
+        throw 'Portable archive still contains the removed engine folder.'
     }
     foreach ($noticeFile in $noticeFiles) {
         Assert-ReleaseFile (Join-Path $releaseDirectory "app\$noticeFile")
@@ -129,9 +107,9 @@ try {
         throw 'Portable archive must not contain a downloaded model.'
     }
 
-    # Curated vocabulary packs and the engine probe are repository-only.
+    # Curated vocabulary packs are repository-only.
     $repositoryOnly = Get-ChildItem -LiteralPath $releaseDirectory -Recurse -Force |
-        Where-Object { $_.Name -like '*.privatetype-vocabulary.json' -or $_.Name -eq 'vocabulary-packs' -or $_.Name -like 'PrivateType.EngineProbe*' }
+        Where-Object { $_.Name -like '*.privatetype-vocabulary.json' -or $_.Name -eq 'vocabulary-packs' }
     if ($repositoryOnly) {
         throw "Portable archive must not contain repository-only files: $($repositoryOnly.Name -join ', ')"
     }
@@ -143,21 +121,12 @@ try {
 
     Assert-ReleaseFile (Join-Path $relocatedDirectory 'PrivateType.exe')
     Assert-ReleaseFile (Join-Path $relocatedDirectory 'app\PrivateType.exe')
-    Assert-ReleaseFile (Join-Path $relocatedDirectory 'app\engine\bin\nemo-speech.exe')
+    Assert-ReleaseFile (Join-Path $relocatedDirectory 'app\ParakeetRuntime.Net.dll')
     if (Test-Path -LiteralPath (Join-Path $relocatedDirectory 'app\models')) {
         throw 'Relocated portable archive unexpectedly contains a downloaded model.'
     }
 
-    # The engine must start from the ZIP alone, even on a computer without graphics drivers. The
-    # device check exits non-zero when it finds no graphics device, so only its list counts.
-    $PSNativeCommandUseErrorActionPreference = $false
-    $doctor =& (Join-Path $relocatedDirectory 'app\engine\bin\nemo-speech.exe') --json doctor | Out-String | ConvertFrom-Json
-    $global:LASTEXITCODE = 0
-    if (!($doctor.devices | Where-Object type -EQ 'cpu')) {
-        throw 'The packaged engine did not start and list the processor.'
-    }
-
-    Write-Host "PASS: clean unpack, whole-folder relocation, and engine start validated: $relocatedDirectory"
+    Write-Host "PASS: clean unpack and whole-folder relocation validated: $relocatedDirectory"
 }
 finally {
     if (Test-Path -LiteralPath $WorkingDirectory) {

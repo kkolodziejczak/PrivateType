@@ -20,12 +20,17 @@ internal sealed class RuntimeSpeechEngine(Action<string, Exception?, (string Nam
 
     public string? LoadedDevicePreference { get; private set; }
 
+    internal const string MissingModelMessage = "The verified speech model file is missing. Restart PrivateType to download it again.";
+
     public async Task StartAsync(string modelPath, string devicePreference, TimeSpan loadDeadline)
     {
         Stop();
         var started = Stopwatch.GetTimestamp();
         try
         {
+            // Startup checked the file; it can still be deleted while PrivateType runs.
+            if (!File.Exists(modelPath))
+                throw new FileNotFoundException(MissingModelMessage, modelPath);
             var model = new SpeechModel(Path.GetDirectoryName(modelPath)!, SpeechModel.Parakeet);
             // The package keeps a small record beside the file once it has checked it, so only the first load
             // reads the whole file. The check happens in place; nothing is copied or downloaded. It reads at the
@@ -37,7 +42,7 @@ internal sealed class RuntimeSpeechEngine(Action<string, Exception?, (string Nam
             }
 
             using var deadline = new CancellationTokenSource(loadDeadline);
-            var loaded = await SpeechEngine.LoadAsync(model, new SpeechEngineOptions(UseGpu: devicePreference != ModelDevices.Processor), deadline.Token);
+            var loaded = await SpeechEngine.LoadAsync(model, Options(devicePreference), deadline.Token);
             engine = loaded;
             LoadedDevicePreference = devicePreference;
             diagnostics("runtime.loaded", null,
@@ -53,6 +58,13 @@ internal sealed class RuntimeSpeechEngine(Action<string, Exception?, (string Nam
             throw;
         }
     }
+
+    // Automatic lets the engine choose a graphics card and skip integrated graphics; naming an adapter
+    // uses it even when it is integrated. Either falls back to the processor when the adapter can't run it.
+    internal static SpeechEngineOptions Options(string devicePreference) =>
+        devicePreference == ModelDevices.Processor ? new SpeechEngineOptions(UseGpu: false)
+        : ModelDevices.AdapterName(devicePreference) is { } adapter ? new SpeechEngineOptions(GpuNameContains: adapter)
+        : new SpeechEngineOptions();
 
     public async Task<string> TranscribeAsync(float[] samples16KhzMono, CancellationToken cancellationToken)
     {
