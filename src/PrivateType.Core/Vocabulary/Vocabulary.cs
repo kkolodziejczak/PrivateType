@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Vocabulary;
 
 // A desired spelling of a word or phrase. It applies in every language the model hears.
 public sealed record VocabularyEntry(string Phrase);

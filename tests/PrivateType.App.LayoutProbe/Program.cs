@@ -4,7 +4,9 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PrivateType.App;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Model;
+using PrivateType.Core.Settings;
 using Forms = System.Windows.Forms;
 
 if (args.Length >= 3 && string.Equals(args[0], "--cache-worker", StringComparison.OrdinalIgnoreCase))

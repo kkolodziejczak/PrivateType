@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Vocabulary;
 
 // A taught rewrite: when a dictation contains Heard, write Phrase instead. Heard is what the
 // model produced, which the user chose to keep through Teach or Settings.

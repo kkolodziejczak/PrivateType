@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Model;
 
 public sealed record SpeechModelDefinition(
     string Id,

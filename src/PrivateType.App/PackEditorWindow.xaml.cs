@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
-using PrivateType.Core;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.App;
 

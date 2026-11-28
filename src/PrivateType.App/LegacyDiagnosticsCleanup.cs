@@ -1,5 +1,5 @@
-using PrivateType.Core;
 using System.IO;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App;
 

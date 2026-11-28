@@ -1,6 +1,6 @@
-using PrivateType.Core;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App;
 

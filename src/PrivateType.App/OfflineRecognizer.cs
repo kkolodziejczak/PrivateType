@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Threading.Channels;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App;
 

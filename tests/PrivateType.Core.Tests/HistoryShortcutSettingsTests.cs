@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.Core.Tests;
 

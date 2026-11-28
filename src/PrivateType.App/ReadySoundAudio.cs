@@ -1,6 +1,6 @@
 using System.IO;
 using NAudio.Wave;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App;
 

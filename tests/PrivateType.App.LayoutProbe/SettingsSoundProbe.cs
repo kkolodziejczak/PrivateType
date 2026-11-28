@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 internal static class SettingsSoundProbe
 {

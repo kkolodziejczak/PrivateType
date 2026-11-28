@@ -1,4 +1,5 @@
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App;
 
@@ -18,9 +19,9 @@ public sealed record ChoiceOption(string Id, string Label)
 
     public static IReadOnlyList<ChoiceOption> SpokenCueVoices { get; } =
     [
-        new(PrivateType.Core.SpokenCueVoices.Female, "Female voice"),
-        new(PrivateType.Core.SpokenCueVoices.Male, "Male voice"),
-        new(PrivateType.Core.SpokenCueVoices.Off, "Off")
+        new(PrivateType.Core.Settings.SpokenCueVoices.Female, "Female voice"),
+        new(PrivateType.Core.Settings.SpokenCueVoices.Male, "Male voice"),
+        new(PrivateType.Core.Settings.SpokenCueVoices.Off, "Off")
     ];
 
     public static IReadOnlyList<ChoiceOption> HistoryRetentions { get; } =

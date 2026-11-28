@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Vocabulary;
 
 // Messages describe the problem without quoting file content.
 public sealed class VocabularyPackFormatException(string message) : Exception(message);

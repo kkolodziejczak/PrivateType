@@ -8,7 +8,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
 using Input = System.Windows.Input;
 
 // Uses synthetic sentences only; never real dictated content.

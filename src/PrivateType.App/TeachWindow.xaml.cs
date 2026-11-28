@@ -3,7 +3,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.App;
 

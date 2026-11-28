@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.Core.Tests;
 

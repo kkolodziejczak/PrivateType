@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Settings;
 
 // Settings are shared by every copy for a Windows user, older ones included. Fields whose shape
 // changed in 2.0 are saved under new names, so a 1.x copy still finds its own fields as it left them.

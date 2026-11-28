@@ -1,4 +1,7 @@
-namespace PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Vocabulary;
+
+namespace PrivateType.Core.Settings;
 
 public static class PortableSettingsValidator
 {

@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.Core.Tests;
 

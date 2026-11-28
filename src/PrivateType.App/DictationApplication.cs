@@ -1,8 +1,11 @@
 using Microsoft.Win32;
-using PrivateType.Core;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Threading;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Model;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 using Forms = System.Windows.Forms;
 using Wpf = System.Windows;
 

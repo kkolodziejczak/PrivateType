@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Threading.Channels;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Dictation;
 
 public sealed class DictationSession : IAsyncDisposable
 {

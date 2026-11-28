@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 // Renders each Settings page whole, with realistic content, for docs/SETTINGS.md.
 internal static class DocsScreenshotProbe

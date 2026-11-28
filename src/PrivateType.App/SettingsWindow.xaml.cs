@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 using Input = System.Windows.Input;
 
 namespace PrivateType.App;

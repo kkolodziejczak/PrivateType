@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App;
 

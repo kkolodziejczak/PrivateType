@@ -1,5 +1,5 @@
 using System.Globalization;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App;
 

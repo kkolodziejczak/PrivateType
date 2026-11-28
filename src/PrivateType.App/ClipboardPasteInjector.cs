@@ -1,6 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
 using Forms = System.Windows.Forms;
 
 namespace PrivateType.App;

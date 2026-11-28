@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
-using PrivateType.Core;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.App;
 

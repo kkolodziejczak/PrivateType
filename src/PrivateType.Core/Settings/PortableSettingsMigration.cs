@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
+using PrivateType.Core.Vocabulary;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Settings;
 
 // Upgrades settings JSON in memory. A readable older file is never rewritten on load; the current
 // schema is written only by the next successful save, and that save leaves the older fields in place.

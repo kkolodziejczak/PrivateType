@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Model;
 
 public sealed class ModelCacheCoordinator
 {

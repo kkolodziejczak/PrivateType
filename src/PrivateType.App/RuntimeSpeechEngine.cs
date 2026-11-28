@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using ParakeetRuntime.Net;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App;
 

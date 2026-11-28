@@ -1,5 +1,7 @@
 using System.Text;
 using Xunit;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.Core.Tests;
 

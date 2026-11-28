@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Xunit;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.Core.Tests;
 

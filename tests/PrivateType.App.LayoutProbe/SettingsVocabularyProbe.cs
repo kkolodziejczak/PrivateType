@@ -6,7 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 
 // The Vocabulary page (Vocabulary 1 · v1): one list for every language, corrections, and packs.
 internal static class SettingsVocabularyProbe

@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Model;
 
 public sealed record ModelManifest(string Version, Uri DownloadUri, string FileName, long ExpectedBytes, string Sha256);
 

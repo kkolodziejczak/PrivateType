@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Dictation;
 
 // Predicts how long a model that transcribes on release will take, from how long the user spoke,
 // and learns this computer's speed from every finished dictation. Kept in memory only.

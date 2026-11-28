@@ -8,7 +8,10 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Model;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 
 // Draws every window in its realistic states as <screen>/<state>-dark.png for design review, with fixed synthetic data,
 // at the owner's display scale, composited on a plain desktop colour. It checks nothing; the layout probe does that.

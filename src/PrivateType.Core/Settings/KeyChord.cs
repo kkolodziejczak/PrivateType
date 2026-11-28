@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Settings;
 
 // A global shortcut with any modifiers, such as Win+Shift+V for recent dictations.
 public sealed record KeyChord(bool Control, bool Shift, bool Alt, bool Windows, int VirtualKey)

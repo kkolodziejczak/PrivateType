@@ -1,6 +1,6 @@
 # Speech model artifact
 
-PrivateType runs one model. It is downloaded separately after the user accepts its terms, and it is not included in the portable ZIP. The identity below is pinned in `src/PrivateType.Core/SpeechModels.cs`, and a test checks that it matches the file the ParakeetRuntime.Net package pins.
+PrivateType runs one model. It is downloaded separately after the user accepts its terms, and it is not included in the portable ZIP. The identity below is pinned in `src/PrivateType.Core/Model/SpeechModels.cs`, and a test checks that it matches the file the ParakeetRuntime.Net package pins.
 
 ## Parakeet TDT 0.6B v3
 

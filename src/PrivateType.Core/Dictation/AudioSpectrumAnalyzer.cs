@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Dictation;
 
 internal static class AudioSpectrumAnalyzer
 {

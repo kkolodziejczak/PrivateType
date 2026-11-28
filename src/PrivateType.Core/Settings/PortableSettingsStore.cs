@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Settings;
 
 // Unreadable means the settings are safe defaults rather than what the file holds.
 public sealed record SettingsLoadResult(PortableSettings Settings, string? Warning = null, bool Unreadable = false);

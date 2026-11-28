@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using PrivateType.Core;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App;
 

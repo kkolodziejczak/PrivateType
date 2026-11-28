@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace PrivateType.Core;
+namespace PrivateType.Core.Model;
 
 public static class ModelArtifactVerifier
 {

@@ -1,4 +1,4 @@
-namespace PrivateType.Core;
+namespace PrivateType.Core.Dictation;
 
 public static class DictationHistoryRetentions
 {

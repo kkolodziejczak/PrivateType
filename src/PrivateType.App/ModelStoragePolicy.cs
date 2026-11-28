@@ -1,5 +1,5 @@
 using System.IO;
-using PrivateType.Core;
+using PrivateType.Core.Model;
 
 namespace PrivateType.App;
 

@@ -3,7 +3,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using PrivateType.Core;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
 using Forms = System.Windows.Forms;
 using Input = System.Windows.Input;
 
