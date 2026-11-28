@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PrivateType.App.Settings;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 
@@ -107,30 +108,7 @@ internal static class SettingsVocabularyProbe
         {
             try
             {
-                var editor = window.Vocabulary;
-                editor.Add().Phrase = "Duplicate";
-                editor.Add().Phrase = " Duplicate ";
-                Click(window, "SaveSettingsButton");
-                Require(window.IsVisible && ((RadioButton)window.FindName("VocabularyTab")).IsChecked == true,
-                    "A vocabulary error must keep Settings open on the Vocabulary page.");
-                Require(((TextBlock)window.FindName("ValidationText")).Text.Contains("twice", StringComparison.Ordinal)
-                    && !((TextBlock)window.FindName("ValidationText")).Text.Contains("Duplicate", StringComparison.Ordinal),
-                    "The error must explain the duplicate without quoting the phrase.");
-
-                editor.Remove(editor.Rows.Last());
-                editor.Add().Phrase = "WireGuard";
-                editor.Add();
-
-                var half = editor.AddCorrection();
-                half.Heard = "wire guard";
-                Click(window, "SaveSettingsButton");
-                Require(window.IsVisible && ((TextBlock)window.FindName("ValidationText")).Text.StartsWith("Correction:", StringComparison.Ordinal)
-                    && !((TextBlock)window.FindName("ValidationText")).Text.Contains("wire", StringComparison.Ordinal),
-                    "A half-filled correction must block saving with a content-free error.");
-                half.Phrase = "WireGuard";
-                editor.AddCorrection();
-                editor.CorrectAfterDictation = false;
-                Click(window, "SaveSettingsButton");
+                EditPastErrorsAndSave(window);
             }
             catch (Exception exception)
             {
@@ -141,11 +119,39 @@ internal static class SettingsVocabularyProbe
         window.ShowDialog();
         if (failure is not null)
             throw failure;
-        Require(window.SavedSettings is { } saved
-            && saved.Vocabulary.SequenceEqual([new VocabularyEntry("Duplicate"), new VocabularyEntry("WireGuard")])
-            && saved.VocabularyCorrections.SequenceEqual([new VocabularyCorrection("wire guard", "WireGuard")])
-            && !saved.CorrectAfterDictation,
-            "Saved settings must carry normalized phrases, corrections, and the correction switch.");
+        var saved = window.SavedSettings ?? throw new InvalidOperationException("Saved settings must carry normalized phrases, corrections, and the correction switch; nothing was saved.");
+        Require(saved.Vocabulary.SequenceEqual([new VocabularyEntry("Duplicate"), new VocabularyEntry("WireGuard")]), "Saved settings must carry normalized phrases.");
+        Require(saved.VocabularyCorrections.SequenceEqual([new VocabularyCorrection("wire guard", "WireGuard")]), "Saved settings must carry the corrections.");
+        Require(!saved.CorrectAfterDictation, "Saved settings must carry the correction switch.");
+    }
+
+    // A duplicate phrase and then a half-filled correction each block saving; fixed, the third save goes through.
+    private static void EditPastErrorsAndSave(SettingsWindow window)
+    {
+        var editor = window.Vocabulary;
+        var validation = (TextBlock)window.FindName("ValidationText");
+        editor.Add().Phrase = "Duplicate";
+        editor.Add().Phrase = " Duplicate ";
+        Click(window, "SaveSettingsButton");
+        Require(window.IsVisible && ((RadioButton)window.FindName("VocabularyTab")).IsChecked == true,
+            "A vocabulary error must keep Settings open on the Vocabulary page.");
+        Require(validation.Text.Contains("twice", StringComparison.Ordinal), "The error must explain the duplicate.");
+        Require(!validation.Text.Contains("Duplicate", StringComparison.Ordinal), "The error must not quote the phrase.");
+
+        editor.Remove(editor.Rows.Last());
+        editor.Add().Phrase = "WireGuard";
+        editor.Add();
+
+        var half = editor.AddCorrection();
+        half.Heard = "wire guard";
+        Click(window, "SaveSettingsButton");
+        Require(window.IsVisible, "A half-filled correction must block saving.");
+        Require(validation.Text.StartsWith("Correction:", StringComparison.Ordinal), "A half-filled correction must say the correction is the problem.");
+        Require(!validation.Text.Contains("wire", StringComparison.Ordinal), "A half-filled correction's error must not quote its words.");
+        half.Phrase = "WireGuard";
+        editor.AddCorrection();
+        editor.CorrectAfterDictation = false;
+        Click(window, "SaveSettingsButton");
     }
 
     private static AutomationPeer AutomationPeer(UIElement element) =>

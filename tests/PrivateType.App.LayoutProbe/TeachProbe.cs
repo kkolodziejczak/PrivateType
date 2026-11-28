@@ -68,92 +68,130 @@ internal static class TeachProbe
         try
         {
             Flush(window);
-            var save = (Button)window.FindName("SaveButton");
-            var desired = (TextBox)window.FindName("DesiredBox");
-            Require(window.Words.Count == 10 && !save.IsEnabled, "The dialog must show every word and wait for a selection.");
-            Require(window.FindName("ScopeBox") is null, "Teach asks for no language: a fix applies in every language.");
-            var chips = Descendants((ItemsControl)window.FindName("WordList")).OfType<ToggleButton>().ToList();
-            Require(chips.Count == 10 && chips.All(chip => chip.Focusable && AutomationPeer(chip).GetName().Length > 0), "Every word must be a focusable, named chip.");
-            Capture(window, outputDirectory, "teach-no-selection.png");
-
-            Click(chips[3]);
-            Require(window.Words.Count(word => word.IsSelected) == 1 && desired.Text == "model" && save.IsEnabled,
-                "One click must select one word and prefill it.");
-            Capture(window, outputDirectory, "teach-one-word.png");
-
-            Click(chips[5]);
-            Require(window.Words.Where(word => word.IsSelected).Select(word => word.Index).SequenceEqual([3, 4, 5]) && desired.Text == "model view model",
-                "A second click must select the contiguous range.");
-            Require(chips.Select(chip => chip.IsChecked == true).SequenceEqual(window.Words.Select(word => word.IsSelected)), "Chips must mirror the selection.");
-            desired.Text = "MVVM";
-            Flush(window);
-            Require((string)save.Content == "Save fix", "One pending fix must offer to save one fix.");
-            Capture(window, outputDirectory, "teach-range-edited.png");
-
-            Click(chips[4]);
-            Require(window.Words.Where(word => word.IsSelected).Select(word => word.Index).SequenceEqual([4]) && desired.Text == "MVVM",
-                "A click inside the range must restart the selection without overwriting a typed correction.");
-            Click(chips[5]);
-            Click(chips[6]);
-            Click(chips[7]);
-            Require(window.Words.Where(word => word.IsSelected).Select(word => word.Index).SequenceEqual([4, 5, 6, 7]),
-                "Clicking word after word must keep growing the range.");
-            Click(chips[7]);
-            Require(window.Words.Where(word => word.IsSelected).Select(word => word.Index).SequenceEqual([4, 5, 6]),
-                "Clicking an end word must remove it.");
-            Capture(window, outputDirectory, "teach-long-range.png");
-
-            PressEscape(window);
-            Click(chips[1]);
-            window.ExtendSelection(2);
-            window.ExtendSelection(3);
-            Require(window.Words.Where(word => word.IsSelected).Select(word => word.Index).SequenceEqual([1, 2, 3]), "Keyboard extension must grow the range.");
-
-            PressEscape(window);
-            Require(window.IsVisible && window.Words.All(word => !word.IsSelected) && !save.IsEnabled, "Escape must clear the selection before closing.");
-
-            // Several fixes for one sentence.
-            var add = (Button)window.FindName("AddFixButton");
-            Click(chips[3]);
-            Click(chips[5]);
-            desired.Text = "MVVM";
-            Flush(window);
-            Click(add);
-            Require(window.Fixes.Count == 1 && window.Words.Where(word => word.IsFixed).Select(word => word.Index).SequenceEqual([3, 4, 5])
-                && !chips[4].IsEnabled && desired.Text.Length == 0 && window.Words.All(word => !word.IsSelected) && save.IsEnabled && (string)save.Content == "Save fix",
-                "Adding a fix must mark its words, clear the selection and spelling, and keep Save available.");
-            Capture(window, outputDirectory, "teach-one-fix.png");
-
-            Click(chips[1]);
-            Require(desired.Text == "app", "The next selection must prefill again after a fix was added.");
-            desired.Text = "App";
-            Flush(window);
-            Require((string)save.Content == "Save 2 fixes", "A pending fix must count toward the fixes to save.");
-            Click(add);
-            Require(window.Fixes.Select(fix => fix.Entry).SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")]),
-                "Fixes must stay in sentence order.");
-            var fixList = (ItemsControl)window.FindName("FixList");
-            Require(fixList.Items.Count == 2 && ((FrameworkElement)window.FindName("FixesPanel")).IsVisible, "Added fixes must be listed.");
-            Capture(window, outputDirectory, "teach-two-fixes.png");
-
-            window.ActivateWord(0);
-            window.ActivateWord(4);
-            Flush(window);
-            Require(!add.IsEnabled && ((TextBlock)window.FindName("SelectionHint")).Text.Length > 0, "A selection over fixed words must not be addable and must say why.");
-            Capture(window, outputDirectory, "teach-overlap.png");
-            PressEscape(window);
-            Require(((TextBlock)window.FindName("SelectionHint")).Text.Length == 0, "Clearing the selection must clear the hint.");
-
-            var remove = Descendants(fixList).OfType<Button>().ToList();
-            Require(remove.Count == 2 && remove.All(button => AutomationPeer(button).GetName().StartsWith("Remove fix", StringComparison.Ordinal)), "Every fix needs a named remove button.");
-            Click(remove[0]);
-            Require(window.Fixes.Count == 1 && chips[1].IsEnabled && !window.Words[1].IsFixed && (string)save.Content == "Save fix", "Removing a fix must free its words.");
+            var chips = VerifyOpening(window, outputDirectory);
+            VerifyMouseSelection(window, chips, outputDirectory);
+            VerifyKeyboardSelection(window, chips);
+            VerifySeveralFixes(window, chips, outputDirectory);
+            VerifyOverlapAndRemoval(window, chips, outputDirectory);
         }
         finally
         {
             window.Close();
         }
     }
+
+    // Before any selection: every word as a chip, no language, nothing to save yet. Returns the chips.
+    private static List<ToggleButton> VerifyOpening(TeachWindow window, string outputDirectory)
+    {
+        Require(window.Words.Count == 10, "The dialog must show every word.");
+        Require(!((Button)window.FindName("SaveButton")).IsEnabled, "The dialog must wait for a selection.");
+        Require(window.FindName("ScopeBox") is null, "Teach asks for no language: a fix applies in every language.");
+        var chips = Descendants((ItemsControl)window.FindName("WordList")).OfType<ToggleButton>().ToList();
+        Require(chips.Count == 10, "Every word must be a chip.");
+        Require(chips.All(chip => chip.Focusable && AutomationPeer(chip).GetName().Length > 0), "Every word must be a focusable, named chip.");
+        Capture(window, outputDirectory, "teach-no-selection.png");
+        return chips;
+    }
+
+    private static void VerifyMouseSelection(TeachWindow window, List<ToggleButton> chips, string outputDirectory)
+    {
+        var save = (Button)window.FindName("SaveButton");
+        var desired = (TextBox)window.FindName("DesiredBox");
+        Click(chips[3]);
+        Require(window.Words.Count(word => word.IsSelected) == 1, "One click must select one word.");
+        Require(desired.Text == "model" && save.IsEnabled, "One click must prefill the selected word.");
+        Capture(window, outputDirectory, "teach-one-word.png");
+
+        Click(chips[5]);
+        Require(Selection(window).SequenceEqual([3, 4, 5]), "A second click must select the contiguous range.");
+        Require(desired.Text == "model view model", "A second click must prefill the contiguous range.");
+        Require(chips.Select(chip => chip.IsChecked == true).SequenceEqual(window.Words.Select(word => word.IsSelected)), "Chips must mirror the selection.");
+        desired.Text = "MVVM";
+        Flush(window);
+        Require((string)save.Content == "Save fix", "One pending fix must offer to save one fix.");
+        Capture(window, outputDirectory, "teach-range-edited.png");
+
+        Click(chips[4]);
+        Require(Selection(window).SequenceEqual([4]), "A click inside the range must restart the selection.");
+        Require(desired.Text == "MVVM", "A click inside the range must not overwrite a typed correction.");
+        Click(chips[5]);
+        Click(chips[6]);
+        Click(chips[7]);
+        Require(Selection(window).SequenceEqual([4, 5, 6, 7]), "Clicking word after word must keep growing the range.");
+        Click(chips[7]);
+        Require(Selection(window).SequenceEqual([4, 5, 6]), "Clicking an end word must remove it.");
+        Capture(window, outputDirectory, "teach-long-range.png");
+    }
+
+    private static void VerifyKeyboardSelection(TeachWindow window, List<ToggleButton> chips)
+    {
+        PressEscape(window);
+        Click(chips[1]);
+        window.ExtendSelection(2);
+        window.ExtendSelection(3);
+        Require(Selection(window).SequenceEqual([1, 2, 3]), "Keyboard extension must grow the range.");
+
+        PressEscape(window);
+        Require(window.IsVisible, "Escape must clear the selection before closing.");
+        Require(window.Words.All(word => !word.IsSelected), "Escape must clear the selection.");
+        Require(!((Button)window.FindName("SaveButton")).IsEnabled, "Escape must leave nothing to save.");
+    }
+
+    // Several fixes for one sentence.
+    private static void VerifySeveralFixes(TeachWindow window, List<ToggleButton> chips, string outputDirectory)
+    {
+        var save = (Button)window.FindName("SaveButton");
+        var desired = (TextBox)window.FindName("DesiredBox");
+        var add = (Button)window.FindName("AddFixButton");
+        Click(chips[3]);
+        Click(chips[5]);
+        desired.Text = "MVVM";
+        Flush(window);
+        Click(add);
+        const string Added = "Adding a fix must mark its words, clear the selection and spelling, and keep Save available.";
+        Require(window.Fixes.Count == 1, $"{Added} There are {window.Fixes.Count} fixes.");
+        Require(window.Words.Where(word => word.IsFixed).Select(word => word.Index).SequenceEqual([3, 4, 5]) && !chips[4].IsEnabled, $"{Added} Its words are not marked.");
+        Require(desired.Text.Length == 0 && window.Words.All(word => !word.IsSelected), $"{Added} The selection or spelling stayed.");
+        Require(save.IsEnabled && (string)save.Content == "Save fix", $"{Added} Save shows '{save.Content}' (enabled {save.IsEnabled}).");
+        Capture(window, outputDirectory, "teach-one-fix.png");
+
+        Click(chips[1]);
+        Require(desired.Text == "app", "The next selection must prefill again after a fix was added.");
+        desired.Text = "App";
+        Flush(window);
+        Require((string)save.Content == "Save 2 fixes", "A pending fix must count toward the fixes to save.");
+        Click(add);
+        Require(window.Fixes.Select(fix => fix.Entry).SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")]),
+            "Fixes must stay in sentence order.");
+        Require(((ItemsControl)window.FindName("FixList")).Items.Count == 2, "Added fixes must be listed.");
+        Require(((FrameworkElement)window.FindName("FixesPanel")).IsVisible, "Added fixes must be shown.");
+        Capture(window, outputDirectory, "teach-two-fixes.png");
+    }
+
+    private static void VerifyOverlapAndRemoval(TeachWindow window, List<ToggleButton> chips, string outputDirectory)
+    {
+        var hint = (TextBlock)window.FindName("SelectionHint");
+        window.ActivateWord(0);
+        window.ActivateWord(4);
+        Flush(window);
+        Require(!((Button)window.FindName("AddFixButton")).IsEnabled, "A selection over fixed words must not be addable.");
+        Require(hint.Text.Length > 0, "A selection over fixed words must say why it can't be added.");
+        Capture(window, outputDirectory, "teach-overlap.png");
+        PressEscape(window);
+        Require(hint.Text.Length == 0, "Clearing the selection must clear the hint.");
+
+        var remove = Descendants((ItemsControl)window.FindName("FixList")).OfType<Button>().ToList();
+        Require(remove.Count == 2, "Every fix needs a remove button.");
+        Require(remove.All(button => AutomationPeer(button).GetName().StartsWith("Remove fix", StringComparison.Ordinal)), "Every fix needs a named remove button.");
+        Click(remove[0]);
+        Require(window.Fixes.Count == 1, "Removing a fix must take it off the list.");
+        Require(chips[1].IsEnabled && !window.Words[1].IsFixed, "Removing a fix must free its words.");
+        Require((string)((Button)window.FindName("SaveButton")).Content == "Save fix", "Removing a fix must leave one fix to save.");
+    }
+
+    // The indexes of the selected words, in sentence order.
+    private static IEnumerable<int> Selection(TeachWindow window) =>
+        window.Words.Where(word => word.IsSelected).Select(word => word.Index);
 
     private static void VerifyRetryAndSave()
     {
@@ -169,29 +207,7 @@ internal static class TeachProbe
         {
             try
             {
-                var desired = (TextBox)window.FindName("DesiredBox");
-                window.ActivateWord(3);
-                desired.Text = "MVVM";
-                Flush(window);
-                Click((Button)window.FindName("AddFixButton"));
-
-                // The second fix is still pending when Save is pressed, so Save adds it first.
-                window.ActivateWord(1);
-                desired.Text = "App";
-                Flush(window);
-                Click((Button)window.FindName("SaveButton"));
-                var error = ((TextBlock)window.FindName("ErrorText")).Text;
-                Require(window.IsVisible && error.Length > 0 && !error.Contains("model", StringComparison.Ordinal) && window.Fixes.Count == 2
-                    && ((FrameworkElement)window.FindName("EditPanel")).IsVisible,
-                    "A failed save must keep the dialog, fixes, and sentence, with a content-free error.");
-                Capture(window, outputDirectory, "teach-save-error.png");
-                Click((Button)window.FindName("SaveButton"));
-
-                Require(((FrameworkElement)window.FindName("SavedPanel")).IsVisible && !((FrameworkElement)window.FindName("EditPanel")).IsVisible
-                    && ((TextBlock)window.FindName("SavedText")).Text == "Saved 2 fixes.",
-                    "A successful save must confirm how many fixes were saved.");
-                Capture(window, outputDirectory, "teach-saved.png");
-                Click((Button)window.FindName("OpenVocabularyButton"));
+                SaveTwiceThenOpenVocabulary(window, outputDirectory);
             }
             catch (Exception exception)
             {
@@ -202,13 +218,42 @@ internal static class TeachProbe
         var result = window.ShowDialog();
         if (failure is not null)
             throw failure;
-        Require(result == true && attempts.Count == 2
-            && attempts.All(taught => taught.Entries.SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")])),
+        Require(result == true, "A successful save must close the dialog with success.");
+        Require(attempts.Count == 2, $"The failed save and the retry must each try to save once, not {attempts.Count} times in all.");
+        Require(attempts.All(taught => taught.Entries.SequenceEqual([new VocabularyEntry("App"), new VocabularyEntry("MVVM")])),
             "Retry must save only the typed phrases.");
         // "app" -> "App" differs only in case, so only the MVVM fix keeps its heard wording.
         Require(attempts.All(taught => taught.Corrections.SequenceEqual([new VocabularyCorrection("model", "MVVM")])),
             "Each fix must remember the words it replaced, unless they differ only in case.");
         Require(window.OpensVocabularyAfterClose, "Open vocabulary must ask for the Vocabulary page.");
+    }
+
+    // The first save fails and the second succeeds, then the saved page opens Vocabulary.
+    private static void SaveTwiceThenOpenVocabulary(TeachWindow window, string outputDirectory)
+    {
+        var desired = (TextBox)window.FindName("DesiredBox");
+        var editPanel = (FrameworkElement)window.FindName("EditPanel");
+        window.ActivateWord(3);
+        desired.Text = "MVVM";
+        Flush(window);
+        Click((Button)window.FindName("AddFixButton"));
+
+        // The second fix is still pending when Save is pressed, so Save adds it first.
+        window.ActivateWord(1);
+        desired.Text = "App";
+        Flush(window);
+        Click((Button)window.FindName("SaveButton"));
+        var error = ((TextBlock)window.FindName("ErrorText")).Text;
+        Require(window.IsVisible && editPanel.IsVisible, "A failed save must keep the dialog and the sentence.");
+        Require(window.Fixes.Count == 2, "A failed save must keep the fixes.");
+        Require(error.Length > 0 && !error.Contains("model", StringComparison.Ordinal), "A failed save must show a content-free error.");
+        Capture(window, outputDirectory, "teach-save-error.png");
+        Click((Button)window.FindName("SaveButton"));
+
+        Require(((FrameworkElement)window.FindName("SavedPanel")).IsVisible && !editPanel.IsVisible, "A successful save must show the saved page.");
+        Require(((TextBlock)window.FindName("SavedText")).Text == "Saved 2 fixes.", "A successful save must confirm how many fixes were saved.");
+        Capture(window, outputDirectory, "teach-saved.png");
+        Click((Button)window.FindName("OpenVocabularyButton"));
     }
 
     private static void PressEscape(Window window)

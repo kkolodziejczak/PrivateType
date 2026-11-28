@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App.History;
 using PrivateType.App.Hotkeys;
+using PrivateType.App.Settings;
 using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
@@ -100,6 +101,14 @@ internal static class HistoryProbe
     private static void VerifyListStates(string outputDirectory)
     {
         var clock = new FixedClock(Now.AddDays(-1));
+        var history = FourDictations(clock);
+        VerifyListAndKeys(history, clock, outputDirectory);
+        VerifyClickPastes(history, clock);
+    }
+
+    // Yesterday's, two from earlier today (one of them dropped and long), and one from just now.
+    private static DictationHistory FourDictations(FixedClock clock)
+    {
         var history = new DictationHistory(clock);
         history.Add(new FinalizedDictation("Order more filament before the weekend print run."));
         clock.Now = Now.AddMinutes(-42);
@@ -108,7 +117,11 @@ internal static class HistoryProbe
         history.Add(new FinalizedDictation(string.Join(' ', Enumerable.Repeat("This long synthetic dictation keeps going so the preview has to wrap and then stop after three lines.", 4))) { Inserted = false });
         clock.Now = Now;
         history.Add(new FinalizedDictation("Short note."));
+        return history;
+    }
 
+    private static void VerifyListAndKeys(DictationHistory history, TimeProvider clock, string outputDirectory)
+    {
         DictationHistoryEntry? chosen = null;
         var window = CreateWindow(history, clock);
         window.Chosen += entry => chosen = entry;
@@ -117,40 +130,57 @@ internal static class HistoryProbe
         {
             Flush(window);
             var list = Find<ListBox>(window, "EntriesList");
-            Require(window.VisibleCount == 4 && list.SelectedIndex == 0, "All entries must be listed with the newest selected.");
-            var items = list.Items.Cast<DictationHistoryItem>().ToArray();
-            Require(items[0].Preview == "Short note." && items[0].Details.StartsWith("Just now", StringComparison.Ordinal), "The newest entry must come first.");
-            Require(items.Count(item => item.ShowNotInserted) == 1 && items[1].ShowNotInserted, "Only the dropped dictation shows Not inserted.");
-            Require(items[3].Details.StartsWith("1 Oct", StringComparison.Ordinal), "Entries from another day show their date.");
-            foreach (var index in Enumerable.Range(0, items.Length))
-            {
-                var container = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index);
-                // A dropped dictation adds one line saying how to paste it.
-                var tallest = items[index].ShowNotInserted ? 126 : 110;
-                Require(container.ActualHeight > 40 && container.ActualHeight < tallest, $"Entry {index} must stay compact (was {container.ActualHeight:0}).");
-                VerifyContained(window, container);
-                Require(UIElementAutomationPeer.CreatePeerForElement(container)?.GetName() == items[index].Preview, "Each entry needs its text as the accessible name.");
-            }
-            Require(Find<Button>(window, "ClearAllButton").IsEnabled, "Clear all is available when entries exist.");
+            VerifyListing(window, list);
             Capture(window, outputDirectory, "history-list.png");
 
             Press(window, Input.Key.Delete);
-            Require(window.VisibleCount == 3 && list.SelectedIndex == 0 && history.Snapshot().All(entry => entry.Text != "Short note."),
-                "Delete removes the selected entry and keeps a selection.");
+            Require(window.VisibleCount == 3, "Delete removes the selected entry.");
+            Require(list.SelectedIndex == 0, "Delete keeps a selection.");
+            Require(history.Snapshot().All(entry => entry.Text != "Short note."), "Delete removes the selected entry from the history.");
 
             var removeButton = Descendants(list.ItemContainerGenerator.ContainerFromIndex(1)).OfType<Button>().Single();
             Click(removeButton);
-            Require(window.VisibleCount == 2 && chosen is null && window.IsVisible, "× removes one entry without pasting it.");
+            Require(window.VisibleCount == 2, "× removes one entry.");
+            Require(chosen is null && window.IsVisible, "× removes an entry without pasting it.");
 
             list.SelectedIndex = 1;
             Press(window, Input.Key.Enter);
-            Require(chosen?.Text == "Order more filament before the weekend print run." && !window.IsVisible, "Enter pastes the selected entry and closes the list.");
+            Require(chosen?.Text == "Order more filament before the weekend print run.", "Enter pastes the selected entry.");
+            Require(!window.IsVisible, "Enter closes the list after pasting.");
         }
         finally
         {
             window.Close();
         }
+    }
 
+    private static void VerifyListing(DictationHistoryWindow window, ListBox list)
+    {
+        Require(window.VisibleCount == 4, "All entries must be listed.");
+        Require(list.SelectedIndex == 0, "The newest entry must be selected.");
+        var items = list.Items.Cast<DictationHistoryItem>().ToArray();
+        Require(items[0].Preview == "Short note.", "The newest entry must come first.");
+        Require(items[0].Details.StartsWith("Just now", StringComparison.Ordinal), "The newest entry must say it is from just now.");
+        Require(items.Count(item => item.ShowNotInserted) == 1, "Only one entry shows Not inserted.");
+        Require(items[1].ShowNotInserted, "The dropped dictation shows Not inserted.");
+        Require(items[3].Details.StartsWith("1 Oct", StringComparison.Ordinal), "Entries from another day show their date.");
+        foreach (var index in Enumerable.Range(0, items.Length))
+            VerifyEntry(window, list, index, items[index]);
+        Require(Find<Button>(window, "ClearAllButton").IsEnabled, "Clear all is available when entries exist.");
+    }
+
+    private static void VerifyEntry(Window window, ListBox list, int index, DictationHistoryItem item)
+    {
+        var container = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index);
+        // A dropped dictation adds one line saying how to paste it.
+        var tallest = item.ShowNotInserted ? 126 : 110;
+        Require(container.ActualHeight > 40 && container.ActualHeight < tallest, $"Entry {index} must stay compact (was {container.ActualHeight:0}).");
+        VerifyContained(window, container);
+        Require(UIElementAutomationPeer.CreatePeerForElement(container)?.GetName() == item.Preview, "Each entry needs its text as the accessible name.");
+    }
+
+    private static void VerifyClickPastes(DictationHistory history, TimeProvider clock)
+    {
         var clickWindow = CreateWindow(history, clock);
         DictationHistoryEntry? clicked = null;
         clickWindow.Chosen += entry => clicked = entry;
@@ -231,58 +261,9 @@ internal static class HistoryProbe
         try
         {
             Flush(window);
-            var retention = Find<ComboBox>(window, "HistoryRetentionBox");
-            var clipboard = Find<CheckBox>(window, "ClipboardHistoryCheckBox");
-            var hint = Find<TextBlock>(window, "HistoryHint");
-            var clipboardHint = Find<TextBlock>(window, "ClipboardHistoryHint");
-            Require(Equals(retention.SelectedValue, DictationHistoryRetentions.UntilExit) && retention.Items.Count == 4, "Retention defaults to until exit and offers four choices.");
-            Require(clipboard.IsChecked == false && clipboard.IsEnabled, "Clipboard history starts off and is available while pasting.");
-            Require(hint.Text.Contains("Win+Shift+V", StringComparison.Ordinal), "The hint names the shortcut.");
-            var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
-            // Shortcuts are drawn as keycaps sized to their keys, so the promise is the same keycap size as the dictation shortcut, fully shown.
-            var dictationBox = Find<TextBox>(window, "DictationKeyBox");
-            var renderedWidth = shortcutBox.ActualWidth;
-            shortcutBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var neededWidth = shortcutBox.DesiredSize.Width - shortcutBox.Margin.Left - shortcutBox.Margin.Right;
-            shortcutBox.InvalidateMeasure();
-            Flush(window);
-            Require(shortcutBox.Text == "Win+Shift+V" && shortcutBox.IsEnabled
-                && shortcutBox.FontSize == dictationBox.FontSize && Math.Abs(shortcutBox.ActualHeight - dictationBox.ActualHeight) < 0.5
-                && renderedWidth + 0.5 >= neededWidth,
-                "The shortcut box shows the whole current shortcut at the keycap size of the dictation shortcut boxes.");
-            retention.BringIntoView();
-            clipboardHint.BringIntoView();
-            Flush(window);
-            VerifyContained(window, clipboardHint);
-            var label = Descendants(clipboard).OfType<TextBlock>().Single();
-            var section = (FrameworkElement)clipboard.Parent;
-            Require(label.TranslatePoint(new Point(label.ActualWidth, 0), section).X <= section.ActualWidth + 1, "The clipboard-history label must not be clipped.");
-            Capture(window, outputDirectory, "settings-history.png");
-
-            window.RecordHistoryShortcut(new KeyChord(Control: true, Shift: true, Alt: false, Windows: false, 0x52));
-            Flush(window);
-            Require(Find<TextBlock>(window, "ValidationText").Text == "Ctrl+Shift+R is already the dictation shortcut."
-                && shortcutBox.Text == "Win+Shift+V", "A shortcut that clashes with dictation is refused with a reason and the old one stays.");
-            Capture(window, outputDirectory, "settings-history-shortcut-refused.png");
-            window.RecordHistoryShortcut(new KeyChord(Control: false, Shift: true, Alt: true, Windows: false, 0x48));
-            Flush(window);
-            Require(shortcutBox.Text == "Alt+Shift+H" && hint.Text.Contains("Alt+Shift+H", StringComparison.Ordinal)
-                && Find<TextBlock>(window, "ValidationText").Text.Length == 0, "A valid shortcut replaces the old one in the box and the hint.");
-            Capture(window, outputDirectory, "settings-history-shortcut.png");
-
-            clipboard.IsChecked = true;
-            retention.SelectedValue = DictationHistoryRetentions.Off;
-            Flush(window);
-            Require(hint.Text.Contains("left to Windows", StringComparison.Ordinal) && clipboardHint.Text.Contains("Cloud clipboard still skips", StringComparison.Ordinal),
-                "Hints follow the chosen options.");
-            Require(!shortcutBox.IsEnabled, "The shortcut box is unavailable when no dictations are kept.");
-            Capture(window, outputDirectory, "settings-history-off.png");
-
-            Find<ComboBox>(window, "InsertionModeBox").SelectedValue = TextInsertionModes.Type;
-            Flush(window);
-            Require(!clipboard.IsEnabled && clipboardHint.Text.Contains("pasting", StringComparison.Ordinal), "Clipboard history is disabled while typing characters.");
-            Capture(window, outputDirectory, "settings-history-typing.png");
-
+            VerifySectionDefaults(window, outputDirectory);
+            VerifyShortcutRecording(window, outputDirectory);
+            VerifyHintsFollowChoices(window, outputDirectory);
         }
         finally
         {
@@ -291,6 +272,80 @@ internal static class HistoryProbe
 
         VerifySettingsSave();
         VerifyShortcutPromptIsText();
+    }
+
+    private static void VerifySectionDefaults(SettingsWindow window, string outputDirectory)
+    {
+        var retention = Find<ComboBox>(window, "HistoryRetentionBox");
+        var clipboard = Find<CheckBox>(window, "ClipboardHistoryCheckBox");
+        var clipboardHint = Find<TextBlock>(window, "ClipboardHistoryHint");
+        Require(Equals(retention.SelectedValue, DictationHistoryRetentions.UntilExit), "Retention defaults to until exit.");
+        Require(retention.Items.Count == 4, "Retention offers four choices.");
+        Require(clipboard.IsChecked == false, "Clipboard history starts off.");
+        Require(clipboard.IsEnabled, "Clipboard history is available while pasting.");
+        Require(Find<TextBlock>(window, "HistoryHint").Text.Contains("Win+Shift+V", StringComparison.Ordinal), "The hint names the shortcut.");
+        VerifyShortcutKeycap(window);
+        retention.BringIntoView();
+        clipboardHint.BringIntoView();
+        Flush(window);
+        VerifyContained(window, clipboardHint);
+        var label = Descendants(clipboard).OfType<TextBlock>().Single();
+        var section = (FrameworkElement)clipboard.Parent;
+        Require(label.TranslatePoint(new Point(label.ActualWidth, 0), section).X <= section.ActualWidth + 1, "The clipboard-history label must not be clipped.");
+        Capture(window, outputDirectory, "settings-history.png");
+    }
+
+    // Shortcuts are drawn as keycaps sized to their keys, so the promise is the same keycap size as the dictation shortcut, fully shown.
+    private static void VerifyShortcutKeycap(SettingsWindow window)
+    {
+        const string Promise = "The shortcut box shows the whole current shortcut at the keycap size of the dictation shortcut boxes.";
+        var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
+        var dictationBox = Find<TextBox>(window, "DictationKeyBox");
+        var renderedWidth = shortcutBox.ActualWidth;
+        shortcutBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var neededWidth = shortcutBox.DesiredSize.Width - shortcutBox.Margin.Left - shortcutBox.Margin.Right;
+        shortcutBox.InvalidateMeasure();
+        Flush(window);
+        Require(shortcutBox.Text == "Win+Shift+V" && shortcutBox.IsEnabled, $"{Promise} It shows '{shortcutBox.Text}' (enabled {shortcutBox.IsEnabled}).");
+        Require(shortcutBox.FontSize == dictationBox.FontSize, $"{Promise} Its font size is {shortcutBox.FontSize}, not {dictationBox.FontSize}.");
+        Require(Math.Abs(shortcutBox.ActualHeight - dictationBox.ActualHeight) < 0.5, $"{Promise} It is {shortcutBox.ActualHeight:0.#} high, not {dictationBox.ActualHeight:0.#}.");
+        Require(renderedWidth + 0.5 >= neededWidth, $"{Promise} It is {renderedWidth:0.#} wide and needs {neededWidth:0.#}.");
+    }
+
+    private static void VerifyShortcutRecording(SettingsWindow window, string outputDirectory)
+    {
+        var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
+        var validation = Find<TextBlock>(window, "ValidationText");
+        window.RecordHistoryShortcut(new KeyChord(Control: true, Shift: true, Alt: false, Windows: false, 0x52));
+        Flush(window);
+        Require(validation.Text == "Ctrl+Shift+R is already the dictation shortcut.", "A shortcut that clashes with dictation is refused with a reason.");
+        Require(shortcutBox.Text == "Win+Shift+V", "After a refused shortcut the old one stays.");
+        Capture(window, outputDirectory, "settings-history-shortcut-refused.png");
+        window.RecordHistoryShortcut(new KeyChord(Control: false, Shift: true, Alt: true, Windows: false, 0x48));
+        Flush(window);
+        Require(shortcutBox.Text == "Alt+Shift+H", "A valid shortcut replaces the old one in the box.");
+        Require(Find<TextBlock>(window, "HistoryHint").Text.Contains("Alt+Shift+H", StringComparison.Ordinal), "A valid shortcut replaces the old one in the hint.");
+        Require(validation.Text.Length == 0, "A valid shortcut clears the refusal.");
+        Capture(window, outputDirectory, "settings-history-shortcut.png");
+    }
+
+    private static void VerifyHintsFollowChoices(SettingsWindow window, string outputDirectory)
+    {
+        var clipboard = Find<CheckBox>(window, "ClipboardHistoryCheckBox");
+        var clipboardHint = Find<TextBlock>(window, "ClipboardHistoryHint");
+        clipboard.IsChecked = true;
+        Find<ComboBox>(window, "HistoryRetentionBox").SelectedValue = DictationHistoryRetentions.Off;
+        Flush(window);
+        Require(Find<TextBlock>(window, "HistoryHint").Text.Contains("left to Windows", StringComparison.Ordinal), "The history hint follows the chosen retention.");
+        Require(clipboardHint.Text.Contains("Cloud clipboard still skips", StringComparison.Ordinal), "The clipboard hint follows the clipboard-history choice.");
+        Require(!Find<TextBox>(window, "HistoryShortcutBox").IsEnabled, "The shortcut box is unavailable when no dictations are kept.");
+        Capture(window, outputDirectory, "settings-history-off.png");
+
+        Find<ComboBox>(window, "InsertionModeBox").SelectedValue = TextInsertionModes.Type;
+        Flush(window);
+        Require(!clipboard.IsEnabled, "Clipboard history is disabled while typing characters.");
+        Require(clipboardHint.Text.Contains("pasting", StringComparison.Ordinal), "The clipboard hint explains it needs pasting while typing characters.");
+        Capture(window, outputDirectory, "settings-history-typing.png");
     }
 
     // While the picker shortcut is being recorded the box asks for the keys in words, drawn as plain text in the app's
@@ -395,15 +450,8 @@ internal static class HistoryProbe
     private static T Find<T>(Window window, string name) where T : FrameworkElement =>
         window.FindName(name) as T ?? throw new InvalidOperationException($"Missing control {name}.");
 
-    private static void VerifyContained(Window window, FrameworkElement control)
-    {
-        var origin = control.TranslatePoint(new Point(), window);
-        Require(control.IsVisible && control.ActualWidth > 0 && control.ActualHeight > 0
-            && origin.X >= 0 && origin.Y >= 0
-            && origin.X + control.ActualWidth <= window.ActualWidth + 1
-            && origin.Y + control.ActualHeight <= window.ActualHeight + 1,
-            $"{control.Name} must remain visible inside the window.");
-    }
+    private static void VerifyContained(Window window, FrameworkElement control) =>
+        Require(ElementPlacement.Shows(window, control), $"{control.Name} must remain visible inside the window.");
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {

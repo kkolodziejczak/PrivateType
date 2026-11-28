@@ -45,63 +45,15 @@ internal static class SettingsSoundProbe
             var saveBeforeScroll = save.TranslatePoint(new Point(), window);
             Require(scroll.ScrollableWidth < 1, "Settings must not overflow horizontally.");
             if (shortWindow)
-                Require(scroll.ScrollableHeight > 0 && scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible,
-                    "A short window requires a visible vertical scrollbar.");
+            {
+                Require(scroll.ScrollableHeight > 0, "A short window requires vertical scrolling.");
+                Require(scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible, "A short window requires a visible vertical scrollbar.");
+            }
             Capture(window, outputDirectory, $"settings-sound-{height}-top.png");
 
-            var sound = Find<ComboBox>(window, "ReadySoundBox");
-            sound.BringIntoView();
-            Flush(window);
-            Require(sound.Items.Count == 4, "The sound selector must offer Ping, Chime, Bell, and custom sound.");
-            foreach (var key in new[] { "ping", "chime", "bell", "custom" })
-            {
-                sound.SelectedValue = key;
-                Flush(window);
-                Require(Equals(sound.SelectedValue, key), $"Sound choice {key} is unavailable.");
-                VerifySelectedLabel(sound);
-            }
-            Require(Find<TextBox>(window, "CustomSoundPathText").IsReadOnly, "The custom file display must be read-only.");
-            Require(Equals(Find<ComboBox>(window, "SpokenCueVoiceBox").SelectedValue, SpokenCueVoices.Female), "Spoken cues must start with the female voice.");
-            foreach (var name in new[] { "ReadySoundBox", "ReadyVolumeSlider", "SpokenCueVoiceBox", "PreviewSpokenCueButton", "BrowseSoundButton", "PreviewSoundButton", "SaveSettingsButton", "CancelSettingsButton" })
-                VerifyAccessibleFocus(window, name);
-
-            var volume = Find<Slider>(window, "ReadyVolumeSlider");
-            Require(volume.Minimum == 0 && volume.Maximum == 100, "Sound volume must cover 0–100%.");
-            VerifyVolumeInteraction(window, volume);
-            volume.Value = 100;
-            Flush(window);
-            Require(Find<TextBlock>(window, "ReadyVolumeText").Text.Contains("100"), "The visible volume must track the slider.");
-            sound.BringIntoView();
-            Flush(window);
-            Capture(window, outputDirectory, $"settings-sound-{height}-custom.png");
-
-            // No selected file means this preview must report validation before opening audio.
-            Click(window, "PreviewSoundButton");
-            PumpUntil(window, () => !string.IsNullOrWhiteSpace(Find<TextBlock>(window, "SoundStatusText").Text));
-            Find<TextBlock>(window, "SoundStatusText").BringIntoView();
-            Flush(window);
-            Capture(window, outputDirectory, $"settings-sound-{height}-missing-file.png");
-            Require(window.SavedSettings is null, "Preview must not save settings.");
-
-            sound.SelectedValue = "ping";
-            volume.Value = 0;
-            Flush(window);
-            Click(window, "PreviewSoundButton");
-            PumpUntil(window, () => Find<Button>(window, "PreviewSoundButton").IsEnabled);
-            Require(volume.Value == 0 && window.SavedSettings is null, "Muted preview must leave pending settings intact.");
-            volume.BringIntoView();
-            volume.Focus();
-            Flush(window);
-            Capture(window, outputDirectory, $"settings-sound-{height}-muted-focused.png");
-
-            sound.BringIntoView();
-            sound.IsDropDownOpen = true;
-            Flush(window);
-            var popup = sound.Template.FindName("Popup", sound) as Popup
-                ?? sound.Template.FindName("PART_Popup", sound) as Popup;
-            Require(popup?.IsOpen == true && popup.Child is FrameworkElement, "Sound choices must open a rendered dropdown.");
-            Capture((FrameworkElement)popup!.Child, outputDirectory, $"settings-sound-{height}-choices.png");
-            sound.IsDropDownOpen = false;
+            VerifySoundControls(window, outputDirectory, height);
+            VerifySilentPreviews(window, outputDirectory, height);
+            VerifyChoicesDropdown(window, outputDirectory, height);
 
             scroll.ScrollToBottom();
             Flush(window);
@@ -113,6 +65,74 @@ internal static class SettingsSoundProbe
         {
             window.Close();
         }
+    }
+
+    private static void VerifySoundControls(SettingsWindow window, string outputDirectory, double height)
+    {
+        var sound = Find<ComboBox>(window, "ReadySoundBox");
+        sound.BringIntoView();
+        Flush(window);
+        Require(sound.Items.Count == 4, "The sound selector must offer Ping, Chime, Bell, and custom sound.");
+        foreach (var key in new[] { "ping", "chime", "bell", "custom" })
+        {
+            sound.SelectedValue = key;
+            Flush(window);
+            Require(Equals(sound.SelectedValue, key), $"Sound choice {key} is unavailable.");
+            VerifySelectedLabel(sound);
+        }
+        Require(Find<TextBox>(window, "CustomSoundPathText").IsReadOnly, "The custom file display must be read-only.");
+        Require(Equals(Find<ComboBox>(window, "SpokenCueVoiceBox").SelectedValue, SpokenCueVoices.Female), "Spoken cues must start with the female voice.");
+        foreach (var name in new[] { "ReadySoundBox", "ReadyVolumeSlider", "SpokenCueVoiceBox", "PreviewSpokenCueButton", "BrowseSoundButton", "PreviewSoundButton", "SaveSettingsButton", "CancelSettingsButton" })
+            VerifyAccessibleFocus(window, name);
+
+        var volume = Find<Slider>(window, "ReadyVolumeSlider");
+        Require(volume.Minimum == 0, "Sound volume must start at 0%.");
+        Require(volume.Maximum == 100, "Sound volume must go up to 100%.");
+        VerifyVolumeInteraction(window, volume);
+        volume.Value = 100;
+        Flush(window);
+        Require(Find<TextBlock>(window, "ReadyVolumeText").Text.Contains("100"), "The visible volume must track the slider.");
+        sound.BringIntoView();
+        Flush(window);
+        Capture(window, outputDirectory, $"settings-sound-{height}-custom.png");
+    }
+
+    private static void VerifySilentPreviews(SettingsWindow window, string outputDirectory, double height)
+    {
+        // No selected file means this preview must report validation before opening audio.
+        Click(window, "PreviewSoundButton");
+        PumpUntil(window, () => !string.IsNullOrWhiteSpace(Find<TextBlock>(window, "SoundStatusText").Text));
+        Find<TextBlock>(window, "SoundStatusText").BringIntoView();
+        Flush(window);
+        Capture(window, outputDirectory, $"settings-sound-{height}-missing-file.png");
+        Require(window.SavedSettings is null, "Preview must not save settings.");
+
+        var volume = Find<Slider>(window, "ReadyVolumeSlider");
+        Find<ComboBox>(window, "ReadySoundBox").SelectedValue = "ping";
+        volume.Value = 0;
+        Flush(window);
+        Click(window, "PreviewSoundButton");
+        PumpUntil(window, () => Find<Button>(window, "PreviewSoundButton").IsEnabled);
+        Require(volume.Value == 0, "Muted preview must leave the pending volume intact.");
+        Require(window.SavedSettings is null, "Muted preview must not save settings.");
+        volume.BringIntoView();
+        volume.Focus();
+        Flush(window);
+        Capture(window, outputDirectory, $"settings-sound-{height}-muted-focused.png");
+    }
+
+    private static void VerifyChoicesDropdown(SettingsWindow window, string outputDirectory, double height)
+    {
+        var sound = Find<ComboBox>(window, "ReadySoundBox");
+        sound.BringIntoView();
+        sound.IsDropDownOpen = true;
+        Flush(window);
+        var popup = sound.Template.FindName("Popup", sound) as Popup
+            ?? sound.Template.FindName("PART_Popup", sound) as Popup;
+        Require(popup?.IsOpen == true, "Sound choices must open a dropdown.");
+        Require(popup!.Child is FrameworkElement, "Sound choices must open a rendered dropdown.");
+        Capture((FrameworkElement)popup.Child, outputDirectory, $"settings-sound-{height}-choices.png");
+        sound.IsDropDownOpen = false;
     }
 
     private static SettingsWindow CreateWindow(PortableSettings settings) => ProbeSettings.Window(settings,
@@ -165,57 +185,76 @@ internal static class SettingsSoundProbe
         Directory.CreateDirectory(fixtureDirectory);
         try
         {
-            var soundPath = Path.Combine(fixtureDirectory, "A deliberately long custom ready sound filename for checking the settings field and retained original name.wav");
-            WriteSilentWave(soundPath);
-            if (AudioProbeEnabled)
-            {
-                VerifyAudiblePreview(PortableSettings.Default with { ReadySound = "custom", ReadySoundVolume = 80, CustomReadySoundPath = soundPath });
-                VerifyMp3(soundPath, fixtureDirectory);
-            }
-            var invalidPath = Path.Combine(fixtureDirectory, "unreadable-audio.wav");
-            File.WriteAllText(invalidPath, "Synthetic invalid audio fixture.");
-            var dataDirectory = Path.Combine(fixtureDirectory, "app-data");
-            VerifyCustomDialog(soundPath, invalidPath, outputDirectory, save: false);
-            Require(File.Exists(soundPath) && !Directory.Exists(dataDirectory),
-                "Cancelling a file selection must retain the original file without creating an app copy.");
-            var selected = VerifyCustomDialog(soundPath, invalidPath, outputDirectory, save: true)
-                ?? throw new InvalidOperationException("Custom sound save did not return preferences.");
-            Require(selected.ReadySound == "custom" && selected.CustomReadySoundPath == soundPath && selected.ReadySoundVolume == 23,
-                "Save must return the chosen custom file and volume.");
-            Require(selected.SpokenCueVoice == SpokenCueVoices.Male, "Save must return the spoken cue voice.");
-            var importedPath = ReadySoundStorage.Import(selected.CustomReadySoundPath!, dataDirectory);
-            Require(importedPath != soundPath && File.Exists(importedPath), "Saving a custom sound must create the managed audio copy.");
-            var store = new PortableSettingsStore(dataDirectory);
-            store.Save(selected with { CustomReadySoundPath = importedPath });
-            // Moving the original verifies the saved selection uses the managed copy.
-            File.Move(soundPath, Path.Combine(fixtureDirectory, "moved-original.wav"));
-            var loaded = store.Load();
-            Require(loaded.Warning is null && loaded.Settings.CustomReadySoundPath == importedPath,
-                "Custom sound preferences must survive persistence and moving the original.");
-            ReadySoundStorage.Validate(loaded.Settings.CustomReadySoundPath!);
-            var reopened = CreateWindow(loaded.Settings);
-            reopened.Show();
-            try
-            {
-                var selector = Find<ComboBox>(reopened, "ReadySoundBox");
-                selector.BringIntoView();
-                Flush(reopened);
-                Require(Equals(selector.SelectedValue, "custom")
-                    && Find<TextBox>(reopened, "CustomSoundPathText").Text == Path.GetFileName(soundPath)
-                    && Find<Slider>(reopened, "ReadyVolumeSlider").Value == 23,
-                    "Reopened settings must display the persisted custom filename and volume.");
-                Capture(reopened, outputDirectory, "settings-sound-custom-persisted.png");
-            }
-            finally
-            {
-                reopened.Close();
-            }
+            VerifyCustomFile(fixtureDirectory, outputDirectory);
         }
         finally
         {
             Directory.Delete(fixtureDirectory, recursive: true);
         }
         Console.WriteLine("PASS: Custom file validation, muted preview, cancellation, import, persistence, and original-file relocation use synthetic temporary data only.");
+    }
+
+    private static void VerifyCustomFile(string fixtureDirectory, string outputDirectory)
+    {
+        var soundPath = Path.Combine(fixtureDirectory, "A deliberately long custom ready sound filename for checking the settings field and retained original name.wav");
+        WriteSilentWave(soundPath);
+        if (AudioProbeEnabled)
+        {
+            VerifyAudiblePreview(PortableSettings.Default with { ReadySound = "custom", ReadySoundVolume = 80, CustomReadySoundPath = soundPath });
+            VerifyMp3(soundPath, fixtureDirectory);
+        }
+        var invalidPath = Path.Combine(fixtureDirectory, "unreadable-audio.wav");
+        File.WriteAllText(invalidPath, "Synthetic invalid audio fixture.");
+        var dataDirectory = Path.Combine(fixtureDirectory, "app-data");
+        VerifyCustomDialog(soundPath, invalidPath, outputDirectory, save: false);
+        Require(File.Exists(soundPath), "Cancelling a file selection must retain the original file.");
+        Require(!Directory.Exists(dataDirectory), "Cancelling a file selection must not create an app copy.");
+        var selected = VerifyCustomDialog(soundPath, invalidPath, outputDirectory, save: true)
+            ?? throw new InvalidOperationException("Custom sound save did not return preferences.");
+        Require(selected.ReadySound == "custom", "Save must return the custom sound choice.");
+        Require(selected.CustomReadySoundPath == soundPath, "Save must return the chosen custom file.");
+        Require(selected.ReadySoundVolume == 23, "Save must return the chosen volume.");
+        Require(selected.SpokenCueVoice == SpokenCueVoices.Male, "Save must return the spoken cue voice.");
+        var loaded = PersistWithoutOriginal(selected, fixtureDirectory, dataDirectory);
+        VerifyReopened(loaded, Path.GetFileName(soundPath), outputDirectory);
+    }
+
+    // Saves the choice with a managed copy of the file, moves the original away, and loads the choice back.
+    private static PortableSettings PersistWithoutOriginal(PortableSettings selected, string fixtureDirectory, string dataDirectory)
+    {
+        var soundPath = selected.CustomReadySoundPath!;
+        var importedPath = ReadySoundStorage.Import(soundPath, dataDirectory);
+        Require(importedPath != soundPath, "Saving a custom sound must not reuse the original file.");
+        Require(File.Exists(importedPath), "Saving a custom sound must create the managed audio copy.");
+        var store = new PortableSettingsStore(dataDirectory);
+        store.Save(selected with { CustomReadySoundPath = importedPath });
+        // Moving the original verifies the saved selection uses the managed copy.
+        File.Move(soundPath, Path.Combine(fixtureDirectory, "moved-original.wav"));
+        var loaded = store.Load();
+        Require(loaded.Warning is null, "Custom sound preferences must load without a warning.");
+        Require(loaded.Settings.CustomReadySoundPath == importedPath, "Custom sound preferences must survive persistence and moving the original.");
+        ReadySoundStorage.Validate(loaded.Settings.CustomReadySoundPath!);
+        return loaded.Settings;
+    }
+
+    private static void VerifyReopened(PortableSettings settings, string fileName, string outputDirectory)
+    {
+        var reopened = CreateWindow(settings);
+        reopened.Show();
+        try
+        {
+            var selector = Find<ComboBox>(reopened, "ReadySoundBox");
+            selector.BringIntoView();
+            Flush(reopened);
+            Require(Equals(selector.SelectedValue, "custom"), "Reopened settings must select the custom sound.");
+            Require(Find<TextBox>(reopened, "CustomSoundPathText").Text == fileName, "Reopened settings must display the persisted custom filename.");
+            Require(Find<Slider>(reopened, "ReadyVolumeSlider").Value == 23, "Reopened settings must display the persisted volume.");
+            Capture(reopened, outputDirectory, "settings-sound-custom-persisted.png");
+        }
+        finally
+        {
+            reopened.Close();
+        }
     }
 
     private static void WriteSilentWave(string path)
@@ -325,15 +364,8 @@ internal static class SettingsSoundProbe
     private static T Find<T>(Window window, string name) where T : FrameworkElement =>
         window.FindName(name) as T ?? throw new InvalidOperationException($"Missing settings control {name}.");
 
-    private static void VerifyContained(Window window, FrameworkElement control)
-    {
-        var origin = control.TranslatePoint(new Point(), window);
-        Require(control.IsVisible && control.ActualWidth > 0 && control.ActualHeight > 0
-            && origin.X >= 0 && origin.Y >= 0
-            && origin.X + control.ActualWidth <= window.ActualWidth + 1
-            && origin.Y + control.ActualHeight <= window.ActualHeight + 1,
-            $"{control.Name} must remain visible inside the window.");
-    }
+    private static void VerifyContained(Window window, FrameworkElement control) =>
+        Require(ElementPlacement.Shows(window, control), $"{control.Name} must remain visible inside the window.");
 
     private static void Capture(FrameworkElement element, string directory, string name)
     {
@@ -392,11 +424,7 @@ internal static class SettingsSoundProbe
         {
             try
             {
-                Find<ComboBox>(window, "ReadySoundBox").SelectedValue = "bell";
-                Find<Slider>(window, "ReadyVolumeSlider").Value = 37;
-                Click(window, save ? "SaveSettingsButton" : "CancelSettingsButton");
-                if (window.IsVisible)
-                    throw new InvalidOperationException("Save or Cancel did not close settings.");
+                ChooseBellAndClose(window, save);
             }
             catch (Exception exception)
             {
@@ -408,17 +436,28 @@ internal static class SettingsSoundProbe
         if (failure is not null)
             throw failure;
         Require(result == save, "Settings dialog must report its selected action.");
-        if (!save)
-        {
+        if (save)
+            VerifySavedBell(original, window.SavedSettings);
+        else
             Require(window.SavedSettings is null, "Cancel must discard pending sound changes.");
-            return;
-        }
-        var saved = window.SavedSettings;
-        Require(saved is not null && saved.ReadySound == "bell" && saved.ReadySoundVolume == 37,
-            "Save must return the selected sound and volume.");
-        Require(saved!.MicrophoneId == original.MicrophoneId && saved.DictationKey == original.DictationKey
-            && saved.ModelIdleTimeoutMinutes == original.ModelIdleTimeoutMinutes,
-            "Saving sound preferences must preserve existing settings.");
+    }
+
+    private static void ChooseBellAndClose(SettingsWindow window, bool save)
+    {
+        Find<ComboBox>(window, "ReadySoundBox").SelectedValue = "bell";
+        Find<Slider>(window, "ReadyVolumeSlider").Value = 37;
+        Click(window, save ? "SaveSettingsButton" : "CancelSettingsButton");
+        if (window.IsVisible)
+            throw new InvalidOperationException("Save or Cancel did not close settings.");
+    }
+
+    private static void VerifySavedBell(PortableSettings original, PortableSettings? saved)
+    {
+        Require(saved is not null, "Save must return settings.");
+        Require(saved!.ReadySound == "bell" && saved.ReadySoundVolume == 37, "Save must return the selected sound and volume.");
+        Require(saved.MicrophoneId == original.MicrophoneId, "Saving sound preferences must preserve the microphone.");
+        Require(saved.DictationKey == original.DictationKey, "Saving sound preferences must preserve the dictation key.");
+        Require(saved.ModelIdleTimeoutMinutes == original.ModelIdleTimeoutMinutes, "Saving sound preferences must preserve the model idle timeout.");
         var reopened = CreateWindow(saved);
         Require(Equals(Find<ComboBox>(reopened, "ReadySoundBox").SelectedValue, "bell")
             && Find<Slider>(reopened, "ReadyVolumeSlider").Value == 37,

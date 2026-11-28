@@ -640,6 +640,24 @@ internal static class CaptureProbe
     // Shows the window without focus, lets it settle, stops animations so two captures match, and draws it on the desktop colour.
     private static void Draw(Window window, string output, string screen, string state, Action<Window>? arrange = null, bool onEditor = false)
     {
+        ShowUnfocused(window);
+        try
+        {
+            Settle(window, arrange);
+            Save(Compose(window, onEditor), output, screen, state);
+        }
+        finally
+        {
+            hovered = null;
+            if (window is DictationBubble bubble)
+                bubble.CloseMenu();
+            window.Close();
+        }
+    }
+
+    // The bubble places itself; every other window opens far off the screen.
+    private static void ShowUnfocused(Window window)
+    {
         window.ShowInTaskbar = false;
         window.ShowActivated = false;
         if (window is not DictationBubble)
@@ -650,71 +668,85 @@ internal static class CaptureProbe
         }
 
         window.Show();
-        try
+    }
+
+    private static void Settle(Window window, Action<Window>? arrange)
+    {
+        Flush(window);
+        if (arrange is not null)
         {
+            arrange(window);
             Flush(window);
-            if (arrange is not null)
-            {
-                arrange(window);
-                Flush(window);
-            }
+        }
 
-            StopAnimations(window);
-            // Some windows place themselves under the pointer; take the content out of hit testing so nothing draws hovered.
-            // An open dropdown holds the mouse capture and would close without it, so its window keeps hit testing; it is off screen.
-            if (window.Content is UIElement content && System.Windows.Input.Mouse.Captured is null && window != hovered)
-                content.IsHitTestVisible = false;
-            foreach (var popup in Descendants(window).OfType<Popup>().Where(popup => popup.Child is not null))
-                popup.Child.IsHitTestVisible = false;
-            Flush(window);
-            System.Windows.Input.Mouse.Synchronize();
-            Flush(window);
-            // Last, so nothing settles between the pointer arriving and the drawing.
-            if (window == hovered)
-                MoveMouseOver(window, hoverPoint);
-            // The window's own pixels, one to one: its size in whole pixels at the capture scale, so nothing is resampled.
-            var width = Pixels(window.ActualWidth) / Scale;
-            var height = Pixels(window.ActualHeight) / Scale;
-            var shot = new RenderTargetBitmap(Pixels(width), Pixels(height), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
-            shot.Render(window);
+        StopAnimations(window);
+        StopHitTesting(window);
+        Flush(window);
+        System.Windows.Input.Mouse.Synchronize();
+        Flush(window);
+        // Last, so nothing settles between the pointer arriving and the drawing.
+        if (window == hovered)
+            MoveMouseOver(window, hoverPoint);
+    }
 
-            // Open popups and the bubble's menu (it opens to the right) are windows of their own, so the drawing grows to hold them.
-            var popups = OpenPopups(window).ToList();
-            var menu = BubbleMenu(window) is { IsOpen: true } open ? open : null;
-            if (menu is not null)
-                popups.Add((new VisualBrush(menu) { Stretch = Stretch.None }, new Rect(width + menu.HorizontalOffset, 0, menu.ActualWidth, menu.ActualHeight)));
-            var bounds = new Rect(0, 0, width, height);
+    // Some windows place themselves under the pointer; take the content out of hit testing so nothing draws hovered.
+    // An open dropdown holds the mouse capture and would close without it, so its window keeps hit testing; it is off screen.
+    private static void StopHitTesting(Window window)
+    {
+        if (window.Content is UIElement content && System.Windows.Input.Mouse.Captured is null && window != hovered)
+            content.IsHitTestVisible = false;
+        foreach (var popup in Descendants(window).OfType<Popup>().Where(popup => popup.Child is not null))
+            popup.Child.IsHitTestVisible = false;
+    }
+
+    // The window with its open popups on the desktop colour, or on a page of text when the bubble floats over an editor.
+    private static RenderTargetBitmap Compose(Window window, bool onEditor)
+    {
+        // The window's own pixels, one to one: its size in whole pixels at the capture scale, so nothing is resampled.
+        var width = Pixels(window.ActualWidth) / Scale;
+        var height = Pixels(window.ActualHeight) / Scale;
+        var shot = new RenderTargetBitmap(Pixels(width), Pixels(height), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
+        shot.Render(window);
+
+        var popups = PopupsBeside(window, width);
+        var bounds = new Rect(0, 0, width, height);
+        foreach (var popup in popups)
+            bounds.Union(popup.Area);
+        var sceneWidth = bounds.Width + 2 * Backdrop;
+        var sceneHeight = bounds.Height + 2 * Backdrop;
+        var origin = new Vector(Backdrop - bounds.X, Backdrop - bounds.Y);
+        var scene = new DrawingVisual();
+        using (var context = scene.RenderOpen())
+        {
+            context.DrawRectangle(new SolidColorBrush(Desktop), null, new Rect(0, 0, sceneWidth, sceneHeight));
+            if (onEditor)
+                DrawEditor(context, sceneWidth, sceneHeight);
+            context.DrawImage(shot, new Rect(origin.X, origin.Y, width, height));
             foreach (var popup in popups)
-                bounds.Union(popup.Area);
-            var sceneWidth = bounds.Width;
-            var sceneHeight = bounds.Height;
-            var origin = new Vector(Backdrop - bounds.X, Backdrop - bounds.Y);
-            var scene = new DrawingVisual();
-            using (var context = scene.RenderOpen())
-            {
-                context.DrawRectangle(new SolidColorBrush(Desktop), null, new Rect(0, 0, sceneWidth + 2 * Backdrop, sceneHeight + 2 * Backdrop));
-                if (onEditor)
-                    DrawEditor(context, sceneWidth + 2 * Backdrop, sceneHeight + 2 * Backdrop);
-                context.DrawImage(shot, new Rect(origin.X, origin.Y, width, height));
-                foreach (var popup in popups)
-                    context.DrawRectangle(popup.Brush, null, Rect.Offset(popup.Area, origin));
-            }
+                context.DrawRectangle(popup.Brush, null, Rect.Offset(popup.Area, origin));
+        }
 
-            var composed = new RenderTargetBitmap(Pixels(sceneWidth + 2 * Backdrop), Pixels(sceneHeight + 2 * Backdrop), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
-            composed.Render(scene);
-            var folder = Directory.CreateDirectory(Path.Combine(output, screen)).FullName;
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(composed, PixelFormats.Rgb24, null, 0)));
-            using var file = File.Create(Path.Combine(folder, $"{state}-dark.png"));
-            encoder.Save(file);
-        }
-        finally
-        {
-            hovered = null;
-            if (window is DictationBubble bubble)
-                bubble.CloseMenu();
-            window.Close();
-        }
+        var composed = new RenderTargetBitmap(Pixels(sceneWidth), Pixels(sceneHeight), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
+        composed.Render(scene);
+        return composed;
+    }
+
+    // Open popups and the bubble's menu (it opens to the right) are windows of their own, so the drawing grows to hold them.
+    private static List<(Brush Brush, Rect Area)> PopupsBeside(Window window, double width)
+    {
+        var popups = OpenPopups(window).ToList();
+        if (BubbleMenu(window) is { IsOpen: true } menu)
+            popups.Add((new VisualBrush(menu) { Stretch = Stretch.None }, new Rect(width + menu.HorizontalOffset, 0, menu.ActualWidth, menu.ActualHeight)));
+        return popups;
+    }
+
+    private static void Save(BitmapSource drawing, string output, string screen, string state)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(output, screen)).FullName;
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(drawing, PixelFormats.Rgb24, null, 0)));
+        using var file = File.Create(Path.Combine(folder, $"{state}-dark.png"));
+        encoder.Save(file);
     }
 
     // A synthetic page of text in another program, behind the bubble, so a capture shows what the bubble covers.
@@ -754,18 +786,23 @@ internal static class CaptureProbe
     {
         foreach (var element in Descendants(root).Prepend(root))
         {
-            if (element is not IAnimatable { HasAnimatedProperties: true } animated)
-                continue;
-            var properties = new List<DependencyProperty>();
-            var local = element.GetLocalValueEnumerator();
-            while (local.MoveNext())
-                properties.Add(local.Current.Property);
-            foreach (var property in properties.Append(UIElement.OpacityProperty).Distinct())
+            if (element is IAnimatable { HasAnimatedProperties: true } animated)
             {
-                if (!property.ReadOnly && property.GetMetadata(element) is not UIPropertyMetadata { IsAnimationProhibited: true })
+                foreach (var property in AnimatableProperties(element))
                     animated.BeginAnimation(property, null);
             }
         }
+    }
+
+    // The properties set on the element, and its opacity, that an animation may run on.
+    private static IEnumerable<DependencyProperty> AnimatableProperties(DependencyObject element)
+    {
+        var properties = new List<DependencyProperty>();
+        var local = element.GetLocalValueEnumerator();
+        while (local.MoveNext())
+            properties.Add(local.Current.Property);
+        return properties.Append(UIElement.OpacityProperty).Distinct()
+            .Where(property => !property.ReadOnly && property.GetMetadata(element) is not UIPropertyMetadata { IsAnimationProhibited: true });
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)

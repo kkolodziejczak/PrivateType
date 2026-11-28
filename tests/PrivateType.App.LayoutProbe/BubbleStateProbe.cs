@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using PrivateType.App.Bubble;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using static ElementPlacement;
 
 // What the bubble shows in each state, read from the drawn window and its visible elements.
 internal static class BubbleStateProbe
@@ -116,15 +117,6 @@ internal static class BubbleStateProbe
         var word = (System.Windows.Documents.Run)bubble.FindName("StateWord");
         var line = (TextBlock)word.Parent;
         return Shows(bubble, Find<FrameworkElement>(bubble, "Card")) && Shows(bubble, line) ? word.Text : "(hidden)";
-    }
-
-    // Visible, with a size, and inside the window.
-    private static bool Shows(Window window, FrameworkElement element)
-    {
-        if (!element.IsVisible || element.ActualWidth <= 0 || element.ActualHeight <= 0)
-            return false;
-        var origin = element.TranslatePoint(new Point(), window);
-        return origin.X >= 0 && origin.Y >= 0 && origin.X + element.ActualWidth <= window.ActualWidth + 1 && origin.Y + element.ActualHeight <= window.ActualHeight + 1;
     }
 
     private static T Find<T>(Window window, string name) where T : FrameworkElement =>
