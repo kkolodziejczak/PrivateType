@@ -11,6 +11,7 @@ using PrivateType.App.Interop;
 using PrivateType.App.Speech;
 using PrivateType.App.Bubble;
 using PrivateType.App.Settings;
+using PrivateType.App.Diagnostics;
 using Forms = System.Windows.Forms;
 
 if (args.Length >= 3 && string.Equals(args[0], "--cache-worker", StringComparison.OrdinalIgnoreCase))

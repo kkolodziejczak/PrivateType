@@ -7,7 +7,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Diagnostics;
 
 public partial class DiagnosticsWindow : Window
 {

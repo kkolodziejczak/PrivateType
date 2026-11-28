@@ -1,7 +1,7 @@
 using System.IO;
 using PrivateType.Core.Dictation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Diagnostics;
 
 internal static class LegacyDiagnosticsCleanup
 {

@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Diagnostics;
 
 // The plain title of each event the app records, and a next step only where the code that records it makes the cause certain.
 // An event with no entry shows its name with the dots turned into spaces.

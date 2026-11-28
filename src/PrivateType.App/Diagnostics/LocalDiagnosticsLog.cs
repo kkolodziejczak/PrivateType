@@ -1,6 +1,6 @@
 using PrivateType.Core.Dictation;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Diagnostics;
 
 internal enum DiagnosticSeverity { Information, Warning, Error }
 
