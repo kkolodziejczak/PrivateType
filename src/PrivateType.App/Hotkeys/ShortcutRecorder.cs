@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Hotkeys;
 
 // Records a combination such as Win+Shift+V. Windows claims many Win combinations before a window
 // sees them, so recording uses a keyboard hook that runs only while the shortcut box has focus.

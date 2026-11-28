@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.App.Hotkeys;
 
 namespace PrivateType.App.Tests;
 

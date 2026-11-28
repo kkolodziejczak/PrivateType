@@ -1,6 +1,7 @@
 using Xunit;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using PrivateType.App.Hotkeys;
 
 namespace PrivateType.App.Tests;
 

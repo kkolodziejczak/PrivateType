@@ -1,7 +1,7 @@
 using PrivateType.Core.Settings;
 using PrivateType.App.Interop;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Hotkeys;
 
 // Reads which modifiers are held, as a chord without a key yet.
 internal static class HeldModifiers

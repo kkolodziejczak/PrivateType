@@ -1,6 +1,6 @@
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Hotkeys;
 
 // The recent dictations shortcut (Win+Shift+V by default). Its key-down, auto-repeats, and key-up
 // are all swallowed so the shortcut never reaches the focused app or the shell.

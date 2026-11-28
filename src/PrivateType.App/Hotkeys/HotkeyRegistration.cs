@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using PrivateType.Core.Settings;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Hotkeys;
 
 internal sealed record HotkeyDefinition(int Id, int VirtualKey, uint Modifiers, string Label);
 

@@ -1,4 +1,4 @@
-namespace PrivateType.App;
+namespace PrivateType.App.Hotkeys;
 
 internal enum HeldKeyUpResult
 {

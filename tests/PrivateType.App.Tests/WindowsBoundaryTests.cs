@@ -4,6 +4,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.App.Interop;
 using PrivateType.App.Styles;
 using PrivateType.App.Speech;
+using PrivateType.App.Hotkeys;
 
 namespace PrivateType.App.Tests;
 
