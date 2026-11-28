@@ -7,20 +7,20 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PrivateType.App.Bubble;
+using PrivateType.App.Copies;
+using PrivateType.App.Diagnostics;
+using PrivateType.App.History;
+using PrivateType.App.Interop;
+using PrivateType.App.Licenses;
+using PrivateType.App.Settings;
+using PrivateType.App.Speech;
+using PrivateType.App.Vocabulary;
 using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
-using PrivateType.App.Interop;
-using PrivateType.App.Speech;
-using PrivateType.App.Bubble;
-using PrivateType.App.Settings;
-using PrivateType.App.Vocabulary;
-using PrivateType.App.History;
-using PrivateType.App.Diagnostics;
-using PrivateType.App.Copies;
-using PrivateType.App.Licenses;
 
 // Draws every window in its realistic states as <screen>/<state>-dark.png for design review, with fixed synthetic data,
 // at the owner's display scale, composited on a plain desktop colour. It checks nothing; the layout probe does that.

@@ -1,6 +1,6 @@
 using Xunit;
-using PrivateType.Core.Dictation;
 using PrivateType.App.Diagnostics;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App.Tests;
 

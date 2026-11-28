@@ -1,8 +1,8 @@
 using Xunit;
-using PrivateType.App.Interop;
+using PrivateType.App.Bubble;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
-using PrivateType.App.Bubble;
+using PrivateType.App.Interop;
 
 namespace PrivateType.App.Tests;
 

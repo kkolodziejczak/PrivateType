@@ -1,5 +1,5 @@
-using PrivateType.Core.Settings;
 using PrivateType.App.Interop;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Hotkeys;
 

@@ -1,7 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using PrivateType.Core.Dictation;
 using PrivateType.App.Interop;
+using PrivateType.Core.Dictation;
 using Forms = System.Windows.Forms;
 
 namespace PrivateType.App.Insertion;

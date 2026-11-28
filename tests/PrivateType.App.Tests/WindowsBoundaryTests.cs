@@ -1,14 +1,14 @@
 using System.Runtime.InteropServices;
 using Xunit;
-using PrivateType.Core.Dictation;
-using PrivateType.App.Interop;
-using PrivateType.App.Styles;
-using PrivateType.App.Speech;
+using PrivateType.App.Bubble;
+using PrivateType.App.Copies;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
-using PrivateType.App.Bubble;
+using PrivateType.App.Interop;
 using PrivateType.App.Settings;
-using PrivateType.App.Copies;
+using PrivateType.App.Speech;
+using PrivateType.App.Styles;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App.Tests;
 

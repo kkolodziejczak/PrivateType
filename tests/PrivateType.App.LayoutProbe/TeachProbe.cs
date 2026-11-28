@@ -7,12 +7,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using PrivateType.App;
+using PrivateType.App.Bubble;
+using PrivateType.App.Vocabulary;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
-using PrivateType.App.Bubble;
-using PrivateType.App.Vocabulary;
 
 // Uses a synthetic sentence only; never real dictated content.
 internal static class TeachProbe

@@ -2,7 +2,6 @@ using ParakeetRuntime.Net;
 using Xunit;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
-using PrivateType.App.Speech;
 
 namespace PrivateType.App.Tests;
 

@@ -7,11 +7,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using PrivateType.App;
+using PrivateType.App.History;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
-using PrivateType.App.Hotkeys;
-using PrivateType.App.History;
 using Input = System.Windows.Input;
 
 // Uses synthetic sentences only; never real dictated content.

@@ -4,8 +4,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Navigation;
-using PrivateType.Core.Model;
 using PrivateType.App.Styles;
+using PrivateType.Core.Model;
 
 namespace PrivateType.App.Speech;
 

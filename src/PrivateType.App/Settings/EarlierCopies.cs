@@ -1,7 +1,7 @@
 using System.IO;
-using PrivateType.Core.Settings;
 using PrivateType.App.Audio;
 using PrivateType.App.Copies;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Settings;
 

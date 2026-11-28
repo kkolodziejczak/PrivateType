@@ -1,7 +1,7 @@
 using NAudio.Wave;
 using Xunit;
-using PrivateType.Core.Settings;
 using PrivateType.App.Audio;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Tests;
 

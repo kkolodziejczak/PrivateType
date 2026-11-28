@@ -1,9 +1,9 @@
 using Xunit;
-using PrivateType.Core.Dictation;
-using PrivateType.Core.Settings;
+using PrivateType.App.History;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
-using PrivateType.App.History;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Tests;
 

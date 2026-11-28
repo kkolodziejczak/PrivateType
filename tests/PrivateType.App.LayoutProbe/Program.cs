@@ -3,17 +3,17 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PrivateType.App.Bubble;
+using PrivateType.App.Copies;
+using PrivateType.App.Diagnostics;
+using PrivateType.App.Interop;
+using PrivateType.App.Licenses;
+using PrivateType.App.Settings;
+using PrivateType.App.Speech;
 using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
-using PrivateType.App.Interop;
-using PrivateType.App.Speech;
-using PrivateType.App.Bubble;
-using PrivateType.App.Settings;
-using PrivateType.App.Diagnostics;
-using PrivateType.App.Copies;
-using PrivateType.App.Licenses;
 using Forms = System.Windows.Forms;
 
 if (args.Length >= 3 && string.Equals(args[0], "--cache-worker", StringComparison.OrdinalIgnoreCase))

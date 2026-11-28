@@ -1,5 +1,5 @@
-using PrivateType.Core.Dictation;
 using PrivateType.App.Interop;
+using PrivateType.Core.Dictation;
 
 namespace PrivateType.App.Insertion;
 
