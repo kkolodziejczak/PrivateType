@@ -4,7 +4,7 @@ using PrivateType.Core;
 
 namespace PrivateType.App;
 
-// For models that cannot stream (Parakeet TDT): the held audio stays in memory and is
+// Parakeet TDT cannot stream, so the held audio stays in memory and is
 // transcribed in one pass when the shortcut is released. Nothing is written to disk.
 // With a preview interval, the latest speech is also transcribed while the shortcut is held and
 // shown as provisional text, one pass at a time, so mistakes show up early.

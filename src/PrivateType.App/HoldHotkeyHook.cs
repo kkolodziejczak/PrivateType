@@ -119,7 +119,7 @@ internal sealed class HoldHotkeyHook : IDisposable
             return 1;
         }
 
-        // Suspended along with the dictation shortcuts while Settings or Teach is open.
+        // Suspended along with the dictation shortcut while Settings or Teach is open.
         if (HistoryShortcutEnabled && reservation is not null && history.Handle(wParam, key, IsPressed, out var opened))
         {
             if (opened)

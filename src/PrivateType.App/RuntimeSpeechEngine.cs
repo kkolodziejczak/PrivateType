@@ -5,8 +5,8 @@ using PrivateType.Core;
 
 namespace PrivateType.App;
 
-// Runs Parakeet TDT inside this process on the ParakeetRuntime package, instead of NVIDIA's nemo-speech
-// server. It loads the file PrivateType downloaded and verified, which is the package's own pinned file.
+// Runs Parakeet TDT inside this process on the ParakeetRuntime package. It loads the file
+// PrivateType downloaded and verified, which is the package's own pinned file.
 // The engine transcribes one request at a time and queues the rest.
 internal sealed class RuntimeSpeechEngine(Action<string, Exception?, (string Name, object? Value)[]?> diagnostics) : IDisposable
 {

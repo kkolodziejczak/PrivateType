@@ -158,24 +158,21 @@ public sealed class WindowsBoundaryTests
     }
 
     [Fact]
-    public async Task Second_request_waits_for_pending_model_readiness_even_when_engine_process_is_running()
+    public async Task Second_request_waits_for_the_load_already_in_progress()
     {
         var ready = false;
-        var processRunning = false;
         var loadCount = 0;
         var readiness = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var loads = new EngineLoadCoordinator(
             async () =>
             {
                 loadCount++;
-                processRunning = true;
                 await readiness.Task;
                 ready = true;
             },
             () => ready);
 
         var firstRequest = loads.EnsureLoadedAsync();
-        Assert.True(processRunning);
         Assert.False(loads.IsLoaded);
 
         var secondRequest = loads.EnsureLoadedAsync();

@@ -135,7 +135,7 @@ public static class PortableSettingsValidator
             ValidateReadySound,
             settings => settings with { ReadySound = PortableSettings.Default.ReadySound, CustomReadySoundPath = null }),
         new("shortcut behavior",
-            settings => settings.ShortcutMode is not (DictationShortcutModes.Hold or DictationShortcutModes.Toggle) ? "Choose how shortcuts start and stop dictation." : null,
+            settings => settings.ShortcutMode is not (DictationShortcutModes.Hold or DictationShortcutModes.Toggle) ? "Choose how the shortcut starts and stops dictation." : null,
             settings => settings with { ShortcutMode = DictationShortcutModes.Hold }),
         new("text insertion",
             settings => settings.InsertionMode is not (TextInsertionModes.Type or TextInsertionModes.Paste) ? "Choose how dictated text is inserted." : null,
