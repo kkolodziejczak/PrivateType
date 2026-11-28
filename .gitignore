@@ -1,5 +1,4 @@
 # Build and local runtime output
-.engine/
 artifacts/
 data/
 models/
