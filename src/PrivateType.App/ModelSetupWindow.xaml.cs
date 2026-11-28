@@ -14,7 +14,6 @@ public partial class ModelSetupWindow : Window
     internal const string ReviewHeading = "Download the speech model";
     internal const string DownloadingHeading = "Downloading the speech model";
     internal const string CheckingHeading = "Checking the download";
-    internal const string QuitAction = "Quit PrivateType";
     internal const string FailureHeading = "Download interrupted";
     internal const string DroppedConnectionCause = "The connection dropped before the model finished downloading.";
     internal const string UnfinishedDownloadCause = "The model didn't finish downloading.";

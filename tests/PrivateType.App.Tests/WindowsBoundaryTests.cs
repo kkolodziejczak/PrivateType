@@ -29,7 +29,6 @@ public sealed class WindowsBoundaryTests
 
         Assert.Contains("another PrivateType copy", message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("writable", message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(message, DictationApplication.StartupFailureMessage(message));
     }
 
     [Theory]
@@ -418,12 +417,6 @@ public sealed class WindowsBoundaryTests
         Assert.Equal(
             "/PrivateType;component/Assets/PrivateType.ready.ico",
             TrayIconSet.ResourceUri("PrivateType.ready.ico").OriginalString);
-    }
-
-    [Fact]
-    public void Keeps_the_waveform_continuously_visible_while_recording()
-    {
-        Assert.False(DictationBubble.RecordingWaveformBlinks);
     }
 
     [Fact]

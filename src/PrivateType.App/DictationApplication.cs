@@ -703,14 +703,12 @@ internal sealed class DictationApplication : IDisposable
     {
         statusItem.Text = "Setup error";
         Wpf.MessageBox.Show(
-            StartupFailureMessage(message),
+            message,
             "PrivateType setup error",
             Wpf.MessageBoxButton.OK,
             Wpf.MessageBoxImage.Error);
         Wpf.Application.Current.Shutdown();
     }
-
-    internal static string StartupFailureMessage(string message) => message;
 
     // Opens on demand only. The sentence is discarded when the dialog closes, however it closes.
     private void ShowTeach()
@@ -1342,9 +1340,6 @@ internal sealed class DictationApplication : IDisposable
 
     private void RecordDiagnostic(string eventName, Exception? error = null, (string Name, object? Value)[]? details = null)
     {
-        if (diagnostics is null)
-            return;
-
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, value) in details ?? [])
             values[name] = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;

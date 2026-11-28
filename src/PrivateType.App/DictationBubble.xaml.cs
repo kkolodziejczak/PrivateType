@@ -20,7 +20,6 @@ public enum BubbleAction
 
 public partial class DictationBubble : Window
 {
-    internal const bool RecordingWaveformBlinks = false;
     internal const int SpectrumBarCount = 44;
     // The live level is drawn as a row of bars, each the loudest of its group of spectrum bins.
     internal const int MeterBarCount = 20;
