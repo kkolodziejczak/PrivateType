@@ -12,10 +12,6 @@ namespace PrivateType.App.Insertion;
 internal sealed class ClipboardPasteInjector(bool includeInClipboardHistory = false) : ITextInjector
 {
     private static readonly TimeSpan RestoreDelay = TimeSpan.FromMilliseconds(600);
-    private const ushort VkShift = 0x10;
-    private const ushort VkControl = 0x11;
-    private const ushort VkMenu = 0x12;
-    private const ushort VkV = 0x56;
 
     public void Inject(string text)
     {
@@ -35,7 +31,7 @@ internal sealed class ClipboardPasteInjector(bool includeInClipboardHistory = fa
             sequence = GetClipboardSequenceNumber();
         });
 
-        var inputs = PasteInputs(IsPressed(VkShift), IsPressed(VkMenu));
+        var inputs = PasteInputs(NativeMethods.IsKeyDown(VirtualKeys.Shift), NativeMethods.IsKeyDown(VirtualKeys.Menu));
         if (NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.Input>()) != (uint)inputs.Length)
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Windows rejected the paste shortcut.");
 
@@ -76,13 +72,13 @@ internal sealed class ClipboardPasteInjector(bool includeInClipboardHistory = fa
     {
         var inputs = new List<NativeMethods.Input>();
         if (shiftDown)
-            inputs.Add(Key(VkShift, keyUp: true));
+            inputs.Add(Key(VirtualKeys.Shift, keyUp: true));
         if (altDown)
-            inputs.Add(Key(VkMenu, keyUp: true));
-        inputs.Add(Key(VkControl, keyUp: false));
-        inputs.Add(Key(VkV, keyUp: false));
-        inputs.Add(Key(VkV, keyUp: true));
-        inputs.Add(Key(VkControl, keyUp: true));
+            inputs.Add(Key(VirtualKeys.Menu, keyUp: true));
+        inputs.Add(Key(VirtualKeys.Control, keyUp: false));
+        inputs.Add(Key(VirtualKeys.V, keyUp: false));
+        inputs.Add(Key(VirtualKeys.V, keyUp: true));
+        inputs.Add(Key(VirtualKeys.Control, keyUp: true));
         return inputs.ToArray();
     }
 
@@ -168,8 +164,5 @@ internal sealed class ClipboardPasteInjector(bool includeInClipboardHistory = fa
         }
     };
 
-    private static bool IsPressed(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
-
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int virtualKey);
     [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
 }

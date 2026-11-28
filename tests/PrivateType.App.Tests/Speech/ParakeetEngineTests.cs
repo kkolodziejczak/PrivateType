@@ -1,5 +1,6 @@
 using ParakeetRuntime.Net;
 using Xunit;
+using PrivateType.App.Speech;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
 

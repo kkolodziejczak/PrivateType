@@ -13,13 +13,13 @@ internal static class ReadySoundAudio
         {
             clip = settings.ReadySound switch
             {
-                "custom" => ReadCustom(settings.CustomReadySoundPath),
-                "chime" => Synthesize(false),
-                "bell" => Synthesize(true),
+                ReadySounds.Custom => ReadCustom(settings.CustomReadySoundPath),
+                ReadySounds.Chime => Synthesize(false),
+                ReadySounds.Bell => Synthesize(true),
                 _ => ReadPing()
             };
         }
-        catch (Exception exception) when (fallbackToPing && settings.ReadySound == "custom" && IsFileError(exception))
+        catch (Exception exception) when (fallbackToPing && settings.ReadySound == ReadySounds.Custom && IsFileError(exception))
         {
             clip = ReadPing();
         }

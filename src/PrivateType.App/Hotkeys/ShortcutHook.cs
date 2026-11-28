@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using PrivateType.App.Interop;
 using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Hotkeys;
@@ -9,10 +10,7 @@ internal sealed class ShortcutHook : IDisposable
 {
     internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, then try again.";
 
-    private const int WhKeyboardLl = 13;
-    private const int VkControl = 0x11;
-    private const int VkShift = 0x10;
-    private readonly HookProcedure callback;
+    private readonly NativeMethods.HookProc callback;
     private nint hook;
     private readonly HeldShortcutTracker held = new();
     private readonly HistoryShortcut history = new();
@@ -62,7 +60,7 @@ internal sealed class ShortcutHook : IDisposable
     {
         reservation = HotkeyReservation.TryReserve(hotkey) ?? throw new Win32Exception(NoAvailableShortcutMessage);
 
-        hook = SetWindowsHookEx(WhKeyboardLl, callback, GetModuleHandle(Process.GetCurrentProcess().MainModule?.ModuleName), 0);
+        hook = NativeMethods.SetWindowsHookExW(NativeMethods.WhKeyboardLl, callback, NativeMethods.GetModuleHandleW(Process.GetCurrentProcess().MainModule?.ModuleName), 0);
         if (hook == nint.Zero)
         {
             reservation.Dispose();
@@ -81,7 +79,7 @@ internal sealed class ShortcutHook : IDisposable
 
     public bool ReleaseIfKeyIsUp()
     {
-        if (!held.ReleaseIfPhysicallyUp(IsPressed))
+        if (!held.ReleaseIfPhysicallyUp(NativeMethods.IsKeyDown))
             return false;
 
         Released?.Invoke();
@@ -101,7 +99,7 @@ internal sealed class ShortcutHook : IDisposable
     public void Dispose()
     {
         if (hook != nint.Zero)
-            UnhookWindowsHookEx(hook);
+            NativeMethods.UnhookWindowsHookEx(hook);
         hook = nint.Zero;
         reservation?.Dispose();
         reservation = null;
@@ -111,7 +109,7 @@ internal sealed class ShortcutHook : IDisposable
     private nint HookCallback(int code, nint wParam, nint lParam)
     {
         if (code < 0)
-            return CallNextHookEx(hook, code, wParam, lParam);
+            return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
         var key = Marshal.ReadInt32(lParam);
         if (history.TakeModifierRelease(wParam, key))
         {
@@ -120,7 +118,7 @@ internal sealed class ShortcutHook : IDisposable
         }
 
         // Suspended along with the dictation shortcut while Settings or Teach is open.
-        if (HistoryShortcutEnabled && reservation is not null && history.Handle(wParam, key, IsPressed, out var opened))
+        if (HistoryShortcutEnabled && reservation is not null && history.Handle(wParam, key, NativeMethods.IsKeyDown, out var opened))
         {
             if (opened)
                 HistoryRequested?.Invoke();
@@ -132,7 +130,7 @@ internal sealed class ShortcutHook : IDisposable
         if (ToggleMode)
             return HandleToggle(code, wParam, lParam, key, hotkey);
 
-        if (HotkeyMessage.IsKeyDown(wParam) && held.Held is null && hotkey is not null && IsPressed(VkControl) && IsPressed(VkShift))
+        if (HotkeyMessage.IsKeyDown(wParam) && held.Held is null && hotkey is not null && NativeMethods.IsKeyDown(VirtualKeys.Control) && NativeMethods.IsKeyDown(VirtualKeys.Shift))
         {
             held.TryPress(hotkey);
             Held?.Invoke();
@@ -149,12 +147,12 @@ internal sealed class ShortcutHook : IDisposable
                     return 1;
             }
         }
-        return CallNextHookEx(hook, code, wParam, lParam);
+        return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
     }
 
     private nint HandleToggle(int code, nint wParam, nint lParam, int key, HotkeyDefinition? hotkey)
     {
-        if (HotkeyMessage.IsKeyDown(wParam) && hotkey is not null && IsPressed(VkControl) && IsPressed(VkShift))
+        if (HotkeyMessage.IsKeyDown(wParam) && hotkey is not null && NativeMethods.IsKeyDown(VirtualKeys.Control) && NativeMethods.IsKeyDown(VirtualKeys.Shift))
         {
             switch (held.ToggleKeyDown(hotkey))
             {
@@ -169,15 +167,7 @@ internal sealed class ShortcutHook : IDisposable
         }
         if (HotkeyMessage.IsKeyUp(wParam) && held.ToggleKeyUp(key))
             return 1;
-        return CallNextHookEx(hook, code, wParam, lParam);
+        return NativeMethods.CallNextHookEx(hook, code, wParam, lParam);
     }
 
-    private static bool IsPressed(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
-
-    private delegate nint HookProcedure(int code, nint wParam, nint lParam);
-    [DllImport("user32.dll", SetLastError = true)] private static extern nint SetWindowsHookEx(int idHook, HookProcedure procedure, nint module, uint threadId);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool UnhookWindowsHookEx(nint hook);
-    [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int virtualKey);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? moduleName);
 }

@@ -1,6 +1,7 @@
 using PrivateType.App.Audio;
 using PrivateType.App.Settings;
 using PrivateType.App.Speech;
+using PrivateType.App;
 using PrivateType.Core.Settings;
 
 // The Settings window as the probes open it: a fixed microphone and the laptop's two graphics adapters, with the

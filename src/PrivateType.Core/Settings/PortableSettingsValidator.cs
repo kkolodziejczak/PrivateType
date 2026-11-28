@@ -91,10 +91,10 @@ public static class PortableSettingsValidator
 
     private static string? ValidateReadySound(PortableSettings settings)
     {
-        if (settings.ReadySound is not ("ping" or "chime" or "bell" or "custom"))
+        if (!ReadySounds.IsSupported(settings.ReadySound))
             return "Choose a supported ready sound.";
 
-        if (settings.ReadySound == "custom" && string.IsNullOrWhiteSpace(settings.CustomReadySoundPath))
+        if (settings.ReadySound == ReadySounds.Custom && string.IsNullOrWhiteSpace(settings.CustomReadySoundPath))
             return "Choose a custom ready sound file.";
 
         return null;

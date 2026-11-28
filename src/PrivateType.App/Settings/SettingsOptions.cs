@@ -37,10 +37,10 @@ public sealed record ReadySoundOption(string Id, string Label)
 {
     public static IReadOnlyList<ReadySoundOption> Supported { get; } =
     [
-        new("ping", "Ping"),
-        new("chime", "Chime"),
-        new("bell", "Bell"),
-        new("custom", "Custom file")
+        new(ReadySounds.Ping, "Ping"),
+        new(ReadySounds.Chime, "Chime"),
+        new(ReadySounds.Bell, "Bell"),
+        new(ReadySounds.Custom, "Custom file")
     ];
 }
 

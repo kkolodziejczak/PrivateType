@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Threading.Channels;
 
@@ -408,13 +407,9 @@ public sealed class DictationSession : IAsyncDisposable
 
     private void Diagnose(string eventName, Exception? error, params (string Name, object? Value)[] properties)
     {
-        var details = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (name, value) in properties)
-            details[name] = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-
         try
         {
-            diagnostics.Record(new DictationDiagnostic(sessionId, DateTimeOffset.UtcNow, eventName, new ReadOnlyDictionary<string, string>(details), error));
+            diagnostics.Record(DictationDiagnostic.Create(sessionId, eventName, error, properties));
         }
         catch
         {

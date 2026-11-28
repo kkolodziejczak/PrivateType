@@ -121,7 +121,7 @@ internal static class SettingsImport
             throw new IOException("The earlier copy's settings are damaged.");
 
         var imported = loaded.Settings with { StartWithWindows = startWithWindows };
-        if (imported.ReadySound == "custom" && !File.Exists(imported.CustomReadySoundPath))
+        if (imported.ReadySound == ReadySounds.Custom && !File.Exists(imported.CustomReadySoundPath))
             imported = imported with { ReadySound = PortableSettings.Default.ReadySound, CustomReadySoundPath = null };
         return new ImportedSettings(imported, loaded.Warning);
     }
@@ -131,7 +131,7 @@ internal static class SettingsImport
     public static ImportedSettings ImportInto(EarlierCopy copy, PortableSettingsStore store, string dataDirectory)
     {
         var (imported, warning) = Read(copy, startWithWindows: false);
-        if (imported.ReadySound == "custom")
+        if (imported.ReadySound == ReadySounds.Custom)
         {
             try
             {

@@ -63,7 +63,7 @@ public partial class DictationBubble : Window
     // A dictation that wasn't inserted, held in memory only while its notice is up; never written anywhere.
     private string? heldText;
     private PointInt dragGrabOffset;
-    private readonly NativeMethods.MouseHookProc mouseHookProc;
+    private readonly NativeMethods.HookProc mouseHookProc;
     private nint mouseHook;
 
     public DictationBubble()

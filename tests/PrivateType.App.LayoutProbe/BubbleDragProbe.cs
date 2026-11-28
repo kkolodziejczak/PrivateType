@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using PrivateType.App.Bubble;
 using PrivateType.App.Interop;
+using PrivateType.App;
 using PrivateType.Core.Settings;
 using Forms = System.Windows.Forms;
 

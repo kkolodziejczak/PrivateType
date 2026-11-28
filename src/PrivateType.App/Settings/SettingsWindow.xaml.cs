@@ -408,7 +408,7 @@ public partial class SettingsWindow : Window
 
     private void UpdateSoundControls()
     {
-        var custom = ReadySoundBox.SelectedValue as string == "custom";
+        var custom = ReadySoundBox.SelectedValue as string == ReadySounds.Custom;
         BrowseSoundButton.IsEnabled = custom;
         CustomSoundPathText.IsEnabled = custom;
         CustomSoundPathText.Text = string.IsNullOrWhiteSpace(customSoundPath)
@@ -507,7 +507,7 @@ public partial class SettingsWindow : Window
 
     private PortableSettings PendingSoundSettings() => originalSettings with
     {
-        ReadySound = ReadySoundBox.SelectedValue as string ?? "ping",
+        ReadySound = ReadySoundBox.SelectedValue as string ?? ReadySounds.Ping,
         ReadySoundVolume = (int)Math.Round(ReadyVolumeSlider.Value),
         CustomReadySoundPath = customSoundPath,
         SpokenCueVoice = SpokenCueVoiceBox.SelectedValue as string ?? PortableSettings.Default.SpokenCueVoice
@@ -567,8 +567,8 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (settings.ReadySound == "custom" &&
-            (settings.CustomReadySoundPath != originalSettings.CustomReadySoundPath || originalSettings.ReadySound != "custom"))
+        if (settings.ReadySound == ReadySounds.Custom &&
+            (settings.CustomReadySoundPath != originalSettings.CustomReadySoundPath || originalSettings.ReadySound != ReadySounds.Custom))
         {
             try
             {

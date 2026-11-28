@@ -4,19 +4,20 @@ namespace PrivateType.App.Interop;
 
 internal static class NativeMethods
 {
+    internal const int WhKeyboardLl = 13;
     internal const int WhMouseLl = 14;
     internal const int WmLButtonDown = 0x0201;
     internal const int WmMouseMove = 0x0200;
     internal const int WmLButtonUp = 0x0202;
     internal const int WmRButtonDown = 0x0204;
 
-    internal delegate nint MouseHookProc(int nCode, nint wParam, nint lParam);
+    internal delegate nint HookProc(int nCode, nint wParam, nint lParam);
 
     [DllImport("user32.dll")]
     internal static extern bool GetCursorPos(out NativePoint point);
 
     [DllImport("user32.dll", SetLastError = true)]
-    internal static extern nint SetWindowsHookExW(int idHook, MouseHookProc lpfn, nint hMod, uint dwThreadId);
+    internal static extern nint SetWindowsHookExW(int idHook, HookProc lpfn, nint hMod, uint dwThreadId);
 
     [DllImport("user32.dll")]
     internal static extern bool UnhookWindowsHookEx(nint hHook);
@@ -24,8 +25,14 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern nint CallNextHookEx(nint hHook, int nCode, nint wParam, nint lParam);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     internal static extern nint GetModuleHandleW(string? lpModuleName);
+
+    [DllImport("user32.dll")]
+    internal static extern short GetAsyncKeyState(int virtualKey);
+
+    // Whether the key is down now, as Windows last saw it.
+    internal static bool IsKeyDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
 
     [DllImport("user32.dll")]
     internal static extern nint GetForegroundWindow();

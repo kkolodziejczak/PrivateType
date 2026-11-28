@@ -581,8 +581,8 @@ internal sealed class DictationApplication : IDisposable
                 ExecutablePath(),
                 () =>
                 {
-                    if (newSettings.ReadySound == "custom" &&
-                        (newSettings.CustomReadySoundPath != settings.CustomReadySoundPath || settings.ReadySound != "custom"))
+                    if (newSettings.ReadySound == ReadySounds.Custom &&
+                        (newSettings.CustomReadySoundPath != settings.CustomReadySoundPath || settings.ReadySound != ReadySounds.Custom))
                     {
                         newSettings = newSettings with
                         {
@@ -944,13 +944,10 @@ internal sealed class DictationApplication : IDisposable
     // another shortcut, so wait (briefly) until they are up.
     private static async Task WaitForModifierReleaseAsync(int historyKey)
     {
-        int[] keys = [0x5B, 0x5C, 0x10, 0x11, 0x12, historyKey];
-        for (var attempt = 0; attempt < 40 && keys.Any(key => (GetAsyncKeyState(key) & 0x8000) != 0); attempt++)
+        int[] keys = [VirtualKeys.LeftWindows, VirtualKeys.RightWindows, VirtualKeys.Shift, VirtualKeys.Control, VirtualKeys.Menu, historyKey];
+        for (var attempt = 0; attempt < 40 && keys.Any(NativeMethods.IsKeyDown); attempt++)
             await Task.Delay(25);
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int virtualKey);
 
     private static async Task<bool> RestoreForegroundAsync(Win32ForegroundTarget foreground, DictationTarget target)
     {
@@ -1353,12 +1350,6 @@ internal sealed class DictationApplication : IDisposable
             bubble.ShowAudioMeter(meter!);
     }
 
-    private void RecordDiagnostic(string eventName, Exception? error = null, (string Name, object? Value)[]? details = null)
-    {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (name, value) in details ?? [])
-            values[name] = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-
-        diagnostics.Record(new DictationDiagnostic("application", DateTimeOffset.UtcNow, eventName, values, error));
-    }
+    private void RecordDiagnostic(string eventName, Exception? error = null, (string Name, object? Value)[]? details = null) =>
+        diagnostics.Record(DictationDiagnostic.Create("application", eventName, error, details ?? []));
 }

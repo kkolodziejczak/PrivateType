@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App.Bubble;
 using PrivateType.App.Vocabulary;
+using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;

@@ -5,7 +5,17 @@ public sealed record DictationDiagnostic(
     DateTimeOffset Timestamp,
     string EventName,
     IReadOnlyDictionary<string, string> Details,
-    Exception? Error = null);
+    Exception? Error = null)
+{
+    // Stamped now, with each detail written the same way on every machine.
+    public static DictationDiagnostic Create(string sessionId, string eventName, Exception? error = null, params (string Name, object? Value)[] details)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in details)
+            values[name] = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        return new(sessionId, DateTimeOffset.UtcNow, eventName, values.AsReadOnly(), error);
+    }
+}
 
 public interface IDictationDiagnostics
 {

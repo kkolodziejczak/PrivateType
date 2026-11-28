@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.App.Hotkeys;
 using PrivateType.App.Settings;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;

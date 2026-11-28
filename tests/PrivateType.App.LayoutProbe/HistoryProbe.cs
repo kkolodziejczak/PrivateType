@@ -8,6 +8,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App.History;
+using PrivateType.App.Hotkeys;
+using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using Input = System.Windows.Input;

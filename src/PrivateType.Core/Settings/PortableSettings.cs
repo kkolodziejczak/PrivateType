@@ -18,7 +18,7 @@ public sealed record PortableSettings(
     // Dictation is Ctrl+Shift plus this key.
     public int DictationKey { get; init; } = DictationKeys.Default;
     public int SchemaVersion { get; init; } = PortableSettingsMigration.CurrentSchemaVersion;
-    public string ReadySound { get; init; } = "ping";
+    public string ReadySound { get; init; } = ReadySounds.Ping;
     public int ReadySoundVolume { get; init; } = 80;
     public string? CustomReadySoundPath { get; init; }
     // Says "Loading model" and "Transcribing" so the state is audible without looking at the bubble.
@@ -62,6 +62,16 @@ public static class DictationShortcutModes
 {
     public const string Hold = "hold";
     public const string Toggle = "toggle";
+}
+
+public static class ReadySounds
+{
+    public const string Ping = "ping";
+    public const string Chime = "chime";
+    public const string Bell = "bell";
+    public const string Custom = "custom";
+
+    public static bool IsSupported(string? value) => value is Ping or Chime or Bell or Custom;
 }
 
 public static class SpokenCueVoices

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App.Settings;
+using PrivateType.App;
 using PrivateType.Core.Settings;
 using PrivateType.Core.Vocabulary;
 

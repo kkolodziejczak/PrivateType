@@ -6,17 +6,11 @@ namespace PrivateType.App.Hotkeys;
 // Reads which modifiers are held, as a chord without a key yet.
 internal static class HeldModifiers
 {
-    private const int VkShift = 0x10;
-    private const int VkControl = 0x11;
-    private const int VkMenu = 0x12;
-    private const int VkLeftWindows = 0x5B;
-    private const int VkRightWindows = 0x5C;
-
     public static KeyChord Read(Func<int, bool> isPressed, int virtualKey = 0) => new(
-        Control: isPressed(VkControl),
-        Shift: isPressed(VkShift),
-        Alt: isPressed(VkMenu),
-        Windows: isPressed(VkLeftWindows) || isPressed(VkRightWindows),
+        Control: isPressed(VirtualKeys.Control),
+        Shift: isPressed(VirtualKeys.Shift),
+        Alt: isPressed(VirtualKeys.Menu),
+        Windows: isPressed(VirtualKeys.LeftWindows) || isPressed(VirtualKeys.RightWindows),
         VirtualKey: virtualKey);
 }
 
@@ -25,12 +19,6 @@ internal static class HeldModifiers
 // release is held back so the hook can replay it after an unassigned key.
 internal sealed class ModifierReleaseMask
 {
-    private const int VkMenu = 0x12;
-    private const int VkLeftWindows = 0x5B;
-    private const int VkRightWindows = 0x5C;
-    private const int VkLeftMenu = 0xA4;
-    private const int VkRightMenu = 0xA5;
-    private const ushort VkUnassigned = 0xE8;
     private bool windows;
     private bool alt;
 
@@ -44,8 +32,8 @@ internal sealed class ModifierReleaseMask
     // replayed with Replay.
     public bool Take(nint message, int key)
     {
-        var isWindows = key is VkLeftWindows or VkRightWindows;
-        var isAlt = key is VkMenu or VkLeftMenu or VkRightMenu;
+        var isWindows = key is VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
+        var isAlt = key is VirtualKeys.Menu or VirtualKeys.LeftMenu or VirtualKeys.RightMenu;
         if (!(windows && isWindows) && !(alt && isAlt))
             return false;
         // A fresh press means the earlier release was missed; never mask a later lone tap.
@@ -69,8 +57,8 @@ internal sealed class ModifierReleaseMask
         Clear();
         NativeMethods.Input[] inputs =
         [
-            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VkUnassigned } } },
-            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VkUnassigned, Flags = NativeMethods.KeyEventKeyUp } } }
+            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VirtualKeys.Unassigned } } },
+            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VirtualKeys.Unassigned, Flags = NativeMethods.KeyEventKeyUp } } }
         ];
         NativeMethods.SendInput((uint)inputs.Length, inputs, System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.Input>());
     }
@@ -81,8 +69,8 @@ internal sealed class ModifierReleaseMask
     {
         NativeMethods.Input[] inputs =
         [
-            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VkUnassigned } } },
-            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VkUnassigned, Flags = NativeMethods.KeyEventKeyUp } } },
+            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VirtualKeys.Unassigned } } },
+            new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = VirtualKeys.Unassigned, Flags = NativeMethods.KeyEventKeyUp } } },
             new() { Type = NativeMethods.InputKeyboard, Data = new NativeMethods.InputUnion { Keyboard = new NativeMethods.KeybdInput { Vk = modifierKey, Flags = NativeMethods.KeyEventKeyUp } } }
         ];
         NativeMethods.SendInput((uint)inputs.Length, inputs, System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.Input>());

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrivateType.App.Settings;
+using PrivateType.App;
 using PrivateType.Core.Settings;
 
 // General's MODEL section (General 1 · v2): where the model runs, what it runs on now, and when it unloads.
