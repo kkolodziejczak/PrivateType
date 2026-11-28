@@ -4,7 +4,7 @@ using PrivateType.Core.Dictation;
 
 namespace PrivateType.App.Tests.Diagnostics;
 
-public sealed class LocalDiagnosticsLogTests
+public sealed class InMemoryDiagnosticsTests
 {
     [Fact]
     public void Keeps_only_sanitized_recent_diagnostics_in_memory()

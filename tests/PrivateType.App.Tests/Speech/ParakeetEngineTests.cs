@@ -5,14 +5,14 @@ using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Tests.Speech;
 
-public sealed class RuntimeSpeechEngineTests
+public sealed class ParakeetEngineTests
 {
     // The in-process engine loads the Parakeet file PrivateType downloads, and ParakeetRuntime refuses
     // any file but its own pin. A package update that pins another file must update the download too.
     [Fact]
     public void Downloads_the_exact_Parakeet_file_the_runtime_package_loads()
     {
-        var downloaded = SpeechModelCatalog.Parakeet.Manifest;
+        var downloaded = ParakeetModel.Manifest;
         var loaded = SpeechModel.Parakeet;
 
         Assert.Equal(loaded.Source, downloaded.DownloadUri);
@@ -24,7 +24,7 @@ public sealed class RuntimeSpeechEngineTests
     [Fact]
     public void Keeps_the_model_on_the_processor_when_the_processor_is_chosen()
     {
-        var options = PrivateType.App.Speech.RuntimeSpeechEngine.Options(ModelDevices.Processor);
+        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Processor);
 
         Assert.False(options.UseGpu);
         Assert.Null(options.GpuNameContains);
@@ -34,7 +34,7 @@ public sealed class RuntimeSpeechEngineTests
     [Fact]
     public void Asks_the_engine_for_the_chosen_graphics_card_by_name()
     {
-        var options = PrivateType.App.Speech.RuntimeSpeechEngine.Options(ModelDevices.Adapter("Intel(R) Arc(TM) Graphics"));
+        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Adapter("Intel(R) Arc(TM) Graphics"));
 
         Assert.True(options.UseGpu);
         Assert.Equal("Intel(R) Arc(TM) Graphics", options.GpuNameContains);
@@ -43,7 +43,7 @@ public sealed class RuntimeSpeechEngineTests
     [Fact]
     public void Lets_the_engine_choose_the_graphics_card_when_set_to_automatic()
     {
-        var options = PrivateType.App.Speech.RuntimeSpeechEngine.Options(ModelDevices.Automatic);
+        var options = PrivateType.App.Speech.ParakeetEngine.Options(ModelDevices.Automatic);
 
         Assert.True(options.UseGpu);
         Assert.Null(options.GpuNameContains);

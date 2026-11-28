@@ -16,7 +16,7 @@ internal static class ReleaseCue
     internal static readonly TimeSpan DelayAfterRelease = TimeSpan.FromMilliseconds(300);
     private static readonly WaveFormat BlipFormat = WaveFormat.CreateIeeeFloatWaveFormat(24_000, 1);
 
-    internal static ReadySoundClip Load(PortableSettings settings, bool sayTranscribing)
+    internal static CueClip Load(PortableSettings settings, bool sayTranscribing)
     {
         // With the voice turned off, the blip still says the microphone is off.
         var sound = (sayTranscribing ? SpokenCue.Load(SpokenCue.Transcribing, settings) : null)
@@ -24,11 +24,11 @@ internal static class ReleaseCue
         var delay = Frames(sound.WaveFormat, DelayAfterRelease);
         var samples = new float[delay + sound.Samples.Length];
         sound.Samples.CopyTo(samples, delay);
-        return new ReadySoundClip(sound.WaveFormat, samples);
+        return new CueClip(sound.WaveFormat, samples);
     }
 
     // Glides from 1100 Hz down to 700 Hz with a quick attack and a soft decay.
-    private static ReadySoundClip Blip(WaveFormat format)
+    private static CueClip Blip(WaveFormat format)
     {
         var frames = (int)(format.SampleRate * BlipLength.TotalSeconds);
         var samples = new float[frames * format.Channels];
@@ -42,7 +42,7 @@ internal static class ReleaseCue
             for (var channel = 0; channel < format.Channels; channel++)
                 samples[frame * format.Channels + channel] = value;
         }
-        return new ReadySoundClip(format, samples);
+        return new CueClip(format, samples);
     }
 
     private static int Frames(WaveFormat format, TimeSpan length) =>

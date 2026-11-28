@@ -10,7 +10,7 @@ public sealed class ReadySoundAudioTests
     [Fact]
     public void Playback_adapter_reads_samples_into_its_byte_backed_buffer()
     {
-        var clip = new ReadySoundClip(WaveFormat.CreateIeeeFloatWaveFormat(44100, 1), [0.25f, -0.5f, 1f]);
+        var clip = new CueClip(WaveFormat.CreateIeeeFloatWaveFormat(44100, 1), [0.25f, -0.5f, 1f]);
         var playback = clip.ToWaveProvider();
         var buffer = Enumerable.Repeat((byte)0x7F, 16).ToArray();
 

@@ -6,9 +6,9 @@ namespace PrivateType.App.Audio;
 
 internal static class ReadySoundAudio
 {
-    internal static ReadySoundClip Load(PortableSettings settings, bool fallbackToPing)
+    internal static CueClip Load(PortableSettings settings, bool fallbackToPing)
     {
-        ReadySoundClip clip;
+        CueClip clip;
         try
         {
             clip = settings.ReadySound switch
@@ -27,7 +27,7 @@ internal static class ReadySoundAudio
     }
 
     // Normalizes the clip's peak, then applies the chosen volume, so every cue sounds equally loud.
-    internal static ReadySoundClip Scale(ReadySoundClip clip, int volume)
+    internal static CueClip Scale(CueClip clip, int volume)
     {
         var peak = clip.Samples.Max(sample => Math.Abs(sample));
         var gain = peak > 0 ? 0.95f / peak * Math.Clamp(volume, 0, 100) / 100f : 0;
@@ -36,7 +36,7 @@ internal static class ReadySoundAudio
         return clip;
     }
 
-    internal static ReadySoundClip ReadCustom(string? path)
+    internal static CueClip ReadCustom(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Choose a WAV or MP3 file first.");
@@ -48,13 +48,13 @@ internal static class ReadySoundAudio
         return ReadClip(reader);
     }
 
-    internal static ReadySoundClip ReadWave(Stream wave)
+    internal static CueClip ReadWave(Stream wave)
     {
         using var reader = new WaveFileReader(wave);
         return ReadClip(reader.ToSampleProvider());
     }
 
-    private static ReadySoundClip ReadClip(ISampleProvider source)
+    private static CueClip ReadClip(ISampleProvider source)
     {
         var format = source.WaveFormat;
         if (format.SampleRate is < 8000 or > 192000 || format.Channels is < 1 or > 8)
@@ -75,17 +75,17 @@ internal static class ReadySoundAudio
         for (var frame = 0; frame < fadeFrames; frame++)
             for (var channel = 0; channel < format.Channels; channel++)
                 samples[length - (frame + 1) * format.Channels + channel] *= (float)frame / fadeFrames;
-        return new ReadySoundClip(format, samples);
+        return new CueClip(format, samples);
     }
 
-    private static ReadySoundClip ReadPing()
+    private static CueClip ReadPing()
     {
         using var stream = typeof(DictationCues).Assembly.GetManifestResourceStream("PrivateType.ModelReady.wav")
             ?? throw new InvalidOperationException("The model-ready sound is missing.");
         return ReadWave(stream);
     }
 
-    private static ReadySoundClip Synthesize(bool bell)
+    private static CueClip Synthesize(bool bell)
     {
         const int sampleRate = 44100;
         var samples = new float[(int)(sampleRate * (bell ? 1.1 : 0.85))];
@@ -99,7 +99,7 @@ internal static class ReadySoundAudio
                   (time < 0.2 ? 0 : Math.Sin(2 * Math.PI * 880 * (time - 0.2)) * Math.Min((time - 0.2) / 0.008, 1));
             samples[index] = (float)(tone * attack * Math.Exp(-5 * time));
         }
-        return ReadClip(new ReadySoundClip(WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1), samples));
+        return ReadClip(new CueClip(WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1), samples));
     }
 
     internal static bool IsFileError(Exception exception) => exception is IOException or UnauthorizedAccessException
@@ -107,14 +107,14 @@ internal static class ReadySoundAudio
         or System.Runtime.InteropServices.COMException;
 }
 
-internal sealed class ReadySoundClip(WaveFormat waveFormat, float[] samples) : ISampleProvider
+internal sealed class CueClip(WaveFormat waveFormat, float[] samples) : ISampleProvider
 {
     private int position;
     public WaveFormat WaveFormat { get; } = waveFormat;
     internal float[] Samples { get; } = samples;
 
     // Each playback reads its own copy; the position cannot be rewound.
-    internal ReadySoundClip Copy() => new(WaveFormat, (float[])Samples.Clone());
+    internal CueClip Copy() => new(WaveFormat, (float[])Samples.Clone());
 
     public int Read(float[] buffer, int offset, int count)
     {

@@ -30,7 +30,6 @@ public partial class ModelSetupWindow : Window
     internal const string PortableStorageNotice = "The model file stays in this copy's app\\models folder and isn't shared with other PrivateType versions.";
     internal const string LocalProcessingNote = "Your voice is processed on this computer.";
     internal const string QuitStopsDownloadNote = "Quitting stops the download.";
-    private static readonly SpeechModelDefinition Model = SpeechModelCatalog.Parakeet;
     private SetupView? shownView;
     private SetupFailure failure;
     private string failureCause = string.Empty;
@@ -45,12 +44,12 @@ public partial class ModelSetupWindow : Window
         InitializeComponent();
         StorageNoticeText.Text = StorageNotice(storageMode);
         SizeText.Text = Size;
-        LicenseNameText.Text = Model.LicenseName;
-        ModelTermsLink.NavigateUri = Model.LicenseUri;
-        ModelTermsLink.ToolTip = $"Open the {Model.LicenseName} terms in your default browser";
-        ModelIdText.Text = Model.DisplayName;
-        ProgressModelText.Text = Model.DisplayName;
-        TermsText.Text = $"I accept the {Model.LicenseName} terms for Parakeet";
+        LicenseNameText.Text = ParakeetModel.LicenseName;
+        ModelTermsLink.NavigateUri = ParakeetModel.LicenseUri;
+        ModelTermsLink.ToolTip = $"Open the {ParakeetModel.LicenseName} terms in your default browser";
+        ModelIdText.Text = ParakeetModel.DisplayName;
+        ProgressModelText.Text = ParakeetModel.DisplayName;
+        TermsText.Text = $"I accept the {ParakeetModel.LicenseName} terms for Parakeet";
         CheckingText.SetValue(AutomationProperties.NameProperty, CheckingFileName);
         ShowView(SetupView.Review);
         Closing += (_, _) => { if (!completed) CancelRequested?.Invoke(); };
@@ -60,12 +59,12 @@ public partial class ModelSetupWindow : Window
     public event Action? DownloadRequested;
 
     // The download size as a table value: "681 MiB".
-    internal static string Size => $"{Model.Manifest.ExpectedBytes / 1024d / 1024d:F0} MiB";
+    internal static string Size => $"{ParakeetModel.Manifest.ExpectedBytes / 1024d / 1024d:F0} MiB";
 
     internal static string StorageNotice(ModelStorageMode mode)
         => mode == ModelStorageMode.Portable ? PortableStorageNotice : SharedStorageNotice;
 
-    internal static ProcessStartInfo ModelTermsBrowserStartInfo() => new(Model.LicenseUri.AbsoluteUri) { UseShellExecute = true };
+    internal static ProcessStartInfo ModelTermsBrowserStartInfo() => new(ParakeetModel.LicenseUri.AbsoluteUri) { UseShellExecute = true };
 
     public void ShowProgress(long downloaded, long total)
     {

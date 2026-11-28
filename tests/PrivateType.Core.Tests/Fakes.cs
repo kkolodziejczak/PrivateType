@@ -56,7 +56,7 @@ internal sealed class FakeCapture : IAudioCapture
     }
 }
 
-internal sealed class FakeRecognizer : IStreamingRecognizer
+internal sealed class FakeRecognizer : ISpeechRecognizer
 {
     private readonly Channel<TranscriptUpdate> updates = Channel.CreateUnbounded<TranscriptUpdate>();
 

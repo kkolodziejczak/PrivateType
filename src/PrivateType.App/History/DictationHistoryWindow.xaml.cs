@@ -104,7 +104,7 @@ public partial class DictationHistoryWindow : Window
 
     private void ShowFirstShortcut(PortableSettings? settings)
     {
-        var label = shortcutLabel = settings is null ? null : HotkeyCatalog.Dictation(settings.DictationKey).Label;
+        var label = shortcutLabel = settings is null ? null : DictationHotkey.Dictation(settings.DictationKey).Label;
         var toggle = settings?.ShortcutMode == DictationShortcutModes.Toggle;
         shortcutVerb = (toggle ? "Press" : "Hold") + (label is null ? " your dictation shortcut" : string.Empty);
         shortcutRest = toggle ? "and speak, then press it again." : "and speak in any app.";

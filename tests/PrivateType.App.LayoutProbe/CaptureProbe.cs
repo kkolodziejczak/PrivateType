@@ -288,7 +288,7 @@ internal static class CaptureProbe
         // A portable-local copy has the longest storage sentence: the tightest fit.
         Draw(Review(ticked: false, ModelStorageMode.Portable), output, "model-setup", "setup-consent-portable");
         // The app reports the chosen model's manifest size as the download total.
-        var total = SpeechModelCatalog.Parakeet.Manifest.ExpectedBytes;
+        var total = ParakeetModel.Manifest.ExpectedBytes;
         var downloadStart = new ModelSetupWindow();
         downloadStart.ShowProgress(0, total);
         Draw(downloadStart, output, "model-setup", "setup-download-start");

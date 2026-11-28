@@ -58,7 +58,7 @@ internal sealed class DictationCues : IDisposable
         keepAwake = null;
     }
 
-    private void Start(PortableSettings settings, Func<ReadySoundClip?> loadClip)
+    private void Start(PortableSettings settings, Func<CueClip?> loadClip)
     {
         lock (playbackLock)
         {

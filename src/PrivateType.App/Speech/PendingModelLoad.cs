@@ -1,6 +1,6 @@
 namespace PrivateType.App.Speech;
 
-internal sealed class EngineLoadCoordinator(Func<Task> load, Func<bool> isLoaded)
+internal sealed class PendingModelLoad(Func<Task> load, Func<bool> isLoaded)
 {
     private readonly object sync = new();
     private Task? pendingLoad;

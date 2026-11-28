@@ -8,7 +8,7 @@ public sealed class DictationSession : IAsyncDisposable
 {
     private static readonly TimeSpan DefaultFinalizationTimeout = TimeSpan.FromSeconds(15);
     private readonly IAudioCapture capture;
-    private readonly IStreamingRecognizer recognizer;
+    private readonly ISpeechRecognizer recognizer;
     private readonly ForegroundTargetGuard targetGuard;
     private readonly ITextInjector injector;
     private readonly IDictationDiagnostics diagnostics;
@@ -39,7 +39,7 @@ public sealed class DictationSession : IAsyncDisposable
 
     public DictationSession(
         IAudioCapture capture,
-        IStreamingRecognizer recognizer,
+        ISpeechRecognizer recognizer,
         ForegroundTargetGuard targetGuard,
         ITextInjector injector,
         TimeSpan? finalizationTimeout = null,

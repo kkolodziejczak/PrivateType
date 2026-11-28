@@ -9,7 +9,7 @@ internal static class SpokenCue
     internal const string LoadingModel = "loading-model";
     internal const string Transcribing = "transcribing";
 
-    internal static ReadySoundClip? Load(string phrase, PortableSettings settings)
+    internal static CueClip? Load(string phrase, PortableSettings settings)
     {
         if (settings.SpokenCueVoice == SpokenCueVoices.Off)
             return null;

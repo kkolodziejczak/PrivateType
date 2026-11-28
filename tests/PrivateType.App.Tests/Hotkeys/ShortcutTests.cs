@@ -8,7 +8,7 @@ public sealed class ShortcutTests
     [Fact]
     public void Reports_a_shortcut_conflict_without_unrelated_storage_guidance()
     {
-        var message = HoldHotkeyHook.NoAvailableShortcutMessage;
+        var message = ShortcutHook.NoAvailableShortcutMessage;
 
         Assert.Contains("another PrivateType copy", message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("writable", message, StringComparison.OrdinalIgnoreCase);
@@ -25,7 +25,7 @@ public sealed class ShortcutTests
         Assert.Equal(expectedUp, HotkeyMessage.IsKeyUp(message));
     }
 
-    private static readonly HotkeyDefinition Dictation = HotkeyCatalog.Dictation(0x52);
+    private static readonly HotkeyDefinition Dictation = DictationHotkey.Dictation(0x52);
 
     [Fact]
     public void Releases_a_held_shortcut_on_its_key_up()

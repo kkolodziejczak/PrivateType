@@ -5,7 +5,7 @@ namespace PrivateType.App.Hotkeys;
 
 internal sealed record HotkeyDefinition(int Id, int VirtualKey, uint Modifiers, string Label);
 
-internal static class HotkeyCatalog
+internal static class DictationHotkey
 {
     internal const uint ModifierControl = 0x0002;
     internal const uint ModifierShift = 0x0004;
@@ -34,7 +34,7 @@ internal sealed class HotkeyReservation : IDisposable
 
     // Null when another program (often another PrivateType copy) already holds the shortcut.
     public static HotkeyReservation? TryReserve(HotkeyDefinition hotkey) =>
-        RegisterHotKey(nint.Zero, hotkey.Id, HotkeyCatalog.ToRegistrationModifiers(hotkey), (uint)hotkey.VirtualKey)
+        RegisterHotKey(nint.Zero, hotkey.Id, DictationHotkey.ToRegistrationModifiers(hotkey), (uint)hotkey.VirtualKey)
             ? new HotkeyReservation(hotkey)
             : null;
 

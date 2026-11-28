@@ -8,7 +8,7 @@ namespace PrivateType.App.Speech;
 // Runs Parakeet TDT inside this process on the ParakeetRuntime package. It loads the file
 // PrivateType downloaded and verified, which is the package's own pinned file.
 // The engine transcribes one request at a time and queues the rest.
-internal sealed class RuntimeSpeechEngine(Action<string, Exception?, (string Name, object? Value)[]?> diagnostics) : IDisposable
+internal sealed class ParakeetEngine(Action<string, Exception?, (string Name, object? Value)[]?> diagnostics) : IDisposable
 {
     private SpeechEngine? engine;
 

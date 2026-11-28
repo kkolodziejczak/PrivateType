@@ -5,7 +5,7 @@ using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Hotkeys;
 
-internal sealed class HoldHotkeyHook : IDisposable
+internal sealed class ShortcutHook : IDisposable
 {
     internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, then try again.";
 
@@ -18,7 +18,7 @@ internal sealed class HoldHotkeyHook : IDisposable
     private readonly HistoryShortcut history = new();
     private HotkeyReservation? reservation;
 
-    public HoldHotkeyHook() => callback = HookCallback;
+    public ShortcutHook() => callback = HookCallback;
 
     public event Action? Held;
     public event Action? Released;

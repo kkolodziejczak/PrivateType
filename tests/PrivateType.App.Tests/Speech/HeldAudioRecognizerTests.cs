@@ -4,20 +4,20 @@ using PrivateType.Core.Dictation;
 
 namespace PrivateType.App.Tests.Speech;
 
-public sealed class OfflineRecognizerTests
+public sealed class HeldAudioRecognizerTests
 {
     [Fact]
     public void Previews_only_the_latest_speech_of_a_long_dictation()
     {
-        Assert.Equal(0, OfflineRecognizer.PreviewStart(OfflineRecognizer.PreviewWindowBytes / 2));
-        Assert.Equal(64_000, OfflineRecognizer.PreviewStart(OfflineRecognizer.PreviewWindowBytes + 64_000));
+        Assert.Equal(0, HeldAudioRecognizer.PreviewStart(HeldAudioRecognizer.PreviewWindowBytes / 2));
+        Assert.Equal(64_000, HeldAudioRecognizer.PreviewStart(HeldAudioRecognizer.PreviewWindowBytes + 64_000));
     }
 
     [Fact]
     public async Task Transcribes_the_whole_hold_once_on_completion_as_16_kHz_float_samples()
     {
         var engine = new FakeEngine(_ => "Hello from the runtime.");
-        await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync);
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync);
         await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
@@ -40,7 +40,7 @@ public sealed class OfflineRecognizerTests
     {
         var engineReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var received = new List<int>();
-        await using var recognizer = new OfflineRecognizer(async (samples, _) =>
+        await using var recognizer = new HeldAudioRecognizer(async (samples, _) =>
         {
             await engineReady.Task;
             received.Add(samples.Length);
@@ -63,7 +63,7 @@ public sealed class OfflineRecognizerTests
     public async Task Skips_the_engine_for_an_empty_hold()
     {
         var engine = new FakeEngine();
-        await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync);
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync);
         var updates = CollectAsync(recognizer);
 
         await recognizer.CompleteAsync(CancellationToken.None);
@@ -75,7 +75,7 @@ public sealed class OfflineRecognizerTests
     [Fact]
     public async Task Surfaces_an_engine_error_to_both_completion_and_updates()
     {
-        await using var recognizer = new OfflineRecognizer((_, _) => throw new InvalidOperationException("The engine failed."));
+        await using var recognizer = new HeldAudioRecognizer((_, _) => throw new InvalidOperationException("The engine failed."));
         var updates = CollectAsync(recognizer);
         await recognizer.PushPcmAsync(new byte[] { 1, 2 }, CancellationToken.None);
 
@@ -88,7 +88,7 @@ public sealed class OfflineRecognizerTests
     {
         var previewFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
-        await using var recognizer = new OfflineRecognizer((_, _) =>
+        await using var recognizer = new HeldAudioRecognizer((_, _) =>
         {
             if (Interlocked.Increment(ref calls) > 1)
                 return Task.FromResult("Final text.");
@@ -112,7 +112,7 @@ public sealed class OfflineRecognizerTests
         var previewStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var previewMayFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
-        await using var recognizer = new OfflineRecognizer(async (_, _) =>
+        await using var recognizer = new HeldAudioRecognizer(async (_, _) =>
         {
             if (Interlocked.Increment(ref calls) > 1)
                 return "Final text.";
@@ -141,7 +141,7 @@ public sealed class OfflineRecognizerTests
     public async Task Previews_the_audio_so_far_while_held_then_commits_one_final_pass()
     {
         var engine = new FakeEngine();
-        await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(20));
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(20));
         await recognizer.StartAsync(CancellationToken.None);
         var received = new List<TranscriptUpdate>();
         var twoPreviews = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -176,7 +176,7 @@ public sealed class OfflineRecognizerTests
     public async Task Skips_previews_until_half_a_second_of_new_audio_arrives()
     {
         var engine = new FakeEngine();
-        await using var recognizer = new OfflineRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(10));
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, TimeSpan.FromMilliseconds(10));
         await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
@@ -205,7 +205,7 @@ public sealed class OfflineRecognizerTests
         return pcm;
     }
 
-    private static async Task<List<TranscriptUpdate>> CollectAsync(OfflineRecognizer recognizer)
+    private static async Task<List<TranscriptUpdate>> CollectAsync(HeldAudioRecognizer recognizer)
     {
         var updates = new List<TranscriptUpdate>();
         await foreach (var update in recognizer.ReadUpdatesAsync(CancellationToken.None))

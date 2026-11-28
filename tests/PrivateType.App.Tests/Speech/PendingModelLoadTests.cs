@@ -3,7 +3,7 @@ using PrivateType.App.Speech;
 
 namespace PrivateType.App.Tests.Speech;
 
-public sealed class EngineLoadCoordinatorTests
+public sealed class PendingModelLoadTests
 {
     [Fact]
     public async Task Second_request_waits_for_the_load_already_in_progress()
@@ -11,7 +11,7 @@ public sealed class EngineLoadCoordinatorTests
         var ready = false;
         var loadCount = 0;
         var readiness = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var loads = new EngineLoadCoordinator(
+        var loads = new PendingModelLoad(
             async () =>
             {
                 loadCount++;
@@ -40,7 +40,7 @@ public sealed class EngineLoadCoordinatorTests
     {
         var ready = false;
         var loadCount = 0;
-        var loads = new EngineLoadCoordinator(
+        var loads = new PendingModelLoad(
             () =>
             {
                 loadCount++;

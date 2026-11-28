@@ -10,10 +10,10 @@ namespace PrivateType.App.Speech;
 // shown as provisional text, one pass at a time, so mistakes show up early.
 // transcribe is the in-process engine; it takes 16 kHz mono float samples and queues a pass behind
 // one still running, so the final pass waits for a preview rather than racing it.
-internal sealed class OfflineRecognizer(
+internal sealed class HeldAudioRecognizer(
     Func<float[], CancellationToken, Task<string>> transcribe,
     TimeSpan? previewInterval = null,
-    Action<string, (string Name, object? Value)[]>? record = null) : IStreamingRecognizer
+    Action<string, (string Name, object? Value)[]>? record = null) : ISpeechRecognizer
 {
     private const int SampleRate = 16000;
     private const int BytesPerSecond = SampleRate * 2;

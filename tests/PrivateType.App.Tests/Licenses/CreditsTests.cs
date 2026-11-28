@@ -35,7 +35,7 @@ public sealed class CreditsTests
     [Fact]
     public void States_the_separately_downloaded_model_with_the_terms_the_model_catalog_links()
     {
-        Assert.Equal($"{SpeechModelCatalog.Parakeet.LicenseName} (Parakeet)", Credits.Declared.ModelTerms);
+        Assert.Equal($"{ParakeetModel.LicenseName} (Parakeet)", Credits.Declared.ModelTerms);
     }
 
     [Fact]

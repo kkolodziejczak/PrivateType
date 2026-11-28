@@ -48,7 +48,7 @@ public partial class SettingsWindow : Window
             ? settings.MicrophoneId
             : "default";
         dictationKey = settings.DictationKey;
-        DictationKeyBox.Text = HotkeyCatalog.Dictation(dictationKey).Label;
+        DictationKeyBox.Text = DictationHotkey.Dictation(dictationKey).Label;
         StartWithWindowsCheckBox.IsChecked = settings.StartWithWindows;
         StartWithWindowsCheckBox.IsEnabled = canChangeStartup;
         StartWithWindowsHint.Visibility = canChangeStartup ? Visibility.Collapsed : Visibility.Visible;
@@ -533,7 +533,7 @@ public partial class SettingsWindow : Window
         }
 
         dictationKey = virtualKey;
-        DictationKeyBox.Text = HotkeyCatalog.Dictation(dictationKey).Label;
+        DictationKeyBox.Text = DictationHotkey.Dictation(dictationKey).Label;
         ValidationText.Text = string.Empty;
         e.Handled = true;
     }

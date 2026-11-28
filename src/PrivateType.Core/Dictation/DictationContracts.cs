@@ -28,7 +28,7 @@ public enum TargetEligibility
     Ineligible
 }
 
-public interface IStreamingRecognizer : IAsyncDisposable
+public interface ISpeechRecognizer : IAsyncDisposable
 {
     Task StartAsync(CancellationToken cancellationToken);
     Task PushPcmAsync(ReadOnlyMemory<byte> pcm16KhzMono, CancellationToken cancellationToken);
