@@ -1,0 +1,194 @@
+using Xunit;
+using PrivateType.Core.Dictation;
+using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
+
+namespace PrivateType.Core.Tests.Vocabulary;
+
+// Synthetic sentences only; never real dictated content.
+public sealed class TranscriptCorrectionTests
+{
+    private static TranscriptCorrector Corrector(IReadOnlyList<VocabularyEntry>? entries = null,
+        IReadOnlyList<VocabularyCorrection>? corrections = null, IReadOnlyList<VocabularyPack>? packs = null) =>
+        TranscriptCorrector.Create(entries ?? [], packs ?? [], corrections ?? []);
+
+    [Theory]
+    [InlineData("I like three d printing a lot.", "I like 3D printing a lot.")]
+    [InlineData("Three-D printing is fun", "3D printing is fun")]
+    [InlineData("about 3 D printing", "about 3D printing")]
+    [InlineData("about 3d printing", "about 3D printing")]
+    [InlineData("lubię trzy de printing", "lubię 3D printing")]
+    [InlineData("lubię trzy D printing", "lubię 3D printing")]
+    public void Spoken_forms_of_a_phrase_with_digits_and_letters_become_the_phrase(string heard, string expected)
+    {
+        var corrector = Corrector([new("3D printing")]);
+
+        Assert.Equal(expected, corrector.Correct(heard));
+    }
+
+    [Theory]
+    [InlineData("open fusion three sixty now", "open Fusion 360 now")]
+    [InlineData("open Fusion three hundred sixty.", "open Fusion 360.")]
+    [InlineData("open fusion three hundred and sixty", "open Fusion 360")]
+    [InlineData("open fusion three six zero", "open Fusion 360")]
+    [InlineData("otwórz fusion trzysta sześćdziesiąt", "otwórz Fusion 360")]
+    public void Numbers_are_matched_in_every_common_reading_in_english_and_polish(string heard, string expected)
+    {
+        Assert.Equal(expected, Corrector([new("Fusion 360")]).Correct(heard));
+    }
+
+    [Theory]
+    [InlineData("three. D printing")]
+    [InlineData("three, d printing")]
+    [InlineData("threefold d printing")]
+    [InlineData("I have three")]
+    public void Matches_never_cross_punctuation_or_split_words(string heard)
+    {
+        var corrector = Corrector([new("3D printing"), new("3")]);
+
+        Assert.Equal(heard, corrector.Correct(heard));
+    }
+
+    [Fact]
+    public void Capitalization_is_fixed_only_for_multi_word_or_mixed_case_phrases()
+    {
+        var corrector = Corrector([new("Visual Studio"), new("PostgreSQL"), new("Kubernetes")]);
+
+        Assert.Equal("open Visual Studio with PostgreSQL on kubernetes", corrector.Correct("open visual studio with postgresql on kubernetes"));
+    }
+
+    [Fact]
+    public void Acronyms_heard_letter_by_letter_are_joined()
+    {
+        var corrector = Corrector([new("REST API")]);
+
+        Assert.Equal("call the REST API.", corrector.Correct("call the rest a p i."));
+    }
+
+    [Fact]
+    public void Taught_wordings_are_rewritten_and_win_over_generated_forms()
+    {
+        var corrector = Corrector(
+            [new("3D printing")],
+            [new("free the printing", "3D printing"), new("three d printing", "3-D printing")]);
+
+        Assert.Equal("I love 3D printing and 3-D printing", corrector.Correct("I love free the printing and three d printing"));
+    }
+
+    [Fact]
+    public void Enabled_packs_contribute_and_disabled_packs_do_not()
+    {
+        var corrector = Corrector(packs:
+        [
+            new VocabularyPack("On", true, ["Fusion 360"]),
+            new VocabularyPack("Off", false, ["3D printing"])
+        ]);
+
+        Assert.Equal("Fusion 360 and three d printing", corrector.Correct("fusion three sixty and three d printing"));
+    }
+
+    [Fact]
+    public void An_empty_corrector_returns_the_text_unchanged()
+    {
+        Assert.Equal("anything at all", TranscriptCorrector.Empty.Correct("anything at all"));
+        Assert.Equal(0, TranscriptCorrector.Empty.RuleCount);
+    }
+
+    [Theory]
+    [InlineData("2024", "en", "twenty twenty four")]
+    [InlineData("2024", "en", "two thousand twenty four")]
+    [InlineData("305", "en", "three oh five")]
+    [InlineData("1900", "en", "nineteen hundred")]
+    [InlineData("007", "en", "zero zero seven")]
+    [InlineData("2024", "pl", "dwa tysiące dwadzieścia cztery")]
+    [InlineData("1000", "pl", "tysiąc")]
+    [InlineData("5015", "pl", "pięć tysięcy piętnaście")]
+    [InlineData("200", "pl", "dwieście")]
+    public void Numbers_are_read_aloud(string digits, string language, string reading)
+    {
+        Assert.Contains(reading, SpokenForms.NumberReadings(digits, language));
+    }
+
+    [Fact]
+    public void Validation_rejects_duplicate_wordings_regardless_of_case_and_punctuation()
+    {
+        Assert.Null(VocabularyCorrectionRules.Validate([new("free the", "3D"), new("sea sharp", "C#")]));
+        Assert.Equal("The same heard wording appears twice.", VocabularyCorrectionRules.Validate([new("free the", "3D"), new("free the", "3D")]));
+        var error = VocabularyCorrectionRules.Validate([new("free the", "3D"), new("Free, the!", "3-D")]);
+        Assert.Equal("The same heard wording appears twice.", error);
+        Assert.DoesNotContain("free", error, StringComparison.OrdinalIgnoreCase);
+        Assert.NotNull(VocabularyCorrectionRules.Validate([new("?!", "3D")]));
+        Assert.NotNull(VocabularyCorrectionRules.Validate([new("free the", " ")]));
+        Assert.NotNull(VocabularyCorrectionRules.Validate(null));
+    }
+
+    [Fact]
+    public void Repair_keeps_valid_corrections_and_merge_replaces_the_same_wording()
+    {
+        var kept = VocabularyCorrectionRules.KeepValid([new(" free the ", "3D"), new("?!", "x"), new("Free the", "3-D")]);
+        Assert.Equal([new VocabularyCorrection("free the", "3D")], kept);
+
+        var merged = VocabularyCorrectionRules.Merge([new("free the", "3D"), new("sea sharp", "C#")], [new("FREE THE", "3-D")]);
+        Assert.Equal([new VocabularyCorrection("sea sharp", "C#"), new VocabularyCorrection("FREE THE", "3-D")], merged);
+    }
+
+    [Fact]
+    public void Settings_default_to_correcting_with_no_taught_wordings()
+    {
+        Assert.True(PortableSettings.Default.CorrectAfterDictation);
+        Assert.Empty(PortableSettings.Default.VocabularyCorrections);
+        Assert.NotNull(PortableSettingsValidator.Validate(PortableSettings.Default with { VocabularyCorrections = [new("a", " ")] }));
+    }
+
+    [Fact]
+    public void A_teach_fix_remembers_the_heard_wording_only_when_it_differs()
+    {
+        Assert.Equal(new VocabularyCorrection("free the printing", "3D printing"),
+            new TeachFix(0, 2, new VocabularyEntry("3D printing"), "free the printing").Correction);
+        Assert.Null(new TeachFix(0, 1, new VocabularyEntry("Visual Studio"), "visual studio,").Correction);
+        Assert.Null(new TeachFix(0, 0, new VocabularyEntry("MVVM")).Correction);
+
+        var fixes = new TeachFixList();
+        fixes.TryAdd(new TeachFix(0, 2, new VocabularyEntry("3D printing"), "free the printing"));
+        fixes.TryAdd(new TeachFix(4, 4, new VocabularyEntry("MVVM"), "MVVM"));
+        var taught = fixes.ToTaughtTerms();
+        Assert.Equal(2, taught.Entries.Count);
+        Assert.Equal([new VocabularyCorrection("free the printing", "3D printing")], taught.Corrections);
+    }
+
+    [Fact]
+    public async Task Session_inserts_and_reports_the_corrected_text()
+    {
+        var recognizer = new FakeRecognizer();
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("three d printing", true, "commit-1"));
+        var injector = new FakeInjector();
+        var results = new List<FinalizedDictation>();
+        await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
+            injector, TimeSpan.FromSeconds(1),
+            correctText: Corrector([new("3D printing")]).Correct);
+        session.Finalized += results.Add;
+
+        await session.StartAsync();
+        await session.StopAsync();
+
+        Assert.Equal(["3D printing"], injector.Texts);
+        Assert.Equal("3D printing", results.Single().Text);
+    }
+
+    [Fact]
+    public async Task Session_keeps_the_recognized_text_when_correction_fails()
+    {
+        var recognizer = new FakeRecognizer();
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", true, "commit-1"));
+        var injector = new FakeInjector();
+        await using var session = new DictationSession(new FakeCapture(), recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
+            injector, TimeSpan.FromSeconds(1),
+            correctText: _ => throw new InvalidOperationException("boom"));
+
+        await session.StartAsync();
+        await session.StopAsync();
+
+        Assert.Equal(["synthetic sentence"], injector.Texts);
+        Assert.Equal(DictationState.Ready, session.State);
+    }
+}
