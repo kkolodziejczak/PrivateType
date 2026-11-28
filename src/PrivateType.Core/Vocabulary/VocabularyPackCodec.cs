@@ -12,7 +12,8 @@ public sealed class VocabularyPackFormatException(string message) : Exception(me
 public static class VocabularyPackCodec
 {
     public const string Extension = ".privatetype-vocabulary.json";
-    public const int MaximumFileBytes = 64 * 1024;
+    // Above the largest pack an export writes: every stored phrase at full length, three bytes a character.
+    public const int MaximumFileBytes = 512 * 1024;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 

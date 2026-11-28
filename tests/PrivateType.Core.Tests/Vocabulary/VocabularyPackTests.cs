@@ -61,6 +61,21 @@ public sealed class VocabularyPackTests : IDisposable
         Assert.Throws<VocabularyPackFormatException>(() => VocabularyPackCodec.Parse(PackOf(VocabularyRules.MaximumStoredPhrases + 1)));
     }
 
+    // Three UTF-8 bytes per character is the most a phrase can take, so this is the largest pack an export writes.
+    [Fact]
+    public void Reads_back_the_largest_pack_it_can_write()
+    {
+        var phrases = Enumerable.Range(0, VocabularyRules.MaximumStoredPhrases)
+            .Select(index => string.Concat(Enumerable.Range(0, VocabularyRules.MaximumPhraseLength).Select(position => (char)(0x4E00 + (index * 7 + position) % 20000))))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(VocabularyRules.MaximumStoredPhrases, phrases.Length);
+
+        var bytes = Encoding.UTF8.GetBytes(VocabularyPackCodec.Serialize(phrases));
+
+        Assert.Equal(phrases.Length, VocabularyPackCodec.Parse(bytes).Count);
+    }
+
     [Fact]
     public void Serializes_a_canonical_sorted_indented_array_that_parses_back()
     {
