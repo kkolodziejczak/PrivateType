@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Licenses;
 
 // One part of the portable release, as Credits.json declares it. Group and role are the window's; release and texts the notices'.
 internal sealed record CreditedComponent(string Group, string Name, string? Maker, string Role, string License, string? Includes);

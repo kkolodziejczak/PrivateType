@@ -13,6 +13,7 @@ using PrivateType.App.Bubble;
 using PrivateType.App.Settings;
 using PrivateType.App.Diagnostics;
 using PrivateType.App.Copies;
+using PrivateType.App.Licenses;
 using Forms = System.Windows.Forms;
 
 if (args.Length >= 3 && string.Equals(args[0], "--cache-worker", StringComparison.OrdinalIgnoreCase))

@@ -1,5 +1,6 @@
 using Xunit;
 using PrivateType.Core.Model;
+using PrivateType.App.Licenses;
 
 namespace PrivateType.App.Tests;
 

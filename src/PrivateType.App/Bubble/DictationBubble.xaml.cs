@@ -9,6 +9,7 @@ using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
 using PrivateType.App.Interop;
 using PrivateType.App.Styles;
+using PrivateType.App.Licenses;
 using Forms = System.Windows.Forms;
 
 namespace PrivateType.App.Bubble;

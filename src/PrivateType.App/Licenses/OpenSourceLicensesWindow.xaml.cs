@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using Brush = System.Windows.Media.Brush;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Licenses;
 
 // A page of credits: what PrivateType is built with, what each part does and under which license, from Credits.json.
 // Whether the license texts are in this copy is read from the licenses folder and only decides the notice and the actions.

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace PrivateType.App;
+namespace PrivateType.App.Licenses;
 
 // The project's public pages, written once. A screen that tells the person to get the complete portable ZIP
 // (Licenses without its texts) names the action in these words and links here.
