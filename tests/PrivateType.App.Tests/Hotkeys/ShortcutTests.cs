@@ -118,4 +118,39 @@ public sealed class ShortcutTests
         Assert.True(tracker.ToggleKeyUp(VkR));
         Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
     }
+
+    // A toggled dictation that failed has ended by itself; the next press starts a new one instead of stopping it.
+    [Fact]
+    public void A_toggled_dictation_that_ended_by_itself_starts_again_on_the_next_press()
+    {
+        var tracker = new HeldShortcutTracker();
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+
+        Assert.True(tracker.EndToggle());
+
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+    }
+
+    [Fact]
+    public void Ending_a_toggle_while_its_key_is_still_down_keeps_swallowing_that_key()
+    {
+        var tracker = new HeldShortcutTracker();
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+
+        Assert.True(tracker.EndToggle());
+
+        Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+    }
+
+    [Fact]
+    public void Ending_a_toggle_that_was_already_stopped_does_nothing()
+    {
+        var tracker = new HeldShortcutTracker();
+
+        Assert.False(tracker.EndToggle());
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+    }
 }

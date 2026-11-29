@@ -66,6 +66,8 @@ internal sealed class DictationApplication : IDisposable
     // The model load the current hold started while its microphone was already listening; null when
     // the hold began with the model loaded or behind the loading card.
     private Task? loadingWhileListening;
+    // "Loading the model" is up and nothing has replaced it yet. Cleared from the dictation's thread too.
+    private volatile bool loadingCardShown;
     // When the current hold began, so the diagnostics show how long the microphone took to listen.
     private long pressedAt;
     // Makes "is a new dictation held?" and "start the release cue" one step, so a cue is either
@@ -406,8 +408,9 @@ internal sealed class DictationApplication : IDisposable
         try
         {
             await EnsureEngineLoadedAsync();
-            // A dictation that shared this load owns the bubble now, also while it finalizes.
-            if (!shortcutHeld && loadingWhileListening is null)
+            // A dictation owns the bubble while it runs or finalizes, and a notice stays readable; either
+            // returns to the refreshed ready panel by itself.
+            if (!shortcutHeld && sessions.IsIdle && !NoticeStillReadable)
                 ShowReadyPanel();
             ScheduleModelUnload();
             return true;
@@ -766,7 +769,7 @@ internal sealed class DictationApplication : IDisposable
             // A text that wasn't inserted is kept in Recent dictations; with that list off, the message says it is gone.
             keptTextHint: history.IsEnabled ? KeptTextHint(settings.HistoryShortcut) : NotKeptNotice);
         RecordDiagnostic("app.session.created", details: [("afterPressSeconds", SecondsSincePress())]);
-        session.PresentationChanged += presentation => Present(new SessionPresentation(presentation, load));
+        session.PresentationChanged += presentation => Present(new SessionPresentation(presentation, load, sequence));
         // Building and starting the cue takes tens of milliseconds; the final pass must not wait for it.
         session.FinalizingStarted += recorded =>
         {
@@ -998,6 +1001,7 @@ internal sealed class DictationApplication : IDisposable
         {
             RecordDiagnostic("dictation.start.failed", exception);
             ShowFailure(FailureCard.Unknown);
+            EndToggleAfterFailure();
             return false;
         }
     }
@@ -1040,16 +1044,17 @@ internal sealed class DictationApplication : IDisposable
     private void ShowModelLoadFailure(long generation, Exception exception)
     {
         ReportModelLoadFailure(exception);
-        if (IsLatestPress(generation))
-            ShowFailure(FailureCard.ModelLoad);
+        if (!IsLatestPress(generation))
+            return;
+        ShowFailure(FailureCard.ModelLoad);
+        EndToggleAfterFailure();
     }
 
     private void ShowModelLoading()
     {
-        // A pending return to rest from the previous dictation must not cover this load, and the release
-        // must take the loading card down even if an earlier notice was still to stay readable.
+        // A pending return to rest from the previous dictation must not cover this load.
         presentationVersion++;
-        cancellationVisibleUntil = default;
+        loadingCardShown = true;
         bubble.ShowModelLoading(hotkey.ToggleMode);
         PlayCue(() => cues.Announce(SpokenCue.LoadingModel, settings));
     }
@@ -1065,6 +1070,7 @@ internal sealed class DictationApplication : IDisposable
     // Stays as long as a session's own failure does, then returns to rest unless something newer is shown.
     private void ShowFailure(FailureCard card)
     {
+        loadingCardShown = false;
         var version = ++presentationVersion;
         bubble.ShowError(card);
         cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
@@ -1150,9 +1156,9 @@ internal sealed class DictationApplication : IDisposable
         var generation = ++heldGeneration;
         heldKeyWatchdog.Stop();
         await sessions.ReleaseAsync();
-        // Only the loading card needs taking down here; a hold that listened while loading shows its own
-        // result, and a failure card shown instead of the loading card stays readable.
-        if (!modelLoad.IsLoaded && loadingWhileListening is null && !FailureStillReadable)
+        // Only the loading card needs taking down here: a dictation shows its own result, and a failure
+        // card stays readable. The card may outlive the load, when the release came before recording began.
+        if (loadingCardShown)
             ShowReadyPanel();
         ScheduleModelUnload();
         await LetOutputSleepWhenQuietAsync(generation);
@@ -1228,11 +1234,16 @@ internal sealed class DictationApplication : IDisposable
         RecordDiagnostic("model.unloaded");
     }
 
-    // What a dictation shows, with the model load it waited for (null when the model was already loaded).
-    private sealed record SessionPresentation(DictationPresentation Presentation, Task? Load);
+    // What a dictation shows, with the model load it waited for (null when the model was already loaded)
+    // and the press it belongs to.
+    private sealed record SessionPresentation(DictationPresentation Presentation, Task? Load, long Sequence);
 
     private void Present(SessionPresentation presentation)
     {
+        // This press's dictation owns the bubble from here; a release no longer takes the loading card down.
+        // An earlier dictation still finishing leaves the card to its own press.
+        if (presentation.Sequence == Interlocked.Read(ref dictationSequence))
+            loadingCardShown = false;
         if (!pendingPresentations.Enqueue(presentation))
             return;
 
@@ -1252,6 +1263,16 @@ internal sealed class DictationApplication : IDisposable
         var bubblePresentation = BubblePresentationMapper.Map(presentation.Presentation, modelFailed);
         if (bubblePresentation.Kind != BubblePresentationKind.Unchanged)
             Render(bubblePresentation);
+        if (bubblePresentation.Kind == BubblePresentationKind.Error && presentation.Sequence == Interlocked.Read(ref dictationSequence))
+            EndToggleAfterFailure();
+    }
+
+    // In toggle mode nothing else releases a dictation that ended by itself, so the next press would only
+    // stop it; end the toggle as that press would have. Hold mode waits for the key's own release.
+    private void EndToggleAfterFailure()
+    {
+        if (hotkey.EndToggle())
+            _ = EndDictationAsync();
     }
 
     private void Render(BubblePresentation bubblePresentation)
@@ -1299,8 +1320,8 @@ internal sealed class DictationApplication : IDisposable
         _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
     }
 
-    // Within its hold time, or for as long as the pointer rests on it.
-    private bool FailureStillReadable => cancellationVisibleUntil > DateTimeOffset.UtcNow || bubble.IsNoticeUnderPointer();
+    // A failure or "Not inserted" notice within its hold time, or for as long as the pointer rests on it.
+    private bool NoticeStillReadable => cancellationVisibleUntil > DateTimeOffset.UtcNow || bubble.IsNoticeUnderPointer();
 
     private TimeSpan RestDelay()
     {
@@ -1337,6 +1358,7 @@ internal sealed class DictationApplication : IDisposable
 
     private void ShowReadyPanel()
     {
+        loadingCardShown = false;
         trayIcon.Icon = trayIcons.Ready;
         bubble.ShowReady(settings, modelLoad.IsLoaded);
     }

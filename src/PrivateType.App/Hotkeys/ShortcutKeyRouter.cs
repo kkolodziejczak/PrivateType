@@ -115,6 +115,9 @@ internal sealed class ShortcutKeyRouter
 
     public bool ReleaseIfPhysicallyUp(Func<int, bool> isPressed) => held.ReleaseIfPhysicallyUp(isPressed);
 
+    // In hold mode the key's own release ends a dictation that failed, so only a toggle needs ending.
+    public bool EndToggle() => ToggleMode && held.EndToggle();
+
     public void Clear()
     {
         held.Clear();

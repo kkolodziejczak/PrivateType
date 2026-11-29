@@ -92,6 +92,17 @@ internal sealed class HeldShortcutTracker
         return ToggleKeyResult.Stopped;
     }
 
+    // A toggled dictation that ended by itself (it failed) is no longer held, so the next press starts
+    // one. A key still down stays swallowed until its key-up. False when nothing was toggled on.
+    public bool EndToggle()
+    {
+        if (Held is null)
+            return false;
+
+        Held = null;
+        return true;
+    }
+
     public bool ToggleKeyUp(int virtualKey)
     {
         if (toggleKeyDown != virtualKey)

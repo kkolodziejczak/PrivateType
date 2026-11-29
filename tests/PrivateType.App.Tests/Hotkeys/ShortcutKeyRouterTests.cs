@@ -73,6 +73,31 @@ public sealed class ShortcutKeyRouterTests
         Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
     }
 
+    // A toggled dictation that failed ended by itself: the next press starts a new one rather than stopping nothing.
+    [Fact]
+    public void Toggle_mode_starts_again_on_the_next_press_after_a_dictation_ended_by_itself()
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = true };
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+        router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
+
+        Assert.True(router.EndToggle());
+
+        Assert.Equal(KeyRoute.StartDictation, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift));
+    }
+
+    // In hold mode the key is still down; its own release ends the failed dictation.
+    [Fact]
+    public void Hold_mode_leaves_a_failed_dictation_to_the_key_release()
+    {
+        var router = new ShortcutKeyRouter();
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.False(router.EndToggle());
+
+        Assert.Equal(KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
+    }
+
     [Fact]
     public void Toggle_mode_passes_on_the_key_without_ctrl_shift()
     {

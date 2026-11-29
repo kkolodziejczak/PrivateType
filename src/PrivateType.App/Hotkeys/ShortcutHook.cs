@@ -66,6 +66,10 @@ internal sealed class ShortcutHook : IDisposable
         return true;
     }
 
+    // True when a toggled-on dictation was ended, so the next press starts a new one. Called on the
+    // thread that runs the hook, so it never races a key event.
+    public bool EndToggle() => router.EndToggle();
+
     // False when the shortcut is taken; dictation then stays off until a resume succeeds.
     public bool Resume(HotkeyDefinition hotkey)
     {
