@@ -78,6 +78,8 @@ Audio is never written to disk, and speech recognition runs on your computer. Re
 
 Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json`, shared by every copy on your Windows account. A portable copy keeps them in its own `app\data` folder instead. The speech model downloads directly from NVIDIA's public release on Hugging Face; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md) for the pinned file, size, and SHA-256 hash.
 
+Once a day, PrivateType asks GitHub whether a newer release exists and, if so, shows its release notes with a link to the download page. Nothing about you or your dictations is sent, and nothing is downloaded or installed by itself. Turn it off in **Settings → General → Updates**.
+
 ## Troubleshooting
 
 | Problem | What to do |

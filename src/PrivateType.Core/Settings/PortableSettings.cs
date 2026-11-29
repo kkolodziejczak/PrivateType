@@ -43,6 +43,11 @@ public sealed record PortableSettings(
     // Opt-in: lets pasted dictations appear in Windows clipboard history (Win+V).
     public bool IncludeInClipboardHistory { get; init; }
     public KeyChord HistoryShortcut { get; init; } = KeyChord.DefaultHistory;
+    // Once a day PrivateType asks GitHub for its latest release; nothing about the person is sent.
+    public bool CheckForUpdates { get; init; } = true;
+    // The version the person chose not to be reminded about, such as "2.1.0"; a newer one is offered again.
+    public string? SkippedUpdate { get; init; }
+    public DateTimeOffset? LastUpdateCheck { get; init; }
 
     // Settings written by a newer version that this one does not know. Every copy shares one file,
     // so they are written back unchanged instead of being dropped on save.

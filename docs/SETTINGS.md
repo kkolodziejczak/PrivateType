@@ -52,6 +52,10 @@ Some `Win` shortcuts, like `Win+L`, are reserved by Windows and can't be used.
 
 Only one copy runs at a time. Starting another version while one is running asks which copy to use, and **Use** closes the other one. Versions 1.6.0 and earlier can't be asked to quit politely, so they close right away and lose any dictation in progress.
 
+### Updates
+
+**Check for updates once a day** (on by default) asks GitHub for PrivateType's latest release. The request carries only the name PrivateType; nothing about you, your settings or your dictations is sent. When a newer version exists, a window shows its release notes once you aren't dictating or using another PrivateType window. **Open download page** opens the release in your browser, **Later** asks again the next day, and **Skip this version** stops reminders until an even newer version comes out. PrivateType never downloads or installs anything by itself. Copies built from source don't check.
+
 ### Model
 
 PrivateType runs one local model, NVIDIA Parakeet TDT 0.6B v3 (about 681 MiB). While you hold the shortcut, a live preview transcribes the latest speech about once a second; the inserted text always comes from one pass over the full recording on release.
@@ -153,4 +157,4 @@ In **Teach from last dictation**:
 
 Drag the bubble by its icon to move it; PrivateType remembers where you left it relative to the screen.
 
-Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer. If one part of the file is damaged, only that section resets to its default on startup. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.
+Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer; it also remembers when PrivateType last checked for updates and which version you skipped. If one part of the file is damaged, only that section resets to its default on startup. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.

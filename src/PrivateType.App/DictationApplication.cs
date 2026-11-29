@@ -12,6 +12,7 @@ using PrivateType.App.Insertion;
 using PrivateType.App.Licenses;
 using PrivateType.App.Settings;
 using PrivateType.App.Speech;
+using PrivateType.App.Updates;
 using PrivateType.App.Vocabulary;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
@@ -51,6 +52,7 @@ internal sealed class DictationApplication : IDisposable
     private readonly DispatcherTimer modelIdleTimer;
     private readonly DispatcherTimer historyPruneTimer;
     private readonly DispatcherTimer heldKeyWatchdog;
+    private readonly UpdateOffer updates;
     private readonly InMemoryDiagnostics diagnostics = new();
     private SettingsWindow? openSettingsWindow;
     private TeachWindow? openTeachWindow;
@@ -110,6 +112,7 @@ internal sealed class DictationApplication : IDisposable
         modelIdleTimer.Tick += UnloadModelWhenIdle;
         heldKeyWatchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         heldKeyWatchdog.Tick += ReleaseShortcutIfKeyIsUp;
+        updates = new UpdateOffer(new UpdateHost(() => settingsStore is null ? null : settings, SaveUpdateState, IsBusyWithPrivateType, RecordDiagnostic), new GitHubReleases());
         hotkey.Held += press => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = BeginDictationAsync(press)));
         hotkey.Released += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = EndDictationAsync()));
         hotkey.HistoryRequested += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => ShowHistory("shortcut")));
@@ -160,6 +163,7 @@ internal sealed class DictationApplication : IDisposable
         DisposeStep(() => openHistoryWindow?.Close());
         DisposeStep(modelIdleTimer.Stop);
         DisposeStep(heldKeyWatchdog.Stop);
+        DisposeStep(updates.Dispose);
         DisposeStep(() => provisioningCancellation?.Cancel());
         DisposeStep(hotkey.Dispose);
         DisposeStep(WaitForSessionsToFinish);
@@ -457,6 +461,9 @@ internal sealed class DictationApplication : IDisposable
         vocabularyItem.Enabled = true;
         SetStatus($"{ReadyStatus} — loading local model");
         ShowReadyPanel();
+        // Only a copy from the portable ZIP has a release to compare with; one built from source does not.
+        if (PortablePaths.IsReleaseCopy)
+            updates.Start();
         RecordDiagnostic("model.standby");
         await LoadModelInStandbyAsync();
     }
@@ -526,7 +533,10 @@ internal sealed class DictationApplication : IDisposable
             (window, result) = ShowSettingsWindow(PrepareImportReview(imported), openVocabulary: false, ImportNotice(window.ImportedFrom!, window.ImportWarning));
         }
 
-        return result == true ? window.SavedSettings : null;
+        // The update check may have run while Settings was open; Settings never changes what it recorded.
+        return result == true && window.SavedSettings is { } saved
+            ? saved with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate }
+            : null;
     }
 
     private void ApplySavedSettings(PortableSettingsStore store, PortableSettings newSettings)
@@ -685,6 +695,24 @@ internal sealed class DictationApplication : IDisposable
             trayIcon.ShowBalloonTip(5000, "PrivateType", $"Panel position was not saved: {exception.Message}", Forms.ToolTipIcon.Warning);
         }
     }
+
+    // The update check records when it ran and which version was skipped.
+    private void SaveUpdateState(PortableSettings next)
+    {
+        settings = next;
+        try
+        {
+            settingsStore?.Save(settings);
+        }
+        catch (Exception exception)
+        {
+            RecordDiagnostic("settings.save.failed", exception);
+        }
+    }
+
+    // An update is offered only while the person is not dictating or using another PrivateType window.
+    private bool IsBusyWithPrivateType() =>
+        disposed || shortcutHeld || openSettingsWindow is not null || openTeachWindow is not null || openHistoryWindow is not null;
 
     private void ShowStartupFailure(string message)
     {

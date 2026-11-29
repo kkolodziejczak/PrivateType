@@ -1,0 +1,70 @@
+<Window x:Class="PrivateType.App.Updates.UpdateAvailableWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PrivateType update available" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" WindowStyle="None" UseLayoutRounding="True" AllowsTransparency="True"
+        ShowActivated="False" Background="Transparent" Foreground="{DynamicResource ColorText}" FontFamily="{DynamicResource AppFont}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Border Margin="8" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="12">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="40" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <!-- The same title bar as Settings: app icon, name, and what this window is for. -->
+      <Border Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" MouseLeftButtonDown="DragWindow">
+        <Grid Margin="16,0,8,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Image Style="{StaticResource AppMark}" />
+            <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="PrivateType" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="Update available" />
+          </StackPanel>
+          <Button x:Name="CloseButton" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18"
+                  Style="{StaticResource GhostButton}" Click="Later" AutomationProperties.Name="Close" />
+        </Grid>
+      </Border>
+      <StackPanel Grid.Row="1" Margin="24,18,24,18">
+        <TextBlock x:Name="TitleBlock" FontSize="15" FontWeight="SemiBold" />
+        <StackPanel Margin="0,14,0,0">
+          <Border Style="{StaticResource TableRow}">
+            <Grid>
+              <TextBlock Style="{StaticResource RowLabel}" Text="You have" />
+              <TextBlock x:Name="RunningVersionText" Style="{StaticResource RowValue}" Margin="0,3.2,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="12" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource TableRow}" BorderThickness="0,1,0,1">
+            <Grid>
+              <TextBlock Style="{StaticResource RowLabel}" Text="Released" />
+              <TextBlock x:Name="ReleasedText" Style="{StaticResource RowValue}" Margin="0,3.2,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="12" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+        </StackPanel>
+        <TextBlock Margin="0,16,0,8" FontSize="13" FontWeight="SemiBold" Text="What's new" />
+        <!-- The release notes, formatted; they scroll when long. -->
+        <Border BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,1">
+          <ScrollViewer x:Name="NotesScroller" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ScrollViewer.Resources>
+              <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+            </ScrollViewer.Resources>
+            <StackPanel x:Name="NotesPanel" Margin="0,6,10,10" />
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+      <!-- The same slim footer as Settings: skip and later as quiet choices, the download filled at the right. -->
+      <Border Grid.Row="2" Padding="24,10,16,12" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="SkipButton" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Height="32" Padding="12,0" Content="Skip this version" Click="Skip" />
+          <Button x:Name="LaterButton" Margin="0,0,8,0" Height="32" Padding="16,0" Content="Later" IsCancel="True" Click="Later" />
+          <Button x:Name="OpenButton" Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0" Content="Open download page" Click="OpenDownloadPage" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

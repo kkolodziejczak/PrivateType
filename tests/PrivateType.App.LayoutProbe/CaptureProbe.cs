@@ -15,11 +15,13 @@ using PrivateType.App.Interop;
 using PrivateType.App.Licenses;
 using PrivateType.App.Settings;
 using PrivateType.App.Speech;
+using PrivateType.App.Updates;
 using PrivateType.App.Vocabulary;
 using PrivateType.App;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Model;
 using PrivateType.Core.Settings;
+using PrivateType.Core.Updates;
 using PrivateType.Core.Vocabulary;
 
 // Draws every window in its realistic states as <screen>/<state>-dark.png for design review, with fixed synthetic data,
@@ -450,6 +452,20 @@ internal static class CaptureProbe
             box.IsChecked = false;
     }
 
+    private const string ShortNotes = """
+        ### Faster loading
+        The model now loads in about half the time on **graphics cards**.
+
+        ### Fixes
+        - Recent dictations keeps the newest entry first.
+        - The bubble no longer flickers when you release quickly.
+        - Settings remembers the window size in `settings.json`.
+        """;
+
+    private static LatestRelease SampleRelease(string notes) =>
+        new(new Version(2, 1, 0), "2.1.0", new Uri("https://github.com/kkolodziejczak/privatetype/releases/tag/v2.1.0"),
+            new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), notes);
+
     private static void Prompts(string output)
     {
         var copy = new EarlierCopy(@"D:\Apps\PrivateType 1.3.0", new Version(1, 3, 0), new DateTime(2026, 9, 28, 9, 0, 0, DateTimeKind.Utc));
@@ -462,6 +478,9 @@ internal static class CaptureProbe
         Draw(new ChooseVersionWindow(earlier, new Version(1, 5, 3), claimsStartup: true, new Version(1, 6, 1), quitsCleanly: false), output, "version-prompt", "version-running-ended");
         Draw(new ChooseVersionWindow(earlier, new Version(1, 5, 3), claimsStartup: true, new Version(1, 6, 1), quitsCleanly: true), output, "version-prompt", "version-running-quits");
         Draw(new ChooseVersionWindow(null, new Version(1, 5, 3), claimsStartup: true, new Version(1, 6, 1), quitsCleanly: true), output, "version-prompt", "version-startup");
+        // A newer release with short notes, and with notes long enough to scroll.
+        Draw(new UpdateAvailableWindow(SampleRelease(ShortNotes), new Version(2, 0, 0)), output, "update", "update-available");
+        Draw(new UpdateAvailableWindow(SampleRelease(string.Concat(Enumerable.Repeat(ShortNotes + "\n\n", 4))), new Version(2, 0, 0)), output, "update", "update-available-long");
         Draw(new DiagnosticsWindow(new InMemoryDiagnostics(), Clock), output, "diagnostics", "diagnostics-empty");
         Draw(new DiagnosticsWindow(SampleDiagnostics(), Clock), output, "diagnostics", "diagnostics-entries");
         // The Error row reached with the arrow keys: selected, focused and open on its raw line.

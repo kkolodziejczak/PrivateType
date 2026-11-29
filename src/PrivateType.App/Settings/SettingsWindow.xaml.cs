@@ -52,6 +52,7 @@ public partial class SettingsWindow : Window
         StartWithWindowsCheckBox.IsChecked = settings.StartWithWindows;
         StartWithWindowsCheckBox.IsEnabled = canChangeStartup;
         StartWithWindowsHint.Visibility = canChangeStartup ? Visibility.Collapsed : Visibility.Visible;
+        CheckForUpdatesCheckBox.IsChecked = settings.CheckForUpdates;
         ShortcutModeBox.ItemsSource = ChoiceOption.ShortcutModes;
         ShortcutModeBox.SelectedValue = settings.ShortcutMode;
         InsertionModeBox.ItemsSource = ChoiceOption.InsertionModes;
@@ -583,6 +584,7 @@ public partial class SettingsWindow : Window
         MicrophoneId = SelectedId(MicrophoneBox, "default"),
         DictationKey = dictationKey,
         StartWithWindows = StartWithWindowsCheckBox.IsChecked == true,
+        CheckForUpdates = CheckForUpdatesCheckBox.IsChecked == true,
         ShortcutMode = SelectedId(ShortcutModeBox, DictationShortcutModes.Hold),
         InsertionMode = SelectedId(InsertionModeBox, PortableSettings.Default.InsertionMode),
         DictationHistory = SelectedId(HistoryRetentionBox, PortableSettings.Default.DictationHistory),
