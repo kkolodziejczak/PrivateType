@@ -120,14 +120,17 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
 
     private async Task StartIfHeldAsync()
     {
-        if (!hotkeyHeld || activeSession is not null || disposed)
-            return;
-
-        long press;
+        // The press and its generation are read together: a stop and a new press while the session is
+        // created must not give it the new press's generation, or its failure would cancel that press.
+        long press, sessionHoldGeneration;
         lock (commandLock)
+        {
+            if (!hotkeyHeld || activeSession is not null || disposed)
+                return;
             press = heldPress;
+            sessionHoldGeneration = holdGeneration;
+        }
         var session = createSession(press);
-        var sessionHoldGeneration = holdGeneration;
         session.Faulted += _ => QueueFaultCleanup(session, sessionHoldGeneration);
         lock (commandLock)
         {

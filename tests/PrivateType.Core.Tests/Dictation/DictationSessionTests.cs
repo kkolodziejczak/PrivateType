@@ -784,6 +784,43 @@ public sealed class DictationSessionTests
         Assert.Equal([7L, 8L], pressesCreatedFor);
     }
 
+    // Stopping and starting again while the first dictation is still being created: the first one
+    // belongs to its own press, so its failure must not cancel the second press.
+    [Fact]
+    public async Task A_dictation_failing_to_start_does_not_cancel_a_press_made_while_it_was_created()
+    {
+        var created = new List<long>();
+        using var firstEntered = new ManualResetEventSlim();
+        using var firstMayFinish = new ManualResetEventSlim();
+        await using var coordinator = new DictationSessionCoordinator(press =>
+        {
+            int count;
+            lock (created)
+            {
+                created.Add(press);
+                count = created.Count;
+            }
+            if (count == 1)
+            {
+                firstEntered.Set();
+                firstMayFinish.Wait(TimeSpan.FromSeconds(5));
+            }
+            var capture = new FakeCapture { StartFailure = count == 1 ? new InvalidOperationException("no microphone") : null };
+            return CreateSession(capture, new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        });
+
+        var first = coordinator.HoldAsync(7);
+        Assert.True(firstEntered.Wait(TimeSpan.FromSeconds(5)));
+        var release = coordinator.ReleaseAsync();
+        var second = coordinator.HoldAsync(8);
+        firstMayFinish.Set();
+        await Task.WhenAll(first, release, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        lock (created)
+            Assert.Equal([7L, 8L], created);
+        Assert.True(coordinator.IsRecording);
+    }
+
     private static Task<DictationPresentation> NextPresentation(DictationSession session, Func<DictationPresentation, bool> match)
     {
         var shown = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);
