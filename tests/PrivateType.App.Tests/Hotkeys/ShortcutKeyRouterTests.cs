@@ -122,6 +122,20 @@ public sealed class ShortcutKeyRouterTests
         Assert.False(router.Clear());
     }
 
+    // A step of a press cleared by Settings must never match the first press after Settings closes.
+    [Fact]
+    public void A_press_after_clearing_gets_a_number_no_earlier_press_had()
+    {
+        var router = new ShortcutKeyRouter();
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+        var cleared = router.Press;
+        router.Clear();
+
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.True(router.Press > cleared);
+    }
+
     [Fact]
     public void Clearing_the_shortcut_with_nothing_held_says_so()
     {

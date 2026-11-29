@@ -29,6 +29,8 @@ internal sealed class BubbleOwner
 
     public bool ShowsLoadingFor(long press) => content == Content.Loading && loadingPress == press;
 
+    public bool ShowsLoadingForAnotherPress(long press) => content == Content.Loading && loadingPress != press;
+
     public int ShowReady() => Show(Content.Ready);
 
     public int ShowLoading(long press)

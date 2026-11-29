@@ -30,6 +30,19 @@ public sealed class BubbleOwnerTests
         Assert.False(owner.ShowsLoadingFor(1));
     }
 
+    // An older dictation still finishing must not cover a newer press's loading card with "Transcribing".
+    [Fact]
+    public void Knows_when_the_loading_card_belongs_to_another_press()
+    {
+        var owner = new BubbleOwner();
+        owner.ShowLoading(press: 2);
+
+        Assert.True(owner.ShowsLoadingForAnotherPress(1));
+        Assert.False(owner.ShowsLoadingForAnotherPress(2));
+        owner.ShowDictation();
+        Assert.False(owner.ShowsLoadingForAnotherPress(1));
+    }
+
     // An earlier dictation's failure drawn over a newer press's loading card stays readable.
     [Fact]
     public void A_card_drawn_over_the_loading_card_is_not_taken_down_as_the_loading_card()
