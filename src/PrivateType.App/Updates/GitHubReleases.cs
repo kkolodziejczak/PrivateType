@@ -12,7 +12,9 @@ internal sealed class GitHubReleases(HttpMessageHandler? handler = null) : IDisp
 
     private readonly HttpClient client = new(handler ?? new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) })
     {
-        Timeout = TimeSpan.FromSeconds(30)
+        Timeout = TimeSpan.FromSeconds(30),
+        // A release answer is a few kilobytes; a larger one is refused instead of read into memory.
+        MaxResponseContentBufferSize = 1024 * 1024
     };
 
     public async Task<string> FetchLatestAsync(CancellationToken cancellationToken)

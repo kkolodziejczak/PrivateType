@@ -14,8 +14,8 @@ internal enum UpdateChoice
     OpenDownloadPage
 }
 
-// Offers a newer release with its notes. It opens without taking focus, so it never catches the keys of
-// whatever the person is typing; closing it any other way counts as Later.
+// Offers a newer release with its notes. It opens on top but without taking focus, so it is seen yet never
+// catches the keys of whatever the person is typing; closing it any other way counts as Later.
 public partial class UpdateAvailableWindow : Window
 {
     internal UpdateAvailableWindow(LatestRelease release, Version? running)
@@ -71,7 +71,7 @@ public partial class UpdateAvailableWindow : Window
 
     private static DockPanel ListItem(string marker, TextBlock text)
     {
-        var markerBlock = new TextBlock { Text = marker, Width = 18, FontSize = 12 };
+        var markerBlock = new TextBlock { Text = marker, MinWidth = 18, Margin = new Thickness(0, 0, 4, 0), FontSize = 12 };
         markerBlock.SetResourceReference(TextBlock.ForegroundProperty, "ColorNeutral400");
         text.SetResourceReference(TextBlock.ForegroundProperty, "ColorNeutral400");
         DockPanel.SetDock(markerBlock, Dock.Left);

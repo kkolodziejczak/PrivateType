@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PrivateType update available" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="560" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" WindowStyle="None" UseLayoutRounding="True" AllowsTransparency="True"
-        ShowActivated="False" Background="Transparent" Foreground="{DynamicResource ColorText}" FontFamily="{DynamicResource AppFont}">
+        ShowActivated="False" Topmost="True" Background="Transparent" Foreground="{DynamicResource ColorText}" FontFamily="{DynamicResource AppFont}">
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
@@ -49,7 +49,7 @@
         <TextBlock Margin="0,16,0,8" FontSize="13" FontWeight="SemiBold" Text="What's new" />
         <!-- The release notes, formatted; they scroll when long. -->
         <Border BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,1">
-          <ScrollViewer x:Name="NotesScroller" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <ScrollViewer x:Name="NotesScroller" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Release notes">
             <ScrollViewer.Resources>
               <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
             </ScrollViewer.Resources>

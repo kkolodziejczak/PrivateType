@@ -3,23 +3,30 @@ using System.Text.Json;
 namespace PrivateType.Core.Updates;
 
 // The newest published release, as GitHub describes it. Page is where the person downloads it; Notes are
-// its release notes in Markdown.
+// its release notes in Markdown, at most MaxNotesLength characters.
 public sealed record LatestRelease(Version Version, string Number, Uri Page, DateTimeOffset Published, string Notes)
 {
+    // Far more than any release's notes, so an odd answer cannot fill the window or memory.
+    public const int MaxNotesLength = 20_000;
+
+    // Releases are published on this project's own pages only.
+    private const string ReleasesPath = "/kkolodziejczak/privatetype/releases/";
+
     // Offered when it is newer than the running copy and is not the version the person chose to skip. A tag
     // has three parts and the running copy four; 2.1.0 counts as older than 2.1.0.0, so a copy is never
     // offered its own version.
     public bool IsOfferedTo(Version running, string? skippedNumber) =>
         Version > running && !string.Equals(Number, skippedNumber, StringComparison.OrdinalIgnoreCase);
 
-    // GitHub's "latest release" answer, or null when it is not a usable release: no version tag, a draft or
-    // pre-release, or a page that is not an https page on github.com. It is checked here, once, where it enters.
+    // GitHub's "latest release" answer, or null when it is not a usable release: not a JSON object, no version
+    // tag, a draft or pre-release, or a page other than this project's release pages on github.com. It is
+    // checked here, once, where it enters.
     public static LatestRelease? FromGitHubJson(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
-            return FromGitHub(document.RootElement);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? FromGitHub(document.RootElement) : null;
         }
         catch (JsonException)
         {
@@ -30,9 +37,9 @@ public sealed record LatestRelease(Version Version, string Number, Uri Page, Dat
     private static LatestRelease? FromGitHub(JsonElement root) =>
         IsPublished(root)
         && VersionOf(Text(root, "tag_name")) is { } version
-        && GitHubPage(Text(root, "html_url")) is { } page
+        && ProjectReleasePage(Text(root, "html_url")) is { } page
         && PublishedAt(root) is { } published
-            ? new LatestRelease(version, version.ToString(3), page, published, Text(root, "body") ?? string.Empty)
+            ? new LatestRelease(version, version.ToString(3), page, published, NotesOf(root))
             : null;
 
     // Neither a draft nor a pre-release.
@@ -44,6 +51,10 @@ public sealed record LatestRelease(Version Version, string Number, Uri Page, Dat
     private static DateTimeOffset? PublishedAt(JsonElement root) =>
         DateTimeOffset.TryParse(Text(root, "published_at"), out var published) ? published : null;
 
+    private static string NotesOf(JsonElement root) => Text(root, "body") is { } notes
+        ? notes[..Math.Min(notes.Length, MaxNotesLength)]
+        : string.Empty;
+
     private static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
@@ -51,8 +62,15 @@ public sealed record LatestRelease(Version Version, string Number, Uri Page, Dat
     private static Version? VersionOf(string? tag) =>
         tag is not null && Version.TryParse(tag.TrimStart('v', 'V'), out var version) && version.Build >= 0 ? version : null;
 
-    private static Uri? GitHubPage(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var page) && page.Scheme == Uri.UriSchemeHttps && page.Host == "github.com" ? page : null;
+    // https on github.com's standard port, no user name, under this project's releases.
+    private static Uri? ProjectReleasePage(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var page) && IsPlainGitHub(page)
+        && page.AbsolutePath.StartsWith(ReleasesPath, StringComparison.OrdinalIgnoreCase)
+            ? page
+            : null;
+
+    private static bool IsPlainGitHub(Uri page) =>
+        page.Scheme == Uri.UriSchemeHttps && page.Host == "github.com" && page.IsDefaultPort && page.UserInfo.Length == 0;
 }
 
 public static class UpdateSchedule

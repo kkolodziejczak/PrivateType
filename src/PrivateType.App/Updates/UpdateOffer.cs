@@ -40,15 +40,26 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
             await CheckAndOfferAsync(settings);
     }
 
+    // No new check while an offer waits or is open: its answer decides when the next check is due.
     private async Task CheckAndOfferAsync(PortableSettings settings)
     {
-        if (pending is null && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.UtcNow))
+        if (pending is null && openWindow is null && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.UtcNow))
             pending = await FetchOfferedAsync(settings);
         if (pending is { } release && CanOffer)
-            Offer(release);
+            OfferIfStillWanted(release);
     }
 
     private bool CanOffer => openWindow is null && !host.IsBusy();
+
+    // The setting may have been turned off, or the version skipped, while the offer waited.
+    private void OfferIfStillWanted(LatestRelease release)
+    {
+        pending = null;
+        if (host.Settings() is { CheckForUpdates: true } settings && release.IsOfferedTo(Running, settings.SkippedUpdate))
+            Offer(release);
+    }
+
+    private static Version Running => ApplicationVersion.Current ?? new Version(0, 0);
 
     // The check is recorded before it runs, so a failing network is asked again tomorrow, not every poll.
     private async Task<LatestRelease?> FetchOfferedAsync(PortableSettings settings)
@@ -59,7 +70,7 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
         {
             var release = LatestRelease.FromGitHubJson(await releases.FetchLatestAsync(CancellationToken.None));
             host.Record("update.checked", null, [("latest", release?.Number)]);
-            return release is not null && release.IsOfferedTo(ApplicationVersion.Current ?? new Version(0, 0), settings.SkippedUpdate) ? release : null;
+            return release is not null && release.IsOfferedTo(Running, settings.SkippedUpdate) ? release : null;
         }
         catch (Exception exception)
         {
@@ -72,24 +83,35 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
         }
     }
 
+    // A window that fails to open is logged and the next day's check tries again.
     private void Offer(LatestRelease release)
     {
-        pending = null;
-        var window = new UpdateAvailableWindow(release, ApplicationVersion.Current);
-        window.Closed += (_, _) =>
+        try
         {
-            openWindow = null;
-            Apply(release, window.Choice);
-        };
-        openWindow = window;
-        window.Show();
-        host.Record("update.offered", null, [("version", release.Number)]);
+            var window = new UpdateAvailableWindow(release, ApplicationVersion.Current);
+            window.Closed += (_, _) =>
+            {
+                openWindow = null;
+                Apply(release, window.Choice);
+            };
+            window.Show();
+            openWindow = window;
+            host.Record("update.offered", null, [("version", release.Number)]);
+        }
+        catch (Exception exception)
+        {
+            host.Record("update.offer.failed", exception, null);
+        }
     }
 
+    // However the window closes, the next check is a day after it closed, so Later never asks again sooner.
     private void Apply(LatestRelease release, UpdateChoice choice)
     {
-        if (choice == UpdateChoice.Skip && host.Settings() is { } settings)
-            host.Save(settings with { SkippedUpdate = release.Number });
+        if (host.Settings() is { } settings)
+        {
+            var skipped = choice == UpdateChoice.Skip ? release.Number : settings.SkippedUpdate;
+            host.Save(settings with { LastUpdateCheck = DateTimeOffset.UtcNow, SkippedUpdate = skipped });
+        }
         if (choice == UpdateChoice.OpenDownloadPage)
             OpenDownloadPage(release.Page);
     }

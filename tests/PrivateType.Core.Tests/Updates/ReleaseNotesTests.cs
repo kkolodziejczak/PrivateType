@@ -58,6 +58,29 @@ public sealed class ReleaseNotesTests
     }
 
     [Fact]
+    public void A_heading_ends_at_its_closing_hashes()
+    {
+        var heading = Assert.Single(ReleaseNotes.Parse("## Fixes ##"));
+
+        Assert.Equal((NotesBlockKind.Heading, "Fixes"), (heading.Kind, Text(heading)));
+    }
+
+    // Lines built to make a pattern matcher retry endlessly still read in a moment, so the window never hangs.
+    [Theory]
+    [InlineData("# a", ' ', "b")]
+    [InlineData("", "[a](", "")]
+    [InlineData("", "**a", "")]
+    public void Odd_lines_read_quickly(string start, object repeated, string end)
+    {
+        var line = start + string.Concat(Enumerable.Repeat(repeated.ToString(), 20_000)) + end;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        ReleaseNotes.Parse(line);
+
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
     public void Empty_notes_show_nothing()
     {
         Assert.Empty(ReleaseNotes.Parse(" \n\n"));

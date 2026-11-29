@@ -27,6 +27,7 @@ internal static class DiagnosticTitles
         ["settings.save.failed"] = ("Settings couldn't be saved", null),
         ["update.check.failed"] = ("Checking GitHub for a newer version failed", "PrivateType asks again tomorrow."),
         ["update.page.failed"] = ("The download page couldn't be opened", null),
+        ["update.offer.failed"] = ("The update window couldn't be shown", "PrivateType asks again tomorrow."),
         ["update.checked"] = ("Checked GitHub for a newer version", null),
         ["update.offered"] = ("A newer version was offered", null),
         ["settings.import.failed"] = ("Settings from the earlier copy couldn't be imported", null),

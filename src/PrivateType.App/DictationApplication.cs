@@ -710,9 +710,12 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    // An update is offered only while the person is not dictating or using another PrivateType window.
-    private bool IsBusyWithPrivateType() =>
-        disposed || shortcutHeld || openSettingsWindow is not null || openTeachWindow is not null || openHistoryWindow is not null;
+    // An update is offered only while the person is not dictating or using another PrivateType window:
+    // Settings, Teach, Recent dictations, Diagnostics, or any prompt.
+    private bool IsBusyWithPrivateType() => disposed || shortcutHeld || AnyOtherWindowOpen();
+
+    private static bool AnyOtherWindowOpen() =>
+        Wpf.Application.Current.Windows.OfType<Wpf.Window>().Any(window => window.IsVisible && window is not DictationBubble and not UpdateAvailableWindow);
 
     private void ShowStartupFailure(string message)
     {

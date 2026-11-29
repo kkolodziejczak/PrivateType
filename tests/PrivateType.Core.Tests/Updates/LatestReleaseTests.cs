@@ -40,10 +40,35 @@ public sealed class LatestReleaseTests
     [InlineData("""{ "tag_name": "v2.1.0", "published_at": "2026-12-02T10:15:00Z" }""")]
     [InlineData("""{ "tag_name": "v2.1.0", "html_url": "http://github.com/x/y", "published_at": "2026-12-02T10:15:00Z" }""")]
     [InlineData("""{ "tag_name": "v2.1.0", "html_url": "https://example.com/release", "published_at": "2026-12-02T10:15:00Z" }""")]
+    // Only this project's own release pages, on the standard port and without a user name.
+    [InlineData("""{ "tag_name": "v2.1.0", "html_url": "https://github.com/someone/else/releases/tag/v2.1.0", "published_at": "2026-12-02T10:15:00Z" }""")]
+    [InlineData("""{ "tag_name": "v2.1.0", "html_url": "https://github.com:8443/kkolodziejczak/privatetype/releases/tag/v2.1.0", "published_at": "2026-12-02T10:15:00Z" }""")]
+    [InlineData("""{ "tag_name": "v2.1.0", "html_url": "https://user@github.com/kkolodziejczak/privatetype/releases/tag/v2.1.0", "published_at": "2026-12-02T10:15:00Z" }""")]
     [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("123")]
     public void Offers_nothing_for_a_release_it_cannot_use(string json)
     {
         Assert.Null(LatestRelease.FromGitHubJson(json));
+    }
+
+    // GitHub writes the owner and project with capitals; the page is the same.
+    [Fact]
+    public void Accepts_the_project_page_however_it_is_capitalized()
+    {
+        var release = LatestRelease.FromGitHubJson(GitHubJson.Replace("kkolodziejczak/privatetype", "kkolodziejczak/PrivateType"));
+
+        Assert.NotNull(release);
+    }
+
+    // Notes far longer than any release needs are cut, so an odd answer cannot fill the window or memory.
+    [Fact]
+    public void Keeps_at_most_the_first_twenty_thousand_characters_of_the_notes()
+    {
+        var json = GitHubJson.Replace("## Fixes\\n\\n- Settings remembers the window size.", new string('a', 50_000));
+
+        Assert.Equal(new string('a', LatestRelease.MaxNotesLength), LatestRelease.FromGitHubJson(json)!.Notes);
     }
 
     [Theory]

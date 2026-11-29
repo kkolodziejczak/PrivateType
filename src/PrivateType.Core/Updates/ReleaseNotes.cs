@@ -44,13 +44,16 @@ public static partial class ReleaseNotes
     private static NotesBlock? ListOrHeading(string line)
     {
         if (HeadingLine().Match(line) is { Success: true } heading)
-            return new NotesBlock(NotesBlockKind.Heading, Runs(heading.Groups["text"].Value));
+            return new NotesBlock(NotesBlockKind.Heading, Runs(HeadingText(heading.Groups["text"].Value)));
         if (BulletLine().Match(line) is { Success: true } bullet)
             return new NotesBlock(NotesBlockKind.Bullet, Runs(bullet.Groups["text"].Value));
         if (NumberedLine().Match(line) is { Success: true } step)
             return new NotesBlock(NotesBlockKind.Numbered, Runs(step.Groups["text"].Value), step.Groups["number"].Value);
         return null;
     }
+
+    // "Fixes ##" is "Fixes".
+    private static string HeadingText(string text) => text.TrimEnd().TrimEnd('#').TrimEnd();
 
     private static void EndParagraph(List<NotesBlock> blocks, List<string> lines)
     {
@@ -98,15 +101,17 @@ public static partial class ReleaseNotes
         plain.Clear();
     }
 
-    [GeneratedRegex(@"^#{1,6}\s+(?<text>.+?)\s*#*$")]
+    // The notes come from the network, so every pattern runs in linear time: no line can make it retry endlessly.
+    // A heading's closing hashes are trimmed in code (HeadingText), which a pattern could only do by backtracking.
+    [GeneratedRegex(@"^#{1,6}\s+(?<text>.+)$", RegexOptions.NonBacktracking)]
     private static partial Regex HeadingLine();
 
-    [GeneratedRegex(@"^[-*+]\s+(?<text>.+)$")]
+    [GeneratedRegex(@"^[-*+]\s+(?<text>.+)$", RegexOptions.NonBacktracking)]
     private static partial Regex BulletLine();
 
-    [GeneratedRegex(@"^(?<number>\d{1,3}\.)\s+(?<text>.+)$")]
+    [GeneratedRegex(@"^(?<number>\d{1,3}\.)\s+(?<text>.+)$", RegexOptions.NonBacktracking)]
     private static partial Regex NumberedLine();
 
-    [GeneratedRegex(@"\*\*(?<bold>[^*\s][^*]*?)\*\*|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)\s]+\)")]
+    [GeneratedRegex(@"\*\*(?<bold>[^*\s][^*]*)\*\*|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)\s]+\)", RegexOptions.NonBacktracking)]
     private static partial Regex InlineMark();
 }
