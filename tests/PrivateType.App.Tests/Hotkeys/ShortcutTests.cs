@@ -127,7 +127,7 @@ public sealed class ShortcutTests
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
 
-        Assert.True(tracker.EndToggle());
+        Assert.True(tracker.EndToggle(tracker.TogglePress));
 
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
     }
@@ -138,7 +138,7 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
 
-        Assert.True(tracker.EndToggle());
+        Assert.True(tracker.EndToggle(tracker.TogglePress));
 
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
@@ -149,8 +149,32 @@ public sealed class ShortcutTests
     public void Ending_a_toggle_that_was_already_stopped_does_nothing()
     {
         var tracker = new HeldShortcutTracker();
-
-        Assert.False(tracker.EndToggle());
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        var press = tracker.TogglePress;
+        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+
+        Assert.False(tracker.EndToggle(press));
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+    }
+
+    // The user stopped the failed dictation and started a new one before its failure was handled:
+    // the failure belongs to the older press and must not end the new dictation.
+    [Fact]
+    public void A_failure_of_an_older_press_does_not_end_a_newer_toggle()
+    {
+        var tracker = new HeldShortcutTracker();
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        var olderPress = tracker.TogglePress;
+        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+        Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
+        Assert.True(tracker.ToggleKeyUp(VkR));
+
+        Assert.False(tracker.EndToggle(olderPress));
+
+        Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
     }
 }

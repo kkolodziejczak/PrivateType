@@ -2,7 +2,8 @@ namespace PrivateType.Core.Dictation;
 
 public sealed class DictationSessionCoordinator : IAsyncDisposable
 {
-    private readonly Func<DictationSession> createSession;
+    // Takes the caller's number for the press the session is created for.
+    private readonly Func<long, DictationSession> createSession;
     private readonly object commandLock = new();
     private Task commands = Task.CompletedTask;
     private DictationSession? activeSession;
@@ -10,10 +11,17 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
     private TaskCompletionSource sessionEnded = new();
     private long activeHoldGeneration;
     private long holdGeneration;
+    // The caller's number for the latest hold, set with it under commandLock.
+    private long heldPress;
     private bool hotkeyHeld;
     private bool disposed;
 
     public DictationSessionCoordinator(Func<DictationSession> createSession)
+        : this(_ => createSession())
+    {
+    }
+
+    public DictationSessionCoordinator(Func<long, DictationSession> createSession)
     {
         this.createSession = createSession;
     }
@@ -28,13 +36,15 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         }
     }
 
-    public Task HoldAsync()
+    // press is the caller's number for this hold; the session created for it receives it.
+    public Task HoldAsync(long press = 0)
     {
         lock (commandLock)
         {
             ThrowIfDisposed();
             hotkeyHeld = true;
             holdGeneration++;
+            heldPress = press;
             return EnqueueLocked(StartIfHeldAsync);
         }
     }
@@ -113,7 +123,10 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         if (!hotkeyHeld || activeSession is not null || disposed)
             return;
 
-        var session = createSession();
+        long press;
+        lock (commandLock)
+            press = heldPress;
+        var session = createSession(press);
         var sessionHoldGeneration = holdGeneration;
         session.Faulted += _ => QueueFaultCleanup(session, sessionHoldGeneration);
         lock (commandLock)

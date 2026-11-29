@@ -17,7 +17,8 @@ internal sealed class ShortcutHook : IDisposable
 
     public ShortcutHook() => callback = HookCallback;
 
-    public event Action? Held;
+    // Carries the press number, read here as the key event happens, for EndToggle.
+    public event Action<long>? Held;
     public event Action? Released;
     public event Action? HistoryRequested;
 
@@ -66,9 +67,9 @@ internal sealed class ShortcutHook : IDisposable
         return true;
     }
 
-    // True when a toggled-on dictation was ended, so the next press starts a new one. Called on the
-    // thread that runs the hook, so it never races a key event.
-    public bool EndToggle() => router.EndToggle();
+    // True when this press's toggled-on dictation was ended, so the next press starts a new one. Called
+    // on the thread that runs the hook, so it never races a key event.
+    public bool EndToggle(long press) => router.EndToggle(press);
 
     // False when the shortcut is taken; dictation then stays off until a resume succeeds.
     public bool Resume(HotkeyDefinition hotkey)
@@ -107,10 +108,14 @@ internal sealed class ShortcutHook : IDisposable
     {
         if (route == KeyRoute.ReplayModifierRelease)
             ModifierReleaseMask.Replay((ushort)key);
+        if (route == KeyRoute.StartDictation)
+        {
+            Held?.Invoke(router.TogglePress);
+            return;
+        }
         var announce = route switch
         {
             KeyRoute.OpenHistory => HistoryRequested,
-            KeyRoute.StartDictation => Held,
             KeyRoute.StopDictation => Released,
             _ => null
         };

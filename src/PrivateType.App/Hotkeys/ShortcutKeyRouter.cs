@@ -115,8 +115,11 @@ internal sealed class ShortcutKeyRouter
 
     public bool ReleaseIfPhysicallyUp(Func<int, bool> isPressed) => held.ReleaseIfPhysicallyUp(isPressed);
 
+    // The press that toggled the current dictation on; StartDictation in toggle mode belongs to it.
+    public long TogglePress => held.TogglePress;
+
     // In hold mode the key's own release ends a dictation that failed, so only a toggle needs ending.
-    public bool EndToggle() => ToggleMode && held.EndToggle();
+    public bool EndToggle(long press) => ToggleMode && held.EndToggle(press);
 
     public void Clear()
     {

@@ -81,7 +81,7 @@ public sealed class ShortcutKeyRouterTests
         router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
         router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
 
-        Assert.True(router.EndToggle());
+        Assert.True(router.EndToggle(router.TogglePress));
 
         Assert.Equal(KeyRoute.StartDictation, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift));
     }
@@ -93,7 +93,7 @@ public sealed class ShortcutKeyRouterTests
         var router = new ShortcutKeyRouter();
         router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
 
-        Assert.False(router.EndToggle());
+        Assert.False(router.EndToggle(router.TogglePress));
 
         Assert.Equal(KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
     }

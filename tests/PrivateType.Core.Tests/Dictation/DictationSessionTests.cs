@@ -766,6 +766,24 @@ public sealed class DictationSessionTests
         await coordinator.DisposeAsync();
     }
 
+    // The caller numbers its presses, so a failure can be traced to the press its dictation belongs to.
+    [Fact]
+    public async Task A_dictation_is_created_for_the_press_that_holds_it()
+    {
+        var pressesCreatedFor = new List<long>();
+        await using var coordinator = new DictationSessionCoordinator(press =>
+        {
+            pressesCreatedFor.Add(press);
+            return CreateSession(new FakeCapture(), new FakeRecognizer(), new FakeForegroundTarget(), new FakeInjector());
+        });
+
+        await coordinator.HoldAsync(7);
+        await coordinator.ReleaseAsync();
+        await coordinator.HoldAsync(8);
+
+        Assert.Equal([7L, 8L], pressesCreatedFor);
+    }
+
     private static Task<DictationPresentation> NextPresentation(DictationSession session, Func<DictationPresentation, bool> match)
     {
         var shown = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);
