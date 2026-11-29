@@ -821,6 +821,35 @@ public sealed class DictationSessionTests
         Assert.True(coordinator.IsRecording);
     }
 
+    // A press, its release and a new press all wait behind a dictation that is still finishing. The first
+    // press was released before its turn came, so only the new press gets a dictation, and it keeps recording.
+    [Fact]
+    public async Task A_press_released_while_waiting_for_its_turn_starts_nothing()
+    {
+        var finishing = new FakeRecognizer { CompleteGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var created = new List<long>();
+        await using var coordinator = new DictationSessionCoordinator(press =>
+        {
+            lock (created)
+                created.Add(press);
+            var recognizer = press == 1 ? finishing : new FakeRecognizer();
+            return CreateSession(new FakeCapture(), recognizer, new FakeForegroundTarget(), new FakeInjector());
+        });
+        await coordinator.HoldAsync(1);
+        var finish = coordinator.ReleaseAsync();
+        await finishing.CompleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var released = coordinator.HoldAsync(2);
+        var releasedRelease = coordinator.ReleaseAsync();
+        var current = coordinator.HoldAsync(3);
+        finishing.CompleteGate.SetResult();
+        await Task.WhenAll(finish, released, releasedRelease, current).WaitAsync(TimeSpan.FromSeconds(5));
+
+        lock (created)
+            Assert.Equal([1L, 3L], created);
+        Assert.True(coordinator.IsRecording);
+    }
+
     private static Task<DictationPresentation> NextPresentation(DictationSession session, Func<DictationPresentation, bool> match)
     {
         var shown = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);

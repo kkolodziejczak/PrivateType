@@ -23,6 +23,7 @@ internal sealed class HeldShortcutTracker
             return false;
 
         Held = hotkey;
+        Press++;
         recoveredVirtualKey = null;
         heldKeySeenDown = false;
         return true;
@@ -66,12 +67,16 @@ internal sealed class HeldShortcutTracker
         return true;
     }
 
-    public void Clear()
+    // True when a dictation was held, so whoever clears it must release that dictation. The press
+    // numbers go on counting, so a late step of a cleared press never matches a new one.
+    public bool Clear()
     {
+        var wasHeld = Held is not null;
         Held = null;
         recoveredVirtualKey = null;
         heldKeySeenDown = false;
         toggleKeyDown = null;
+        return wasHeld;
     }
 
     // Toggle mode: the first press starts, the next press stops.
@@ -85,7 +90,7 @@ internal sealed class HeldShortcutTracker
         if (Held is null)
         {
             Held = hotkey;
-            TogglePress++;
+            Press++;
             return ToggleKeyResult.Started;
         }
 
@@ -93,15 +98,15 @@ internal sealed class HeldShortcutTracker
         return ToggleKeyResult.Stopped;
     }
 
-    // Counts the presses that toggled a dictation on, so a failure can name the press it belongs to.
-    public long TogglePress { get; private set; }
+    // Counts the presses that started a dictation, in either mode, so a late step can name its press.
+    public long Press { get; private set; }
 
     // A toggled dictation that ended by itself (it failed) is no longer held, so the next press starts
     // one. A key still down stays swallowed until its key-up. False when that press is no longer the one
     // toggled on: it was stopped, or a newer press started since.
     public bool EndToggle(long press)
     {
-        if (Held is null || press != TogglePress)
+        if (Held is null || press != Press)
             return false;
 
         Held = null;

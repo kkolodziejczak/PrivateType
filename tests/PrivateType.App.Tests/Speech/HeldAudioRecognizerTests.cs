@@ -109,21 +109,21 @@ public sealed class HeldAudioRecognizerTests
     [Fact]
     public async Task Still_finishes_the_text_after_the_local_engine_fails_a_preview()
     {
-        var previewFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
+        var ticks = new PreviewTicks();
         await using var recognizer = new HeldAudioRecognizer((_, _) =>
         {
             if (Interlocked.Increment(ref calls) > 1)
                 return Task.FromResult("Final text.");
-            previewFailed.SetResult();
             // For example the model file, which the engine rereads after losing the graphics card.
             throw new IOException("The model file is in use.");
-        }, TimeSpan.FromMilliseconds(10));
+        }, PreviewInterval, waitForPreview: ticks.WaitAsync);
         await recognizer.StartAsync(CancellationToken.None);
         var updates = CollectAsync(recognizer);
 
         await recognizer.PushPcmAsync(new byte[32_000], CancellationToken.None);
-        await previewFailed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // Exactly one preview runs and fails before the release.
+        await ticks.TickAsync();
         await recognizer.CompleteAsync(CancellationToken.None);
 
         Assert.Equal("Final text.", Assert.Single(await updates).Text);

@@ -11,8 +11,6 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
     private TaskCompletionSource sessionEnded = new();
     private long activeHoldGeneration;
     private long holdGeneration;
-    // The caller's number for the latest hold, set with it under commandLock.
-    private long heldPress;
     private bool hotkeyHeld;
     private bool disposed;
 
@@ -36,6 +34,10 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         }
     }
 
+    // Called under commandLock.
+    private bool IsCurrentHold(long generation) =>
+        hotkeyHeld && generation == holdGeneration && activeSession is null && !disposed;
+
     // press is the caller's number for this hold; the session created for it receives it.
     public Task HoldAsync(long press = 0)
     {
@@ -43,9 +45,8 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         {
             ThrowIfDisposed();
             hotkeyHeld = true;
-            holdGeneration++;
-            heldPress = press;
-            return EnqueueLocked(StartIfHeldAsync);
+            var generation = ++holdGeneration;
+            return EnqueueLocked(() => StartIfHeldAsync(generation, press));
         }
     }
 
@@ -118,17 +119,15 @@ public sealed class DictationSessionCoordinator : IAsyncDisposable
         return commands;
     }
 
-    private async Task StartIfHeldAsync()
+    // Starts a dictation only for the hold that queued it, and only while that hold is still the current
+    // one: a hold released (or replaced) before its turn starts nothing, so it cannot take a newer press's
+    // place. The session keeps its own hold's generation, so its failure never cancels a newer press.
+    private async Task StartIfHeldAsync(long sessionHoldGeneration, long press)
     {
-        // The press and its generation are read together: a stop and a new press while the session is
-        // created must not give it the new press's generation, or its failure would cancel that press.
-        long press, sessionHoldGeneration;
         lock (commandLock)
         {
-            if (!hotkeyHeld || activeSession is not null || disposed)
+            if (!IsCurrentHold(sessionHoldGeneration))
                 return;
-            press = heldPress;
-            sessionHoldGeneration = holdGeneration;
         }
         var session = createSession(press);
         session.Faulted += _ => QueueFaultCleanup(session, sessionHoldGeneration);

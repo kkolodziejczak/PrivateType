@@ -51,11 +51,14 @@ internal sealed class ShortcutHook : IDisposable
         return reservation is not null;
     }
 
+    // A dictation still held is released, as its own release can no longer reach PrivateType. It is
+    // announced like a key release, so it follows its press in the same queue.
     public void Suspend()
     {
         reservation?.Dispose();
         reservation = null;
-        router.Clear();
+        if (router.Clear())
+            Released?.Invoke();
     }
 
     public bool ReleaseIfKeyIsUp()
@@ -110,7 +113,7 @@ internal sealed class ShortcutHook : IDisposable
             ModifierReleaseMask.Replay((ushort)key);
         if (route == KeyRoute.StartDictation)
         {
-            Held?.Invoke(router.TogglePress);
+            Held?.Invoke(router.Press);
             return;
         }
         var announce = route switch

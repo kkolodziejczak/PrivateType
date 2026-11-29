@@ -127,7 +127,7 @@ public sealed class ShortcutTests
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
 
-        Assert.True(tracker.EndToggle(tracker.TogglePress));
+        Assert.True(tracker.EndToggle(tracker.Press));
 
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
     }
@@ -138,7 +138,7 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
 
-        Assert.True(tracker.EndToggle(tracker.TogglePress));
+        Assert.True(tracker.EndToggle(tracker.Press));
 
         Assert.Equal(ToggleKeyResult.Swallowed, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
@@ -151,7 +151,7 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
-        var press = tracker.TogglePress;
+        var press = tracker.Press;
         Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
 
@@ -167,7 +167,7 @@ public sealed class ShortcutTests
         var tracker = new HeldShortcutTracker();
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
-        var olderPress = tracker.TogglePress;
+        var olderPress = tracker.Press;
         Assert.Equal(ToggleKeyResult.Stopped, tracker.ToggleKeyDown(Dictation));
         Assert.True(tracker.ToggleKeyUp(VkR));
         Assert.Equal(ToggleKeyResult.Started, tracker.ToggleKeyDown(Dictation));

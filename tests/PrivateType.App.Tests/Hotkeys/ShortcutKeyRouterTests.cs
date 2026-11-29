@@ -81,9 +81,55 @@ public sealed class ShortcutKeyRouterTests
         router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
         router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
 
-        Assert.True(router.EndToggle(router.TogglePress));
+        Assert.True(router.EndToggle(router.Press));
 
         Assert.Equal(KeyRoute.StartDictation, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift));
+    }
+
+    // Every press that starts a dictation gets its own number, in both modes, so a late step can tell
+    // whether it still belongs to the current press.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Each_press_that_starts_a_dictation_gets_a_new_number(bool toggleMode)
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = toggleMode };
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+        var first = router.Press;
+        router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
+        if (toggleMode)
+        {
+            router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+            router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
+        }
+
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.NotEqual(first, router.Press);
+    }
+
+    // Opening Settings or Teach suspends the shortcut; a dictation still held must then be released,
+    // since its own release can no longer reach PrivateType.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clearing_the_shortcut_while_a_dictation_is_held_says_so(bool toggleMode)
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = toggleMode };
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.True(router.Clear());
+        Assert.False(router.Clear());
+    }
+
+    [Fact]
+    public void Clearing_the_shortcut_with_nothing_held_says_so()
+    {
+        var router = new ShortcutKeyRouter();
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+        router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift);
+
+        Assert.False(router.Clear());
     }
 
     // In hold mode the key is still down; its own release ends the failed dictation.
@@ -93,7 +139,7 @@ public sealed class ShortcutKeyRouterTests
         var router = new ShortcutKeyRouter();
         router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
 
-        Assert.False(router.EndToggle(router.TogglePress));
+        Assert.False(router.EndToggle(router.Press));
 
         Assert.Equal(KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
     }
