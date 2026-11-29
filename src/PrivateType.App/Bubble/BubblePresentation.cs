@@ -25,12 +25,13 @@ internal sealed record BubblePresentation(
 internal static class BubblePresentationMapper
 {
     // modelFailed: the model this dictation waited for failed to load, so nothing can transcribe it and
-    // "Model didn't load" stays up until the dictation ends.
+    // "Model didn't load" stays up until the dictation ends: neither its last audio frames nor its
+    // release may cover it.
     public static BubblePresentation Map(DictationPresentation presentation, bool modelFailed = false)
     {
         return presentation.State switch
         {
-            DictationState.Recording => new(BubblePresentationKind.Recording, presentation.ProvisionalText, presentation.AudioLevel),
+            DictationState.Recording => new(modelFailed ? BubblePresentationKind.Unchanged : BubblePresentationKind.Recording, presentation.ProvisionalText, presentation.AudioLevel),
             DictationState.Finalizing => MapFinalizing(presentation, modelFailed),
             DictationState.Error => new(BubblePresentationKind.Error, presentation.Message ?? "Dictation was interrupted.", presentation.AudioLevel,
                 Card: modelFailed ? FailureCard.ModelLoad : FailureCard.For(presentation.Failure)),

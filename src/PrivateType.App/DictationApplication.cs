@@ -1299,7 +1299,8 @@ internal sealed class DictationApplication : IDisposable
         _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
     }
 
-    private bool FailureStillReadable => cancellationVisibleUntil > DateTimeOffset.UtcNow;
+    // Within its hold time, or for as long as the pointer rests on it.
+    private bool FailureStillReadable => cancellationVisibleUntil > DateTimeOffset.UtcNow || bubble.IsNoticeUnderPointer();
 
     private TimeSpan RestDelay()
     {

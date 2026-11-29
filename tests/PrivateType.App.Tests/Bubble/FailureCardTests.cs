@@ -79,6 +79,23 @@ public sealed class FailureCardTests
         Assert.Equal(BubblePresentationKind.Unchanged, bubble.Kind);
     }
 
+    // Its last audio frames can arrive after the card; "Listening" must not cover it either.
+    [Fact]
+    public void A_dictation_whose_model_failed_to_load_does_not_say_it_is_listening()
+    {
+        var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Recording, string.Empty, AudioLevel: 0.5), modelFailed: true);
+
+        Assert.Equal(BubblePresentationKind.Unchanged, bubble.Kind);
+    }
+
+    [Fact]
+    public void A_dictation_whose_model_failed_to_load_still_ends_and_lets_the_card_rest()
+    {
+        var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Ready, string.Empty), modelFailed: true);
+
+        Assert.Equal(BubblePresentationKind.Hide, bubble.Kind);
+    }
+
     [Fact]
     public void A_dictation_whose_model_loaded_says_it_is_transcribing()
     {
