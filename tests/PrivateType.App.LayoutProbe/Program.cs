@@ -230,7 +230,7 @@ internal partial class Program
 
         var errorPanel = new DictationBubble();
         errorPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
-        errorPanel.ShowError(DictationApplication.DictationStoppedTitle, DictationApplication.DictationStoppedText, BubbleAction.MicrophoneSettings);
+        errorPanel.ShowError(FailureCard.Microphone);
         Render(errorPanel, Path.Combine(outputDirectory, "status-panel-error.png"));
     }
 

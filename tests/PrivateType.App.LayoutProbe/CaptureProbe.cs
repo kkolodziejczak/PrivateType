@@ -195,18 +195,28 @@ internal static class CaptureProbe
         var kept = Ready(loaded: true);
         kept.ShowNotInserted(TargetEligibility.Changed, ShortDictation, savedToHistory: true);
         Draw(kept, output, "bubble", "bubble-kept");
+        // A failed dictation names the part that failed.
         var error = Ready(loaded: true);
-        error.ShowError(DictationApplication.DictationStoppedTitle, DictationApplication.DictationStoppedText, BubbleAction.MicrophoneSettings);
+        error.ShowError(FailureCard.Microphone);
         Draw(error, output, "bubble", "bubble-error");
+        var transcriptionFailed = Ready(loaded: true);
+        transcriptionFailed.ShowError(FailureCard.Transcription);
+        Draw(transcriptionFailed, output, "bubble", "bubble-transcription-failed");
+        var insertionFailed = Ready(loaded: true);
+        insertionFailed.ShowError(FailureCard.Insertion);
+        Draw(insertionFailed, output, "bubble", "bubble-insertion-failed");
+        var unknownFailed = Ready(loaded: true);
+        unknownFailed.ShowError(FailureCard.Unknown);
+        Draw(unknownFailed, output, "bubble", "bubble-unknown-failed");
         var loadFailed = Ready(loaded: false);
-        loadFailed.ShowError(DictationApplication.ModelLoadFailedTitle, DictationApplication.ModelLoadFailedText, BubbleAction.Diagnostics);
+        loadFailed.ShowError(FailureCard.ModelLoad);
         Draw(loadFailed, output, "bubble", "bubble-load-failed");
         // A recent dictation handed back from the list: copied instead of pasted, and neither.
         var copied = Ready(loaded: true);
         copied.ShowNotice(succeeded: true, DictationApplication.CopiedTitle, DictationApplication.CopiedText);
         Draw(copied, output, "bubble", "bubble-copied");
         var pasteFailed = Ready(loaded: true);
-        pasteFailed.ShowNotice(succeeded: false, DictationApplication.PasteFailedTitle, DictationApplication.PasteFailedText);
+        pasteFailed.ShowNotice(succeeded: false, FailureCard.Insertion.Title, FailureCard.Insertion.Text);
         Draw(pasteFailed, output, "bubble", "bubble-paste-failed");
         // With Recent dictations off nothing else keeps the text: the notice says so, and only Copy is offered.
         var keptNoHistory = Ready(loaded: true);

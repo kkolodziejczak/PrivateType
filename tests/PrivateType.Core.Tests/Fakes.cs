@@ -15,6 +15,7 @@ internal sealed class FakeCapture : IAudioCapture
     public TaskCompletionSource StartEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource? StartGate { get; set; }
     public Exception? StartFailure { get; set; }
+    public Exception? StopFailure { get; set; }
     // Runs as the microphone starts, to observe what else has happened by then.
     public Action? Starting { get; set; }
 
@@ -37,6 +38,8 @@ internal sealed class FakeCapture : IAudioCapture
         if (!Stopped && DeliveredWhileStopping is { } pcm)
             await EmitAsync(pcm);
         Stopped = true;
+        if (StopFailure is not null)
+            throw StopFailure;
     }
 
     public async Task EmitAsync(params byte[] pcm)
@@ -77,6 +80,8 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
     public TimeSpan CompletionDelay { get; set; }
     public Exception? StartFailure { get; set; }
     public Exception? PushFailure { get; set; }
+    // Thrown by the final pass, as an engine that can't transcribe the held audio would.
+    public Exception? CompleteFailure { get; set; }
     private readonly List<string> calls = [];
 
     // Pushes ("push 1,2,3"), "complete" and "dispose", in the order they began.
@@ -125,6 +130,8 @@ internal sealed class FakeRecognizer : ISpeechRecognizer
             await CompleteGate.Task.WaitAsync(cancellationToken);
         if (CompletionDelay > TimeSpan.Zero)
             await Task.Delay(CompletionDelay, cancellationToken);
+        if (CompleteFailure is not null)
+            throw CompleteFailure;
 
         foreach (var update in CompletionUpdates)
             updates.Writer.TryWrite(update);

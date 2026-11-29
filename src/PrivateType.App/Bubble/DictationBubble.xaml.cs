@@ -342,16 +342,16 @@ public partial class DictationBubble : Window
     }
 
     // The title names what failed; one sentence says what to do, and one key takes the first step of it.
-    public void ShowError(string title, string message, BubbleAction action)
+    internal void ShowError(FailureCard card)
     {
         LeaveState(active: true);
         noticeShown = true;
-        ShowCard(CardMark.Failure, title, detail: null);
-        AnnounceState(title);
+        ShowCard(CardMark.Failure, card.Title, detail: null);
+        AnnounceState(card.Title);
         SetWidthAroundCenter(ActiveWidth);
-        ShowHint(message);
-        ShowActions([action == BubbleAction.MicrophoneSettings ? MicrophoneAction : DiagnosticsAction]);
-        AnnounceMessage($"{title}. {message}");
+        ShowHint(card.Text);
+        ShowActions([card.Action == BubbleAction.MicrophoneSettings ? MicrophoneAction : DiagnosticsAction]);
+        AnnounceMessage($"{card.Title}. {card.Text}");
         ClampToWorkAreaAfterLayout();
     }
 

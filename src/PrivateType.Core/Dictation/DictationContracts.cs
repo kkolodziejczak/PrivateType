@@ -11,8 +11,23 @@ public enum DictationState
 // A recognizer sends previews of the held audio while it is recorded, then one final text.
 public sealed record TranscriptUpdate(string Text, bool IsFinal);
 
+// The part of a dictation that failed, so the bubble names it and offers the step that fixes it.
+public enum DictationFailure
+{
+    Microphone,
+    Transcription,
+    Insertion
+}
+
 // A dictation that wasn't inserted carries why (NotInserted) and its whole text (ProvisionalText), so the bubble can show and copy it.
-public sealed record DictationPresentation(DictationState State, string ProvisionalText, string? Message = null, double AudioLevel = 0, TargetEligibility? NotInserted = null);
+// A failed one (State Error) carries the part that failed.
+public sealed record DictationPresentation(
+    DictationState State,
+    string ProvisionalText,
+    string? Message = null,
+    double AudioLevel = 0,
+    TargetEligibility? NotInserted = null,
+    DictationFailure? Failure = null);
 
 public sealed record AudioMeter(double Level, IReadOnlyList<double> Spectrum);
 

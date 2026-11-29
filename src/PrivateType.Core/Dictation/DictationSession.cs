@@ -28,7 +28,7 @@ public sealed class DictationSession : IAsyncDisposable
     private string finalText = string.Empty;
     private Task? pcmPump;
     private Task? updatePump;
-    private Exception? failure;
+    private Failed? failure;
     private double audioLevel;
     private long recordedBytes;
     // True from the moment the microphone starts until it has stopped, so audio still in flight
@@ -93,7 +93,7 @@ public sealed class DictationSession : IAsyncDisposable
         Diagnose("session.started");
         targetGuard.Capture();
         capture.PcmAvailable += QueuePcmAsync;
-        capture.Faulted += ReportFailure;
+        capture.Faulted += ReportMicrophoneFailure;
 
         try
         {
@@ -108,7 +108,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, FailureAt(phase));
             throw;
         }
     }
@@ -134,7 +134,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, FailureAt(phase));
         }
         finally
         {
@@ -175,7 +175,7 @@ public sealed class DictationSession : IAsyncDisposable
     {
         if (finalizing && failure is null)
             FinalizingCompleted?.Invoke(RecordedDuration, Stopwatch.GetElapsedTime(finalizingSince));
-        Publish(failure is null ? DictationState.Ready : DictationState.Error, failure?.Message);
+        Publish(failure is null ? DictationState.Ready : DictationState.Error, failure?.Error.Message);
     }
 
     private void InjectFinalText()
@@ -298,7 +298,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, DictationFailure.Transcription);
             throw;
         }
     }
@@ -326,7 +326,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, DictationFailure.Transcription);
             throw;
         }
     }
@@ -362,13 +362,25 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, DictationFailure.Transcription);
         }
     }
 
-    private void ReportFailure(Exception exception)
+    private void ReportMicrophoneFailure(Exception exception) => ReportFailure(exception, DictationFailure.Microphone);
+
+    // The step the dictation was in decides what failed: every step but the microphone's and the
+    // insertion belongs to the speech engine.
+    private static DictationFailure FailureAt(string phase) => phase switch
     {
-        if (Interlocked.CompareExchange(ref failure, exception, null) is not null)
+        "capture.start" or "capture.stop" => DictationFailure.Microphone,
+        "text.inject" => DictationFailure.Insertion,
+        _ => DictationFailure.Transcription
+    };
+
+    // Only the first failure counts; what follows from it is not reported again.
+    private void ReportFailure(Exception exception, DictationFailure part)
+    {
+        if (Interlocked.CompareExchange(ref failure, new Failed(exception, part), null) is not null)
             return;
 
         Diagnose("session.failed", exception, ("phase", phase), ("state", State));
@@ -388,7 +400,7 @@ public sealed class DictationSession : IAsyncDisposable
         cleanedUp = true;
         capturing = false;
         capture.PcmAvailable -= QueuePcmAsync;
-        capture.Faulted -= ReportFailure;
+        capture.Faulted -= ReportMicrophoneFailure;
         pcmFrames.Writer.TryComplete();
         cancellation.Cancel();
 
@@ -398,7 +410,7 @@ public sealed class DictationSession : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            ReportFailure(exception);
+            ReportFailure(exception, DictationFailure.Microphone);
         }
 
         await AwaitPumpDuringCleanupAsync(pcmPump);
@@ -412,8 +424,11 @@ public sealed class DictationSession : IAsyncDisposable
         State = state;
         if (state != DictationState.Recording)
             Diagnose("session.state", ("state", state));
-        PresentationChanged?.Invoke(new DictationPresentation(state, provisionalText ?? previewText, message, Volatile.Read(ref audioLevel), notInserted));
+        var failed = state == DictationState.Error ? Volatile.Read(ref failure)?.Part : null;
+        PresentationChanged?.Invoke(new DictationPresentation(state, provisionalText ?? previewText, message, Volatile.Read(ref audioLevel), notInserted, failed));
     }
+
+    private sealed record Failed(Exception Error, DictationFailure Part);
 
     private void Diagnose(string eventName, params (string Name, object? Value)[] properties) =>
         Diagnose(eventName, null, properties);

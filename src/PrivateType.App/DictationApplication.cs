@@ -823,16 +823,6 @@ internal sealed class DictationApplication : IDisposable
     // What the bubble says after a recent dictation was handed back: its title names what happened.
     internal const string CopiedTitle = "Copied";
     internal const string CopiedText = "Press Ctrl+V to paste it.";
-    internal const string PasteFailedTitle = "Couldn't paste";
-    internal const string PasteFailedText = "The dictation could not be pasted or copied.";
-
-    // A failed dictation names what failed in the bubble's title and says what to try next in words.
-    // Every session failure is reported as the microphone's, with the step that fixes the microphone.
-    internal const string DictationStoppedTitle = "Microphone unavailable";
-    internal const string ModelLoadFailedTitle = "Model didn't load";
-    // The session's own reason stays in Diagnostics; the bubble gives the one fix and the key to Windows' microphone page.
-    internal const string DictationStoppedText = SystemLinks.MicrophoneFix;
-    internal const string ModelLoadFailedText = "Try again. If it keeps failing, Diagnostics shows why.";
 
     private ITextInjector CreateInjector() => settings.InsertionMode == TextInsertionModes.Paste
         ? new ClipboardPasteInjector(settings.IncludeInClipboardHistory)
@@ -899,7 +889,7 @@ internal sealed class DictationApplication : IDisposable
         catch (Exception exception)
         {
             RecordDiagnostic("history.paste.failed", exception);
-            ShowTransientNotice(PasteFailedTitle, PasteFailedText);
+            ShowTransientNotice(FailureCard.Insertion.Title, FailureCard.Insertion.Text);
         }
     }
 
@@ -964,17 +954,9 @@ internal sealed class DictationApplication : IDisposable
         PlayCue(cues.KeepOutputAwake);
         // The microphone must not record the end of an earlier cue.
         PlayCue(cues.Stop);
-        try
-        {
-            await sessions.HoldAsync();
+        // If the hold fails, the load goes on and is unloaded below like any other.
+        if (await TryHoldAsync())
             PlayReadyCueIfListening(generation, modelLoading: true);
-        }
-        catch (Exception exception)
-        {
-            // The load goes on and is unloaded below like any other; only the microphone failed.
-            RecordDiagnostic("dictation.start.failed", exception);
-            ShowFailure(DictationStoppedTitle, DictationStoppedText, BubbleAction.MicrophoneSettings);
-        }
 
         try
         {
@@ -984,7 +966,7 @@ internal sealed class DictationApplication : IDisposable
         {
             ReportModelLoadFailure(exception);
             // Shown here too, because a hold released before its recording started has no session to fail.
-            ShowFailure(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
+            ShowFailure(FailureCard.ModelLoad);
             // Nothing can transcribe the recording: end it now; its failure shows the same card.
             if (generation == heldGeneration)
                 _ = sessions.ReleaseAsync();
@@ -994,6 +976,23 @@ internal sealed class DictationApplication : IDisposable
         // A release during the load left no loaded model to unload yet.
         if (!IsCurrentHold(generation))
             ScheduleModelUnload();
+    }
+
+    // A dictation reports its own failures, naming the part that failed. A hold fails here only when
+    // no dictation could be made at all, which names no part.
+    private async Task<bool> TryHoldAsync()
+    {
+        try
+        {
+            await sessions.HoldAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            RecordDiagnostic("dictation.start.failed", exception);
+            ShowFailure(FailureCard.Unknown);
+            return false;
+        }
     }
 
     private void PlayReadyCueIfListening(long generation, bool modelLoading)
@@ -1010,23 +1009,25 @@ internal sealed class DictationApplication : IDisposable
         try
         {
             await EnsureEngineLoadedAsync();
-            if (!IsCurrentHold(generation))
-            {
-                EndLoadWithoutDictation();
-                return;
-            }
-
-            // The microphone must not record the end of "Loading model".
-            PlayCue(cues.Stop);
-            await sessions.HoldAsync();
-            // The ping means the microphone is listening, whether or not the model had to load.
-            PlayReadyCueIfListening(generation, modelLoading: false);
         }
         catch (Exception exception)
         {
             ReportModelLoadFailure(exception);
-            bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
+            bubble.ShowError(FailureCard.ModelLoad);
+            return;
         }
+
+        if (!IsCurrentHold(generation))
+        {
+            EndLoadWithoutDictation();
+            return;
+        }
+
+        // The microphone must not record the end of "Loading model".
+        PlayCue(cues.Stop);
+        // The ping means the microphone is listening, whether or not the model had to load.
+        if (await TryHoldAsync())
+            PlayReadyCueIfListening(generation, modelLoading: false);
     }
 
     private void ShowModelLoading()
@@ -1046,10 +1047,10 @@ internal sealed class DictationApplication : IDisposable
     }
 
     // Stays as long as a session's own failure does, then returns to rest unless something newer is shown.
-    private void ShowFailure(string title, string text, BubbleAction action)
+    private void ShowFailure(FailureCard card)
     {
         var version = ++presentationVersion;
-        bubble.ShowError(title, text, action);
+        bubble.ShowError(card);
         cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
         _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
     }
@@ -1242,7 +1243,7 @@ internal sealed class DictationApplication : IDisposable
                 ShowCancellation(bubblePresentation);
                 break;
             case BubblePresentationKind.Error:
-                ShowSessionError(version);
+                ShowSessionError(version, bubblePresentation.Failure);
                 break;
             case BubblePresentationKind.Hide:
                 // A "Text not inserted" message stays readable even though Ready follows it at once.
@@ -1261,15 +1262,13 @@ internal sealed class DictationApplication : IDisposable
         cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
     }
 
-    private void ShowSessionError(int version)
+    private void ShowSessionError(int version, DictationFailure? failure)
     {
         trayIcon.Icon = trayIcons.Ready;
         // A failure stays as long as "Not inserted" does: three lines can't be read in two seconds.
         // A load that failed or timed out leaves nothing to transcribe with.
-        if (loadingWhileListening is { IsCompleted: true, IsCompletedSuccessfully: false })
-            bubble.ShowError(ModelLoadFailedTitle, ModelLoadFailedText, BubbleAction.Diagnostics);
-        else
-            bubble.ShowError(DictationStoppedTitle, DictationStoppedText, BubbleAction.MicrophoneSettings);
+        var modelFailed = loadingWhileListening is { IsCompleted: true, IsCompletedSuccessfully: false };
+        bubble.ShowError(modelFailed ? FailureCard.ModelLoad : FailureCard.For(failure));
         cancellationVisibleUntil = DateTimeOffset.UtcNow + CancellationHoldTime;
         _ = ReturnToReadyWhenCurrentAsync(version, CancellationHoldTime);
     }
