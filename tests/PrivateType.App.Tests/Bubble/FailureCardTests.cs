@@ -52,11 +52,38 @@ public sealed class FailureCardTests
     }
 
     [Fact]
-    public void A_failed_dictation_reaches_the_bubble_with_the_part_that_failed()
+    public void A_failed_dictation_shows_the_card_for_the_part_that_failed()
     {
         var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Error, string.Empty, "engine failed", Failure: DictationFailure.Transcription));
 
         Assert.Equal(BubblePresentationKind.Error, bubble.Kind);
-        Assert.Equal(DictationFailure.Transcription, bubble.Failure);
+        Assert.Same(FailureCard.Transcription, bubble.Card);
+    }
+
+    // A dictation that listened while its model loaded can't be transcribed once that load failed:
+    // the engine's failure is the model's.
+    [Fact]
+    public void A_dictation_whose_model_failed_to_load_shows_the_model_card()
+    {
+        var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Error, string.Empty, "no model", Failure: DictationFailure.Transcription), modelFailed: true);
+
+        Assert.Same(FailureCard.ModelLoad, bubble.Card);
+    }
+
+    // Releasing it finalizes nothing, so "Transcribing" must not cover "Model didn't load".
+    [Fact]
+    public void A_dictation_whose_model_failed_to_load_does_not_say_it_is_transcribing()
+    {
+        var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Finalizing, string.Empty), modelFailed: true);
+
+        Assert.Equal(BubblePresentationKind.Unchanged, bubble.Kind);
+    }
+
+    [Fact]
+    public void A_dictation_whose_model_loaded_says_it_is_transcribing()
+    {
+        var bubble = BubblePresentationMapper.Map(new DictationPresentation(DictationState.Finalizing, string.Empty));
+
+        Assert.Equal(BubblePresentationKind.Finalizing, bubble.Kind);
     }
 }
