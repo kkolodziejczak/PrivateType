@@ -5,6 +5,15 @@
   <local:KeycapLegendsConverter x:Key="KeycapLegends" />
   <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+  <!-- The app's own icon before the name in every window's title bar. -->
+  <Style x:Key="AppMark" TargetType="Image">
+    <Setter Property="Source" Value="{x:Static local:AppMark.Image}" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+  </Style>
+
   <Style x:Key="SoundVolumeSlider" TargetType="Slider">
     <Setter Property="Template">
       <Setter.Value>

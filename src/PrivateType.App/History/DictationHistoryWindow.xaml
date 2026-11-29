@@ -57,13 +57,11 @@
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <!-- Title bar: the keycap mark and the name; Clear all and close share one centre line. -->
+      <!-- Title bar: the app icon and the name; Clear all and close share one centre line. -->
       <Border BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0">
         <Grid Margin="16,0,8,0">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource ColorKeycap}" BorderBrush="{DynamicResource ColorKeycapEdge}" BorderThickness="0,0,0,2">
-              <Ellipse Width="6" Height="6" Fill="{DynamicResource ColorAccent400}" />
-            </Border>
+            <Image Style="{StaticResource AppMark}" />
             <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="Recent dictations" />
           </StackPanel>
           <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">

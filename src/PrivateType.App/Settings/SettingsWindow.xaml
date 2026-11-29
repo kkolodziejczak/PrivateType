@@ -19,13 +19,11 @@
         <RowDefinition Height="40" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
-      <!-- Title bar: a small keycap mark, the name and the version. -->
+      <!-- Title bar: a app icon, the name and the version. -->
       <Border Grid.Row="0" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" MouseLeftButtonDown="DragWindow">
         <Grid Margin="16,0,8,0">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource ColorKeycap}" BorderBrush="{DynamicResource ColorKeycapEdge}" BorderThickness="0,0,0,2">
-              <Ellipse Width="6" Height="6" Fill="{DynamicResource ColorAccent400}" />
-            </Border>
+            <Image Style="{StaticResource AppMark}" />
             <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="PrivateType" />
             <TextBlock x:Name="SettingsHeaderText" Margin="8,1,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource MonoFont}" FontSize="12"
                        Foreground="{DynamicResource ColorNeutral600}" TextTrimming="CharacterEllipsis" />
@@ -213,7 +211,6 @@
                          Text="Only a copy from the portable ZIP can change this. This one was built from source." />
             </StackPanel>
           </Border>
-
           <TextBlock Style="{StaticResource GroupLabel}" Text="MODEL" />
           <Border Style="{StaticResource TableRow}">
             <StackPanel>
