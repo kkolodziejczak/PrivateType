@@ -1065,7 +1065,11 @@ internal sealed class DictationApplication : IDisposable
     {
         ReportModelLoadFailure(exception);
         if (IsLatestPress(press))
+        {
             ShowFailure(FailureCard.ModelLoad);
+            // The press's dictation then fails for the same reason; its report is not shown again.
+            errorShownForPress = press;
+        }
         EndToggleAfterFailure(press);
     }
 
@@ -1181,6 +1185,8 @@ internal sealed class DictationApplication : IDisposable
         // press shows its own state. The card can outlive the load when the release came before recording.
         if (bubbleOwner.ShowsLoadingFor(press))
             ShowReadyPanel();
+        // The model may have loaded while the shortcut was held, when the resting bubble was not redrawn.
+        RefreshRestingBubble();
         ScheduleModelUnload();
         await LetOutputSleepWhenQuietAsync(generation);
     }
@@ -1224,8 +1230,8 @@ internal sealed class DictationApplication : IDisposable
         RecordDiagnostic("model.unload.scheduled", details: [("minutes", settings.ModelIdleTimeoutMinutes)]);
     }
 
-    // Waits for every queued dictation to finish, so the unload never cuts a transcription off. The bubble may
-    // still show a result, a notice, or a load that ended without a dictation; it returns to rest when that is done.
+    // Waits for every queued dictation to finish, so the unload never cuts a transcription off. A resting
+    // bubble is redrawn by the unload; a result or notice still up returns to rest by itself.
     private async Task UnloadAfterDictationsFinishAsync()
     {
         await sessions.WhenIdleAsync();
@@ -1235,7 +1241,6 @@ internal sealed class DictationApplication : IDisposable
             return;
 
         UnloadModel();
-        _ = ReturnToReadyWhenCurrentAsync(bubbleOwner.Version, RestDelay());
     }
 
     private void UnloadModelWhenIdle(object? sender, EventArgs e)
@@ -1305,7 +1310,8 @@ internal sealed class DictationApplication : IDisposable
     {
         BubblePresentationKind.Unchanged => false,
         BubblePresentationKind.Error => errorShownForPress != press,
-        BubblePresentationKind.Finalizing or BubblePresentationKind.Hide => !bubbleOwner.ShowsLoadingForAnotherPress(press),
+        BubblePresentationKind.Recording or BubblePresentationKind.Finalizing or BubblePresentationKind.Hide =>
+            !bubbleOwner.ShowsLoadingForAnotherPress(press),
         _ => true
     };
 
