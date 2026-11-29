@@ -98,7 +98,30 @@ public sealed class DictationFailureTests
             Assert.All(shown, presentation => Assert.Null(presentation.Failure));
     }
 
-    // Starts a dictation, runs whileRecording, releases, and returns the failure the error presentation names.
+    [Fact]
+    public async Task An_engine_whose_preview_stream_breaks_is_the_transcription()
+    {
+        var recognizer = new FakeRecognizer();
+
+        var shown = await FailureShownAsync(new FakeCapture(), recognizer, whileRecording: () => recognizer.Fail(Failure));
+
+        Assert.Equal(DictationFailure.Transcription, shown);
+    }
+
+    // The microphone failing to stop after the engine already failed is a consequence, not the cause.
+    [Fact]
+    public async Task The_first_failure_names_the_card_even_when_the_microphone_fails_afterwards()
+    {
+        var capture = new FakeCapture { StopFailure = new InvalidOperationException("stop failed") };
+
+        var shown = await FailureShownAsync(capture, new FakeRecognizer { PushFailure = Failure }, whileRecording: () => capture.EmitAsync(1, 2));
+
+        Assert.Equal(DictationFailure.Transcription, shown);
+    }
+
+    // Starts a dictation and runs whileRecording, whose failure is awaited before the release, then releases.
+    // Every error presentation the dictation sent, the one at the failure and the one after cleanup, must name
+    // the same part, which is returned.
     private static async Task<DictationFailure?> FailureShownAsync(
         FakeCapture capture,
         FakeRecognizer recognizer,
@@ -106,27 +129,40 @@ public sealed class DictationFailureTests
         Func<Task>? whileRecording = null,
         TimeSpan? finalizationTimeout = null)
     {
-        await using var session = new DictationSession(capture, recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
+        var errors = new List<DictationPresentation>();
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var session = new DictationSession(capture, recognizer, new ForegroundTargetGuard(new FakeForegroundTarget()),
             injector ?? new FakeInjector(), finalizationTimeout);
-        var error = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.PresentationChanged += presentation =>
         {
-            if (presentation.State == DictationState.Error)
-                error.TrySetResult(presentation);
+            if (presentation.State != DictationState.Error)
+                return;
+            lock (errors)
+                errors.Add(presentation);
+            failed.TrySetResult();
         };
 
         try
         {
             await session.StartAsync();
             if (whileRecording is not null)
+            {
                 await whileRecording();
-            await session.StopAsync();
+                await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
         }
         catch (InvalidOperationException)
         {
         }
+        await session.StopAsync();
+        await session.DisposeAsync();
 
-        return (await error.Task.WaitAsync(TimeSpan.FromSeconds(5))).Failure;
+        lock (errors)
+        {
+            Assert.NotEmpty(errors);
+            Assert.Single(errors.Select(error => error.Failure).Distinct());
+            return errors[0].Failure;
+        }
     }
 
     private static Task<DictationFailure?> FailureShownAsync(FakeCapture capture, FakeRecognizer recognizer, Action whileRecording) =>

@@ -1013,7 +1013,7 @@ internal sealed class DictationApplication : IDisposable
         catch (Exception exception)
         {
             ReportModelLoadFailure(exception);
-            bubble.ShowError(FailureCard.ModelLoad);
+            ShowFailure(FailureCard.ModelLoad);
             return;
         }
 
