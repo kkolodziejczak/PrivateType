@@ -1,17 +1,8 @@
 # Settings guide
 
-Every PrivateType setting: what it does, its default, and when to change it.
+Open **Settings** from the tray icon or the bubble menu. There are two tabs: [General](#general) and [Vocabulary](#vocabulary). Nothing takes effect until you choose **Save changes**; **Cancel** drops any edits you made since opening the window.
 
-Open **Settings** from the tray icon or the bubble menu. Settings has three
-tabs: [General](#general), [Vocabulary](#vocabulary), and [Model](#model).
-Nothing changes until you choose **Save changes**; **Cancel** discards
-everything you changed since opening the window.
-
-**Quick start:** the defaults suit most people. Usually you only need to:
-
-1. pick your **Microphone**,
-2. check **Dictate with** matches the languages you speak,
-3. add words the model keeps getting wrong to **Vocabulary**.
+The defaults work for most setups. Usually you only need to pick your **Microphone** if Windows switches devices on you, change **Dictate with** if `Ctrl+Shift+R` clashes with another app, and add words the model keeps getting wrong under **Vocabulary**.
 
 ## General
 
@@ -19,293 +10,115 @@ everything you changed since opening the window.
 
 ### Microphone
 
-The recording device used for every shortcut.
-
-| Option | Meaning |
-| --- | --- |
-| **System default microphone** (default) | Uses the device chosen in Windows sound settings at the moment you start dictating, so it follows when you switch it. |
-| A named device | Always uses that device, whatever Windows' default is. |
-
-**Recommended:** a headset or a microphone close to your mouth. Pick a named
-device if Windows sometimes switches the default to a webcam or monitor
-microphone.
+**System default microphone** (default) follows whatever input device Windows has selected when you press the shortcut. Pick a named device instead if Windows tends to switch to a webcam or monitor microphone. A headset or a desk mic close to your mouth gives the cleanest results.
 
 ### Dictate with
 
-Each row is one shortcut: a **key combination** and a **language**.
+One global shortcut starts dictation, defaulting to `Ctrl+Shift+R`. Click the keys, then press `Ctrl+Shift` plus any letter, number, or function key.
 
-| Default shortcut | Language |
-| --- | --- |
-| `Ctrl+Shift+R` | Polish (Poland) |
-| `Ctrl+Shift+E` | English (United States) |
-
-- **Language** tells the model which language to expect. Choose one of 32
-  languages and regions, or **Automatic** to let the model decide. The
-  language also chooses which [vocabulary](#vocabulary) is used.
-- **Keys**: click the keys, then press `Ctrl+Shift` plus a letter,
-  number, or function key. Each shortcut needs a different key.
-- **+ Add shortcut** adds another row. Point at a row and click its bin icon to
-  remove it. At least one shortcut must stay.
-
-**Recommended:** one shortcut per language you dictate in. Use **Automatic**
-only if you switch languages often; it uses shared vocabulary only, never a
-language's own phrases.
+We dropped the language picker and per-language shortcuts because Parakeet TDT 0.6B v3 detects the language itself across 25 European languages.
 
 ### Shortcut behavior
 
-| Option | How it works |
-| --- | --- |
-| **Hold to talk** (default) | Hold the shortcut while you speak; release to insert the text. |
-| **Press to start and stop** | Press once to start listening, press again to insert. If the model is still loading, listening starts by itself when it is ready. |
-
-**Recommended:** Hold to talk for short messages. Press to start and stop for
-long dictation, where holding keys is tiring.
+- **Hold to talk** (default): hold the shortcut while you speak, then let go to insert the text. Best for short messages.
+- **Press to start and stop**: press once to start listening, press again to insert. Better for long dictation where holding keys gets tiring.
 
 ### Insert text by
 
-| Option | How it works |
-| --- | --- |
-| **Pasting** (default) | Inserts the whole text in one step, so pressing Enter straight away can't send half of it. Your previous clipboard is put back afterwards, unless you copied something new in the meantime. |
-| **Typing characters** | Types the text character by character and never touches the clipboard. |
-
-**Recommended:** Pasting. Switch to Typing characters only for apps where
-`Ctrl+V` doesn't paste, such as Vim or PuTTY.
+- **Pasting** (default): inserts the whole text in one step, so hitting Enter right after can't send half a sentence. Your previous clipboard is restored afterwards unless you copied something new in the meantime.
+- **Typing characters**: sends one character at a time and never touches the clipboard. Use this for apps where `Ctrl+V` doesn't paste, such as Vim or PuTTY.
 
 ### Recent dictations
 
-If you switch windows before the text arrives, the text isn't inserted. Recent
-dictations let you paste it again: press **Win+Shift+V** or choose **Recent
-dictations…** in the bubble menu. Up to 50 dictations are listed, newest first.
-A dictation that wasn't inserted is marked **Not inserted**.
+If you switch windows before the text arrives, PrivateType doesn't insert it into the wrong app. Press `Win+Shift+V` (or choose **Recent dictations…** in the bubble menu) to see up to 50 recent dictations, newest first, each showing when it finished (such as "Just now") and a **Not inserted** mark if it wasn't typed.
 
-**Keep dictations**: how long they stay in the list.
+**Keep dictations** controls how long entries stay in memory: **Until PrivateType exits** (default), **For 1 hour**, **For 15 minutes**, or **Don't keep**. Choosing **Don't keep** turns the list off and leaves the shortcut to Windows and other apps. Entries live in memory only and are never written to disk; pick a shorter window on a shared computer.
 
-| Option | Meaning |
-| --- | --- |
-| **Until PrivateType exits** (default) | Cleared when you close PrivateType or sign out. |
-| **For 1 hour** / **For 15 minutes** | Each dictation is removed after that time. |
-| **Don't keep** | No list. The shortcut is left to Windows and other apps. |
-
-**Picker shortcut** opens the list (default `Win+Shift+V`). Click the keys,
-then press the new combination. It needs **Win**, or two of **Ctrl**, **Alt**, and
-**Shift**, plus a letter, number, or function key. PrivateType refuses:
+**Picker shortcut** sets the key that opens the list (default `Win+Shift+V`). Click the keys, then press `Win`, or two of `Ctrl`, `Alt`, and `Shift`, plus a letter, number, or function key. PrivateType refuses:
 
 - a single modifier such as `Ctrl+V`, which would block typing or pasting,
-- `Ctrl+Alt` combinations, which are AltGr on many keyboards and type letters
-  such as ą,
-- the exact combination of a dictation shortcut.
+- `Ctrl+Alt` combinations, which act as AltGr on many keyboards and type characters like ą,
+- the same combination as your dictation shortcut.
 
-Some Win combinations, such as `Win+L`, are kept by Windows and can't be used.
+Some `Win` shortcuts, like `Win+L`, are reserved by Windows and can't be used.
 
-Dictations are kept in memory only and are never written to disk.
-
-**Show in clipboard history** (off by default) lets pasted dictations
-appear in Windows clipboard history (Win+V). Windows keeps those entries
-until you clear them or restart, and other clipboard tools can read them.
-Cloud clipboard skips dictated text either way. This setting is available only
-with **Pasting**.
-
-**Recommended:** keep the default. Choose a shorter time on a shared computer.
+**Show in clipboard history** (off by default, available only with **Pasting**) lets pasted dictations show up in Windows clipboard history (`Win+V`). Windows keeps those entries until you clear them or restart, and other clipboard tools can read them. Cloud clipboard skips dictated text either way.
 
 ![Settings, General tab, bottom](images/settings-general-bottom.png)
 
 ### Startup
 
-**Start PrivateType with Windows** (off by default) starts PrivateType when you
-sign in, using an entry for your Windows account only. If you later start a
-different version, PrivateType asks whether that version should start with
-Windows instead. Only one copy runs at a time: starting another copy while one
-runs asks which to use, and **Use** closes the running one. A copy from 1.6.0
-or earlier can't be asked to quit, so it is closed at once, and a dictation in
-progress is lost.
+**Start PrivateType with Windows** (off by default) registers PrivateType for your Windows account only. If you later launch a different version, PrivateType asks whether that version should start with Windows instead.
 
-**Unload model after** frees the model's memory (about 0.8–1.1 GiB) after
-5, 10 (default), 15, or 30 minutes without dictation. The next dictation loads
-it again, which takes a moment. Keep holding the shortcut while **Loading local
-model…** is shown.
+Only one copy runs at a time. Starting another version while one is running asks which copy to use, and **Use** closes the other one. Versions 1.6.0 and earlier can't be asked to quit politely, so they close right away and lose any dictation in progress.
 
-**Each dictation** keeps the model in memory only while you dictate: it loads
-when you press the shortcut and unloads once the text is typed. With Parakeet
-you can start speaking at the ready sound, which comes as soon as the microphone
-is listening, while the model is still loading. Nemotron makes you wait for the
-model on every dictation.
+### Model
 
-**Recommended:** turn on startup if you dictate daily. Choose 30 minutes if you
-dictate often and have 8 GB of RAM or more. Choose 5 minutes, or **Each
-dictation** with Parakeet, if memory is tight.
+PrivateType runs one local model, NVIDIA Parakeet TDT 0.6B v3 (about 681 MiB). While you hold the shortcut, a live preview transcribes the latest speech about once a second; the inserted text always comes from one pass over the full recording on release.
+
+**Run model on** chooses which device runs the model:
+
+- **Automatic (fastest available)** (default) uses a dedicated Direct3D 12 graphics card with at least 900 MiB of video memory, and falls back to the processor if none qualifies. It skips integrated graphics because the processor was faster on the machines we measured.
+- **Processor** keeps the model on the CPU. Pick this on a laptop if you want to save battery.
+- Any graphics adapter listed by name, including integrated graphics, runs the model on that adapter even when **Automatic** would skip it.
+
+The status line under the dropdown shows where the model is running now (for example, `Now running on: NVIDIA GeForce MX450 graphics card`), or where it will run once loaded. If a graphics card was expected but couldn't start, the line turns amber and PrivateType falls back to the processor. Changes apply the next time the model loads.
+
+**Unload model after** frees the model's memory (about 1 GiB, or graphics memory when running on a graphics card) when you aren't dictating. The options are **Each dictation**, **5 minutes**, **10 minutes**, **15 minutes**, and **30 minutes**. New installs default to **Each dictation**; existing settings keep whatever you chose before. With **Each dictation**, the model loads when you press the shortcut and unloads once the text is typed. You can start speaking as soon as you hear the ready sound while the model is still loading, because the recording waits in memory. Pick 15 or 30 minutes if you dictate often and have 8 GB of RAM or more.
+
+**Where the model is stored:** by default, all PrivateType versions on your Windows account share `%LOCALAPPDATA%\PrivateType\models`. For a fully portable copy, create an empty `app\models` folder inside the PrivateType folder before its first launch. There is no delete button in Settings; to remove the model, quit PrivateType and delete `%LOCALAPPDATA%\PrivateType\models` (or `app\models` for a portable copy). Other PrivateType versions share that file and will download it again when needed.
 
 ### Sound
 
-The ready sound plays when the microphone starts listening, so you know you
-can speak.
+The ready sound plays when the microphone starts listening, so you don't clip your first word. Keep a sound on unless you watch the bubble.
 
-- **Ready sound**: **Ping** (default), **Chime**, **Bell**, or **Custom file**.
-  **▶** plays your choice right away.
-- **Volume**: 0–100%, default 80%. 0% mutes the ready sound and the spoken cues.
-- **Custom file**: with **Custom file** selected, choose **Browse…** to pick a
-  WAV or MP3. It is copied into PrivateType's storage when you save, and only
-  the first 3 seconds play. If the copy later can't be read, Ping plays instead.
-- **Spoken cues**: **Female voice** (default), **Male voice**, or **Off**. A
-  voice says "Loading model" while the model loads and "Transcribing" while
-  long text is being finished. It uses the same volume.
+- **Ready sound**: **Ping** (default), **Chime**, **Bell**, or **Custom file**. Click **▶** to hear it.
+- **Volume**: 0–100%, default 80%. Setting 0% mutes both the ready sound and spoken cues.
+- **Custom file**: with **Custom file** picked, click **Browse…** to choose a WAV or MP3. Saving copies it into PrivateType's storage, and only the first 3 seconds play. If the file can't be read later, PrivateType plays Ping instead.
+- **Spoken cues**: **Female voice** (default), **Male voice**, or **Off**. Says "Loading model" when you have to wait for the model and "Transcribing" while long text finishes, at the same volume.
 
-When you release the shortcut, a soft falling blip means the microphone is
-off. It is replaced by "Transcribing" when the text will take a moment.
-
-**Recommended:** keep a sound on. Without it, it's easy to start speaking
-before the microphone is listening and lose your first word.
+When you let go of the shortcut, a soft falling blip means the microphone is off. If the recording will take a moment to transcribe, "Transcribing" plays instead.
 
 ### Other copies
 
-Every PrivateType copy on your Windows account shares one set of settings, so
-an update starts with yours. Copies up to 1.3 kept settings in their own
-folder. The first time a version that shares settings starts, it looks for the
-one you changed most recently and asks **Bring over your settings?**
+Every PrivateType copy on your Windows account shares one settings file, so an update starts with your settings. Copies up to 1.3 kept settings inside their own folder. The first time a newer version starts without shared settings, it checks its own folder, the startup copy, and folders next to it, then asks **Bring over your settings?**
 
-- **Import settings** copies your shortcuts, microphone, vocabulary and packs,
-  sounds (including a custom sound file), recent dictation options, and speech
-  model choice. Windows startup is asked separately. The earlier copy isn't
-  changed.
-- **Start fresh** (or **×**) uses the defaults. You aren't asked again.
+**Import settings** copies your dictation shortcut, microphone, vocabulary and packs, sounds (including a custom sound file), and recent dictation options. Windows startup is asked separately, and the older copy isn't touched. Importing from a 1.x copy converts its first shortcut and merges its vocabulary across languages; it no longer brings over a model choice. **Start fresh** (or **×**) keeps the defaults and doesn't ask again.
 
-**Settings from another copy → Import…** does the same at any time: choose the
-folder you unpacked the other copy into, confirm, and Settings shows its
-values. Nothing changes until you choose **Save changes**. If that copy's
-speech model isn't downloaded here, your current model stays selected until
-you download it on the **Model** tab.
-
-To find an earlier copy, PrivateType checks its own folder, the copy that
-starts with Windows, and the folders next to it. Use the button for a copy
-somewhere else, or for a portable copy.
+**Settings from another copy → Import…** runs the same import at any time for a copy stored somewhere else or a portable copy. Pick the folder you unpacked it into, confirm, and review the values in Settings; nothing changes until you choose **Save changes**.
 
 ## Vocabulary
 
-Vocabulary helps the model write names, acronyms, and technical terms
-correctly. Add a phrase only when the model keeps getting it wrong.
+Vocabulary fixes names, acronyms, and technical terms after the model transcribes them. Add a phrase only when the model keeps getting it wrong. One list applies to every language.
 
 ![Settings, Vocabulary tab](images/settings-vocabulary.png)
 
-### Language
-
-Chooses which phrase list you are editing. The number in brackets is how many
-phrases that list holds.
-
-- **Shared across languages**: used with every shortcut, including
-  Automatic.
-- **A language**, such as Polish: used only with that language's shortcuts,
-  together with the shared phrases.
-
-### Strength
-
-How strongly the model favours your phrases. It applies to every phrase.
-
-| Option | When to use |
-| --- | --- |
-| **Low** | The model starts writing your phrases where you didn't say them. |
-| **Normal** (default) | Suits most people. |
-| **Strong** | A stubborn word still isn't recognized. It is more likely to insert phrases you didn't say. |
-
-On PrivateType's tests, vocabulary raised correctly spelled technical terms
-from about 1 in 5 to about half.
-
-**Recommended:** Normal, with **Fix phrases after dictation** on.
-
 ### Your phrases
 
-Type each word or phrase exactly as it should be written. **+ Add phrase** adds
-a row, the bin icon that appears when you point at a row removes one, and
-**Export…** saves this list as a pack file you can share.
+Type each word or phrase as you want it written. Use **+ Add phrase** to add a row, hover a row and click its bin icon to remove it, or click **Export…** to save your list as a shareable pack file.
 
-The quickest way to add phrases is **Teach from last dictation…** in the
-bubble menu. Click the words it got wrong, type the correct spelling, and
-choose **Save fix**.
+The fastest way to add terms is **Teach from last dictation…** in the bubble menu. Click the words the model got wrong, type the right spelling, and choose **Save fix**.
 
 ### After dictation
 
-**Fix phrases after dictation** (on by default) corrects the finished text
-before it is inserted. The model tends to write what it hears, such as "three
-D printing" or "fusion three sixty". This step turns that into "3D printing"
-and "Fusion 360", whether the numbers and letters are spoken in English or
-Polish.
+**Fix phrases after dictation** (on by default) rewrites the finished text before inserting it. When the model writes what it hears, like "three D printing" or "fusion three sixty", this step turns them into "3D printing" and "Fusion 360" if those phrases are in your vocabulary. Numbers and letters are recognized in English and Polish.
 
-The **Heard → Write** list adds your own replacements. Teach adds them
-for you. You can also add one with **+ Add correction**, or edit and remove
-them here. Only whole words are replaced, and never across a full stop or
-comma.
-
-**Recommended:** keep it on. It also works with Parakeet, which has no
-vocabulary boosting.
+The **Heard → Write** list holds your own replacements. Teach adds entries here automatically, and you can add, edit, or remove rows yourself with **+ Add correction**. Replacements match whole words only and never cross a full stop or comma. Keep **Fix phrases after dictation** on, since Parakeet doesn't use vocabulary boosting.
 
 ### Packs
 
-Packs are named phrase lists you can share, for example a list of product
-names for your team.
+Packs are named phrase lists you can share, such as product names for a team. Click **Import pack…** to load a `.privatetype-vocabulary.json` file and review its phrases before importing. Each pack has a checkbox to turn it on or off, plus **Edit**, **Export…** (which writes only the phrases you leave ticked), and **Remove…** buttons.
 
-- **Import pack…** reads a `.privatetype-vocabulary.json` file, shows every
-  phrase, and asks which language it is for.
-- The checkbox next to a pack turns it on or off.
-- **Edit**, **Export…**, and **Remove…** manage one pack. Export writes only the
-  phrases you leave ticked.
-- **Show all packs** lists packs for every language, not only the language
-  selected above.
-
-PrivateType never downloads packs itself. Some examples are in
-[vocabulary-packs](../vocabulary-packs/).
+PrivateType never downloads packs on its own. Some examples are in [vocabulary-packs](../vocabulary-packs/).
 
 ### Limits
 
-- Each dictation uses at most **200 phrases**: your shared and language
-  phrases plus the packs that are on. Saving is refused if a language would go
-  over.
-- Up to **1,000 phrases** and **50 packs** can be stored.
-- A phrase can be up to 120 characters.
+- Up to **1,000 phrases** stored across your phrases and all packs, whether a pack is enabled or not.
+- Up to **50 packs**.
+- Up to **120 characters** per phrase.
+- A pack file holds up to **1,000 phrases** and **64 KB**.
 
-The line under Packs shows how many phrases the selected language uses.
-
-## Model
-
-![Settings, Model tab](images/settings-model.png)
-
-PrivateType can use either of two local NVIDIA speech models.
-
-| | Parakeet TDT 0.6B v3 (recommended) | Nemotron 3.5 ASR Streaming 0.6B |
-| --- | --- | --- |
-| While you speak | Text appears on release, with an optional preview | Words appear live |
-| Language | Detected automatically (25 European languages) | From each shortcut (32 languages) |
-| Vocabulary boosting | No; **Fix phrases after dictation** still applies | Yes |
-| Download | About 681 MiB | About 708 MiB |
-| Memory while loaded | About 790 MiB, up to 1.1 GiB while finishing a long dictation | About 935 MiB |
-
-New installs start with Parakeet. A new release folder reuses a model another
-PrivateType version already downloaded, so updating never asks you to download
-again. If you have both models, it starts with Nemotron, as earlier versions
-did; switch in **Settings → Model**.
-
-- **Download** fetches a model. Downloading accepts its terms (**terms** link).
-- **Use** selects a downloaded model. It takes effect when you save.
-- **Delete…** removes a model you no longer need. The model in use can't be
-  deleted; switch to the other one first.
-
-**Live preview with Parakeet** (on by default) re-transcribes what you've
-said about once a second while you hold the shortcut, so you can spot mistakes
-early. It uses more CPU while you speak. The inserted text still comes from one
-pass on release. Turn it off on a slow computer.
-
-**Run model on** chooses where the model runs. **Automatic (fastest
-available)** (the default) uses a graphics card, then integrated graphics, when
-one has at least 1 GiB free; otherwise the processor. A graphics card is much
-faster but uses more battery, so choose **Processor only** to save battery.
-The line below shows the device in use. If a graphics card fails while the
-model warms up, it turns amber and PrivateType uses the processor until you restart it. A change
-applies the next time the model loads.
-
-**Recommended:** Parakeet, which finishes the whole sentence at once on release. Choose Nemotron for live words while you speak, vocabulary boosting, or Asian languages such as Japanese, Korean, and Chinese.
-
-**Where models are stored:** by default, models are shared by all PrivateType
-versions on your Windows account, in `%LOCALAPPDATA%\PrivateType\models`.
-Deleting one also removes it for those versions; they download it again when
-needed. For a fully portable copy, create an empty `app\models` folder in the
-PrivateType folder before its first start.
+The line under Packs shows your total: `N of 1,000 phrases stored.`
 
 ## Keyboard shortcuts
 
@@ -313,16 +126,15 @@ These work anywhere in Windows:
 
 | Shortcut | What it does | Change it |
 | --- | --- | --- |
-| `Ctrl+Shift+R` | Dictate in Polish | **General → Dictate with** |
-| `Ctrl+Shift+E` | Dictate in English | **General → Dictate with** |
-| `Win+Shift+V` | Open **Recent dictations** to paste one again, including one marked **Not inserted** | **General → Recent dictations → Picker shortcut**. Off when **Keep dictations** is **Don't keep** |
+| `Ctrl+Shift+R` | Dictate in any of 25 European languages | **General → Dictate with** |
+| `Win+Shift+V` | Open **Recent dictations** to paste one again, including entries marked **Not inserted** | **General → Recent dictations → Picker shortcut**. Off when **Keep dictations** is **Don't keep** |
 
 In **Recent dictations**:
 
 | Key | What it does |
 | --- | --- |
 | `↑` / `↓` | Choose a dictation |
-| `Enter` | Paste it into the window you were in |
+| `Enter` | Paste it into the window you were using |
 | `Delete` | Remove it from the list |
 | `Esc` | Close the list |
 
@@ -335,18 +147,10 @@ In **Teach from last dictation**:
 
 ## Other buttons
 
-- **Licenses…** shows the open-source notices.
-- **Diagnostics…** shows recent warnings and errors since PrivateType started.
-  They never include audio or dictated text. Review them before sharing.
+**Licenses…** opens the third-party notices. **Diagnostics…** shows recent warnings and errors from this run; it never includes audio or dictated text, though you should still check it before sharing.
 
 ## Settings that aren't in this window
 
-- **Bubble position**: drag the bubble by its icon. PrivateType remembers
-  where you left it, relative to the screen.
-- **Where settings are saved**: `%LOCALAPPDATA%\PrivateType\settings.json`,
-  shared by every copy, with custom sounds beside it. A portable copy (one with
-  an `app\models` folder) keeps them in its own `app\data` folder instead. The
-  file holds the settings on this page and your vocabulary, but never audio or
-  dictated text, and it never leaves this computer. If part of the file is
-  damaged, only that part is reset to its default when PrivateType starts. A
-  newer version's settings are kept when an older version saves.
+Drag the bubble by its icon to move it; PrivateType remembers where you left it relative to the screen.
+
+Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer. If one part of the file is damaged, only that section resets to its default on startup. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.
