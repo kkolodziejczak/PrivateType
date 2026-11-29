@@ -24,6 +24,9 @@ to review and safest for a desktop speech-input tool.
 6. Keep every method at a cyclomatic complexity of 6 or less. The build fails
    above that (rule CA1502, limit in `CodeMetricsConfig.txt`); split the method
    rather than suppressing the rule.
+7. Commit the `packages.lock.json` files with any package change. A local
+   restore updates them; on GitHub Actions the restore fails (NU1004) when they
+   don't match the projects.
 
 The portable release workflow tests the .NET projects, creates the ZIP, and
 verifies its required payload. The speech engine is the ParakeetRuntime.Net
