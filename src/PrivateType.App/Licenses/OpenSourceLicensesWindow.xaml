@@ -42,7 +42,7 @@
             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="open-source licenses" />
           </StackPanel>
           <Button Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18" Style="{StaticResource GhostButton}"
-                  AutomationProperties.Name="Close" Click="Close" />
+                  AutomationProperties.Name="Close" IsCancel="True" />
         </Grid>
       </Border>
       <!-- One page of credits. A read-only rich text box, so every line can be selected and copied; it scrolls when the
@@ -60,7 +60,7 @@
       <!-- The same slim footer as Settings: the secondary action as text, the primary filled at the right. Each action is shown only when its target exists. -->
       <Border Grid.Row="2" Padding="24,10,16,12" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,0">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button Style="{StaticResource GhostButton}" Height="32" Padding="12,0" Content="Close" Click="Close" />
+          <Button Style="{StaticResource GhostButton}" Height="32" Padding="12,0" Content="Close" IsCancel="True" />
           <Button x:Name="FullNoticesButton" Margin="8,0,0,0" Height="32" Padding="14,0" Content="Full notices" Click="OpenFullNotices" />
           <Button x:Name="OpenLicenseTextsButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Height="32" Padding="16,0" Content="Open license texts" Click="OpenLicenseTexts" />
           <Button x:Name="GetCompleteZipButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Height="32" Padding="16,0" Click="GetCompleteZip" />

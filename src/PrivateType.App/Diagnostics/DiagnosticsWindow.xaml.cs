@@ -168,7 +168,6 @@ public partial class DiagnosticsWindow : Window
         Refresh();
         FitListToWholeRows();
     }
-    private void Close(object sender, RoutedEventArgs e) => Close();
 
     private void DragWindow(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {

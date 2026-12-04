@@ -115,7 +115,7 @@
             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="diagnostics" />
           </StackPanel>
           <Button Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18" Style="{StaticResource GhostButton}"
-                  AutomationProperties.Name="Close" Click="Close" />
+                  AutomationProperties.Name="Close" IsCancel="True" />
         </Grid>
       </Border>
       <Grid Grid.Row="1" Margin="24,18,24,0">
@@ -261,7 +261,7 @@
                        AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal">
-            <Button Style="{StaticResource GhostButton}" Margin="0,0,8,0" Height="32" Padding="12,0" Content="Close" Click="Close" />
+            <Button Style="{StaticResource GhostButton}" Margin="0,0,8,0" Height="32" Padding="12,0" Content="Close" IsCancel="True" />
             <!-- Both words share the key, so "Copied" never changes its width. -->
             <Button x:Name="CopyButton" Margin="0,0,8,0" Height="32" Padding="12,0" Click="CopyReport" AutomationProperties.LiveSetting="Polite">
               <Grid>

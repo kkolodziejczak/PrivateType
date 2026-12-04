@@ -41,6 +41,10 @@ internal sealed class ShortcutKeyRouter
 
     private bool historyShortcutEnabled;
 
+    // True while Settings or Teach is open. Unlike a dictation shortcut another program holds, it also
+    // leaves the history shortcut to Windows.
+    public bool Suspended { get; set; }
+
     // Hold: dictate while the shortcut is down. Toggle: press to start, press again to stop.
     public bool ToggleMode
     {
@@ -60,7 +64,7 @@ internal sealed class ShortcutKeyRouter
     {
         if (history.TakeModifierRelease(message, key))
             return KeyRoute.ReplayModifierRelease;
-        if (ClaimsHistoryKey(message, key, reserved, isPressed, out var opened))
+        if (ClaimsHistoryKey(message, key, isPressed, out var opened))
             return opened ? KeyRoute.OpenHistory : KeyRoute.Swallow;
 
         var pressed = PressedDictationShortcut(message, key, reserved, isPressed);
@@ -69,11 +73,10 @@ internal sealed class ShortcutKeyRouter
             : RouteHold(message, key, pressed);
     }
 
-    // Suspended along with the dictation shortcut while Settings or Teach is open.
-    private bool ClaimsHistoryKey(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed, out bool opened)
+    private bool ClaimsHistoryKey(nint message, int key, Func<int, bool> isPressed, out bool opened)
     {
         opened = false;
-        return HistoryShortcutEnabled && reserved is not null && history.Handle(message, key, isPressed, out opened);
+        return HistoryShortcutEnabled && !Suspended && history.Handle(message, key, isPressed, out opened);
     }
 
     // The reserved shortcut when this event presses it with Ctrl+Shift held, otherwise null.

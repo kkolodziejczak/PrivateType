@@ -34,11 +34,18 @@ public sealed class InMemoryDiagnostics : IDictationDiagnostics
             entries.Clear();
     }
 
+    // Only details known to hold states, counts, timings, versions or type names are kept, never dictated text or paths.
+    private static readonly HashSet<string> KeptDetails = new(StringComparer.Ordinal)
+    {
+        "phase", "state", "targetEligibility", "characters", "timeoutMilliseconds", "minutes", "source", "foreground", "reason", "heldForeground",
+        "recordedSeconds", "predictedSeconds", "tookSeconds", "announced", "backend", "usingGpu",
+        "attempt", "afterPressSeconds", "modelLoading", "audioSeconds", "error", "latest", "version", "closed"
+    };
+
     private static DiagnosticEntry CreateEntry(DictationDiagnostic diagnostic)
     {
         var details = diagnostic.Details
-            .Where(pair => pair.Key is "phase" or "state" or "targetEligibility" or "characters" or "timeoutMilliseconds" or "minutes" or "source" or "foreground" or "reason" or "heldForeground"
-                or "recordedSeconds" or "predictedSeconds" or "tookSeconds" or "announced" or "backend" or "usingGpu")
+            .Where(pair => KeptDetails.Contains(pair.Key))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var severity = diagnostic.Error is not null ? DiagnosticSeverity.Error
             : diagnostic.EventName.Contains("skipped", StringComparison.Ordinal) || diagnostic.EventName.Contains("failed", StringComparison.Ordinal) ? DiagnosticSeverity.Warning

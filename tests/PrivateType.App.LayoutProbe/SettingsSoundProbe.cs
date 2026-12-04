@@ -136,7 +136,7 @@ internal static class SettingsSoundProbe
     }
 
     private static SettingsWindow CreateWindow(PortableSettings settings) => ProbeSettings.Window(settings,
-        microphones: [new MicrophoneOption("default", "System default microphone — USB conference microphone with a deliberately long device name")]);
+        microphones: [new MicrophoneOption("default", "System default — USB conference microphone with a deliberately long device name")]);
 
     private static void VerifySelectedLabel(ComboBox sound)
     {

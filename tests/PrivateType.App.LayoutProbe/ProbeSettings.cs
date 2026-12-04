@@ -8,7 +8,7 @@ using PrivateType.Core.Settings;
 // model loaded on the graphics card. No probe lists real devices, so every render is the same on every computer.
 internal static class ProbeSettings
 {
-    public static IReadOnlyList<MicrophoneOption> Microphones { get; } = [new("default", "System default microphone")];
+    public static IReadOnlyList<MicrophoneOption> Microphones { get; } = [new("default", "System default")];
 
     public static IReadOnlyList<GraphicsAdapter> Laptop { get; } =
         [new("Intel(R) UHD Graphics", IsIntegrated: true), new("NVIDIA GeForce MX450", IsIntegrated: false)];

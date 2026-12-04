@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Xunit;
 using PrivateType.App.Audio;
@@ -44,6 +45,37 @@ public sealed class SettingsWindowTests
         Assert.False(enabled);
         Assert.Equal(0.45, labelOpacity);
         Assert.Equal(0.45, boxOpacity);
+    }
+
+    [Theory]
+    [InlineData(Key.R, ModifierKeys.Control | ModifierKeys.Shift, 0x52)]
+    [InlineData(Key.D5, ModifierKeys.Control | ModifierKeys.Shift, 0x35)]
+    [InlineData(Key.F5, ModifierKeys.Control | ModifierKeys.Shift, 0x74)]
+    public void The_dictation_key_records_a_letter_number_or_function_key_with_ctrl_shift(Key key, ModifierKeys modifiers, int virtualKey)
+    {
+        Assert.Equal((DictationKeyInput.Recorded, virtualKey), SettingsWindow.ReadDictationKey(key, modifiers));
+    }
+
+    [Theory]
+    [InlineData(Key.OemSemicolon, ModifierKeys.Control | ModifierKeys.Shift)]
+    [InlineData(Key.LWin, ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Windows)]
+    [InlineData(Key.LeftAlt, ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Alt)]
+    [InlineData(Key.LeftShift, ModifierKeys.Control | ModifierKeys.Shift)]
+    [InlineData(Key.R, ModifierKeys.Control)]
+    [InlineData(Key.R, ModifierKeys.None)]
+    public void The_dictation_key_refuses_other_keys(Key key, ModifierKeys modifiers)
+    {
+        Assert.Equal(DictationKeyInput.Rejected, SettingsWindow.ReadDictationKey(key, modifiers).Input);
+    }
+
+    // Keyboard users can still leave the shortcut box and close Settings.
+    [Theory]
+    [InlineData(Key.Tab, ModifierKeys.None)]
+    [InlineData(Key.Tab, ModifierKeys.Shift)]
+    [InlineData(Key.Escape, ModifierKeys.None)]
+    public void Tab_and_escape_leave_the_dictation_key_box(Key key, ModifierKeys modifiers)
+    {
+        Assert.Equal(DictationKeyInput.PassThrough, SettingsWindow.ReadDictationKey(key, modifiers).Input);
     }
 
     [Fact]

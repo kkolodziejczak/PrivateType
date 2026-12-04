@@ -210,10 +210,19 @@ public sealed class ShortcutKeyRouterTests
     public void History_shortcut_passes_on_while_history_is_off_or_the_shortcuts_are_suspended()
     {
         var off = new ShortcutKeyRouter();
-        var suspended = new ShortcutKeyRouter { HistoryShortcutEnabled = true };
+        var suspended = new ShortcutKeyRouter { HistoryShortcutEnabled = true, Suspended = true };
 
         Assert.Equal(KeyRoute.PassThrough, off.Route(HotkeyMessage.KeyDown, VkV, Dictation, WinShift));
         Assert.Equal(KeyRoute.PassThrough, suspended.Route(HotkeyMessage.KeyDown, VkV, null, WinShift));
+    }
+
+    // Another program holding the dictation shortcut takes nothing from the picker shortcut.
+    [Fact]
+    public void History_shortcut_opens_while_another_program_holds_the_dictation_shortcut()
+    {
+        var router = new ShortcutKeyRouter { HistoryShortcutEnabled = true };
+
+        Assert.Equal(KeyRoute.OpenHistory, router.Route(HotkeyMessage.KeyDown, VkV, null, WinShift));
     }
 
     [Fact]

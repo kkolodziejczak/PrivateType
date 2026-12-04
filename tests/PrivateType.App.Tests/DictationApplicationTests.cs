@@ -1,4 +1,5 @@
 using Xunit;
+using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Tests;
 
@@ -17,5 +18,35 @@ public sealed class DictationApplicationTests
     {
         Assert.Equal(DictationApplication.NoticeHoverPoll, DictationApplication.NextNoticeCheck(TimeSpan.Zero));
         Assert.Equal(DictationApplication.NoticeHoverPoll, DictationApplication.NextNoticeCheck(TimeSpan.FromMilliseconds(-40)));
+    }
+
+    [Fact]
+    public void A_shortcut_another_program_holds_keeps_the_old_one_and_saves_every_other_change()
+    {
+        var current = PortableSettings.Default with { DictationKey = 0x52 };
+        var chosen = current with { DictationKey = 0x45, MicrophoneId = "wasapi:chosen", Vocabulary = [new("Kubernetes")] };
+
+        var (saved, notice) = DictationApplication.WithoutTakenShortcut(current, chosen);
+
+        Assert.Equal(chosen with { DictationKey = 0x52 }, saved);
+        Assert.Equal(DictationApplication.ChosenShortcutTakenNotice, notice);
+    }
+
+    [Theory]
+    [InlineData(true, true, "Dictation ready")]
+    [InlineData(true, false, "Dictation ready")]
+    [InlineData(false, true, "Dictation ready — model loads with each dictation")]
+    [InlineData(false, false, "Dictation ready — model unloaded")]
+    public void The_resting_status_says_whether_the_model_is_loaded(bool loaded, bool unloadsAfterEachDictation, string status) =>
+        Assert.Equal(status, DictationApplication.RestingStatus(loaded, unloadsAfterEachDictation));
+
+    // The shortcut was already taken when Settings opened; the changes made there are still saved.
+    [Fact]
+    public void An_unchanged_shortcut_that_is_still_taken_saves_every_other_change_without_a_notice()
+    {
+        var current = PortableSettings.Default;
+        var chosen = current with { MicrophoneId = "wasapi:chosen" };
+
+        Assert.Equal((chosen, (string?)null), DictationApplication.WithoutTakenShortcut(current, chosen));
     }
 }

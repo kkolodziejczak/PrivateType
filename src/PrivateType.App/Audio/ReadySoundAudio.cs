@@ -126,9 +126,6 @@ internal sealed class CueClip(WaveFormat waveFormat, float[] samples) : ISampleP
     public WaveFormat WaveFormat { get; } = waveFormat;
     internal float[] Samples { get; } = samples;
 
-    // Each playback reads its own copy; the position cannot be rewound.
-    internal CueClip Copy() => new(WaveFormat, (float[])Samples.Clone());
-
     public int Read(float[] buffer, int offset, int count)
     {
         var available = Math.Min(count, Samples.Length - position);

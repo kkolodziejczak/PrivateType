@@ -6,7 +6,7 @@ Curated PrivateType vocabulary packs you can download and import yourself. Priva
 
 1. Download a `.privatetype-vocabulary.json` file from this folder.
 2. In PrivateType, open **Settings → Vocabulary → Import pack…** and choose the file.
-3. Review every phrase, choose the language the pack applies to, and select **Import pack**. Save Settings.
+3. Review every phrase and select **Import pack**. Save Settings.
 
 The import makes a local copy. Later changes to this folder do not affect it.
 

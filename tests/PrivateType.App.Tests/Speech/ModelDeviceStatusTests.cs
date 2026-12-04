@@ -48,6 +48,8 @@ public sealed class ModelDeviceStatusTests
     [Theory]
     [InlineData(ModelDevices.Automatic)]
     [InlineData("gpu:NVIDIA GeForce MX450")]
+    // The chosen card is gone (a dock unplugged), so the processor runs in its place.
+    [InlineData("gpu:AMD Radeon RX 7600")]
     public void Warns_when_a_graphics_card_was_expected_but_the_engine_runs_on_the_processor(string preference)
     {
         var status = ModelDeviceStatus.Of("CPU (Avx2)", usingGpu: false, preference, Laptop);

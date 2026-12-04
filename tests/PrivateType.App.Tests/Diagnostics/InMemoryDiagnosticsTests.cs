@@ -60,6 +60,24 @@ public sealed class InMemoryDiagnosticsTests
         Assert.Equal(new Dictionary<string, string> { ["recordedSeconds"] = "21.4", ["tookSeconds"] = "1.78" }, entries["transcription.timed"]);
     }
 
+    // Counts, timings, versions and error type names: what the app records, and nothing a person said.
+    [Theory]
+    [InlineData("attempt", "2")]
+    [InlineData("afterPressSeconds", "0.42")]
+    [InlineData("modelLoading", "True")]
+    [InlineData("audioSeconds", "12.3")]
+    [InlineData("error", "InvalidOperationException")]
+    [InlineData("latest", "2.1.0")]
+    [InlineData("version", "2.1.0")]
+    [InlineData("closed", "1")]
+    public void Keeps_every_detail_the_app_records(string key, string value)
+    {
+        var log = new InMemoryDiagnostics();
+        log.Record(new DictationDiagnostic("application", DateTimeOffset.UtcNow, "detail.kept", new Dictionary<string, string> { [key] = value }));
+
+        Assert.Equal(new Dictionary<string, string> { [key] = value }, log.Snapshot().Single().Details);
+    }
+
     [Fact]
     public void Shows_an_entry_on_the_persons_clock_and_names_it_for_a_screen_reader()
     {

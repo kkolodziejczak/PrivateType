@@ -187,9 +187,10 @@ PrivateType $Version
 Double-click PrivateType.exe to start the application.
 
 Keep this complete folder together. The app folder contains the application,
-its speech engine, portable settings, and open-source license notices. By default,
-the verified model is shared in the current Windows user's PrivateType cache;
-create app\models before first launch to opt into portable-local model storage.
+its speech engine, and open-source license notices. By default, settings and the
+verified model are shared by every PrivateType copy on this Windows account, in
+%LOCALAPPDATA%\PrivateType; create app\models before first launch to keep both
+inside this folder instead.
 
 PrivateType performs speech recognition locally and does not retain audio or
 dictated text. The speech model is downloaded and verified on first launch.

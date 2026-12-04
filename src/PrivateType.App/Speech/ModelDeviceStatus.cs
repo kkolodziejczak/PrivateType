@@ -21,7 +21,8 @@ internal sealed record ModelDeviceStatus(ModelDeviceState State, string Text)
             return new(ModelDeviceState.NotLoaded, $"Not loaded — will use {Describe(expected)}");
         if (usingGpu)
             return new(ModelDeviceState.Running, $"Now running on: {Describe(adapters.FirstOrDefault(adapter => adapter.Name == GpuName(backend)) ?? new GraphicsAdapter(GpuName(backend), IsIntegrated: false))}");
-        return expected is null
+        // A named adapter that isn't connected now was still wanted, so the processor is a fallback.
+        return expected is null && ModelDevices.AdapterName(devicePreference) is null
             ? new(ModelDeviceState.Running, "Now running on: processor")
             : new(ModelDeviceState.FellBack, "Now running on: processor — the graphics card could not start");
     }

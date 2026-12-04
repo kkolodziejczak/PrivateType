@@ -11,6 +11,14 @@ using Input = System.Windows.Input;
 
 namespace PrivateType.App.Settings;
 
+// What a key press in the dictation shortcut box does: nothing, a refusal, or a new dictation key.
+internal enum DictationKeyInput
+{
+    PassThrough,
+    Rejected,
+    Recorded
+}
+
 public partial class SettingsWindow : Window
 {
     private readonly PortableSettings originalSettings;
@@ -537,27 +545,32 @@ public partial class SettingsWindow : Window
 
     private void RecordShortcut(object sender, Input.KeyEventArgs e)
     {
-        var key = e.Key == Input.Key.System ? e.SystemKey : e.Key;
-        if ((Input.Keyboard.Modifiers & (Input.ModifierKeys.Control | Input.ModifierKeys.Shift)) != (Input.ModifierKeys.Control | Input.ModifierKeys.Shift)
-            || key is Input.Key.LeftCtrl or Input.Key.RightCtrl or Input.Key.LeftShift or Input.Key.RightShift or Input.Key.System)
-        {
-            ValidationText.Text = "Use Ctrl+Shift plus a letter, number, or function key.";
-            e.Handled = true;
+        var (input, virtualKey) = ReadDictationKey(e.Key == Input.Key.System ? e.SystemKey : e.Key, Input.Keyboard.Modifiers);
+        if (input == DictationKeyInput.PassThrough)
             return;
-        }
 
-        var virtualKey = Input.KeyInterop.VirtualKeyFromKey(key);
-        if (!DictationKeys.IsSupported(virtualKey))
+        e.Handled = true;
+        if (input == DictationKeyInput.Rejected)
         {
             ValidationText.Text = "Use Ctrl+Shift plus a letter, number, or function key.";
-            e.Handled = true;
             return;
         }
 
         dictationKey = virtualKey;
         DictationKeyBox.Text = DictationHotkey.Dictation(dictationKey).Label;
         ValidationText.Text = string.Empty;
-        e.Handled = true;
+    }
+
+    // Tab and Esc without Ctrl+Shift move on and close Settings, as in the picker shortcut box. Saved
+    // settings from 1.x may hold other keys; only a new choice is held to what the message asks for.
+    internal static (DictationKeyInput Input, int VirtualKey) ReadDictationKey(Input.Key key, Input.ModifierKeys modifiers)
+    {
+        const Input.ModifierKeys CtrlShift = Input.ModifierKeys.Control | Input.ModifierKeys.Shift;
+        if ((modifiers & CtrlShift) != CtrlShift)
+            return (key is Input.Key.Tab or Input.Key.Escape ? DictationKeyInput.PassThrough : DictationKeyInput.Rejected, 0);
+
+        var virtualKey = Input.KeyInterop.VirtualKeyFromKey(key);
+        return KeyNames.IsLetterNumberOrFunctionKey(virtualKey) ? (DictationKeyInput.Recorded, virtualKey) : (DictationKeyInput.Rejected, 0);
     }
 
     private void Save(object sender, RoutedEventArgs e)

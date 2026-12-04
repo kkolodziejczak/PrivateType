@@ -57,6 +57,7 @@ internal sealed class ShortcutHook : IDisposable
     {
         reservation?.Dispose();
         reservation = null;
+        router.Suspended = true;
         if (router.Clear())
             Released?.Invoke();
     }
@@ -81,6 +82,7 @@ internal sealed class ShortcutHook : IDisposable
         // the app without a working shortcut.
         reservation?.Dispose();
         reservation = HotkeyReservation.TryReserve(hotkey);
+        router.Suspended = false;
         return reservation is not null;
     }
 

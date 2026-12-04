@@ -10,7 +10,7 @@ The defaults work for most setups. Usually you only need to pick your **Micropho
 
 ### Microphone
 
-**System default microphone** (default) follows whatever input device Windows has selected when you press the shortcut. Pick a named device instead if Windows tends to switch to a webcam or monitor microphone. A headset or a desk mic close to your mouth gives the cleanest results.
+**System default** (default) follows whatever input device Windows has selected when you press the shortcut. Pick a named device instead if Windows tends to switch to a webcam or monitor microphone. A headset or a desk mic close to your mouth gives the cleanest results.
 
 ### Dictate with
 
@@ -120,7 +120,7 @@ PrivateType never downloads packs on its own. Some examples are in [vocabulary-p
 - Up to **1,000 phrases** stored across your phrases and all packs, whether a pack is enabled or not.
 - Up to **50 packs**.
 - Up to **120 characters** per phrase.
-- A pack file holds up to **1,000 phrases** and **64 KB**.
+- A pack file holds up to **1,000 phrases** and **512 KB**.
 
 The line under Packs shows your total: `N of 1,000 phrases stored.`
 
@@ -157,4 +157,4 @@ In **Teach from last dictation**:
 
 Drag the bubble by its icon to move it; PrivateType remembers where you left it relative to the screen.
 
-Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer; it also remembers when PrivateType last checked for updates and which version you skipped. If one part of the file is damaged, only that section resets to its default on startup. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.
+Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer; it also remembers when PrivateType last checked for updates and which version you skipped. A setting with a value PrivateType doesn't support resets to its default on startup; a file that can't be read at all starts over with default settings. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.

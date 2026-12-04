@@ -115,8 +115,6 @@ public partial class OpenSourceLicensesWindow : Window
             ShellLauncher.Open(path);
     }
 
-    private void Close(object sender, RoutedEventArgs e) => Close();
-
     private void DragWindow(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)

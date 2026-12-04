@@ -259,7 +259,12 @@ internal sealed class DictationApplication : IDisposable
             // Resolved here, so a model folder that can't be used shows as a setup error.
             var modelStorage = ModelStoragePolicy.Resolve(ParakeetModel.Manifest);
             var modelProvisioner = new ModelProvisioner(modelStorage.Directory, ParakeetModel.Manifest, downloader);
-            if (modelProvisioner.IsAvailable())
+            // Checking the model reads all of it, which on a slow drive takes seconds; the tray stays responsive
+            // meanwhile, so Quit may come first.
+            var available = await Task.Run(modelProvisioner.IsAvailable);
+            if (disposed)
+                return;
+            if (available)
                 await ConfigureReadyAsync(modelProvisioner.ModelPath);
             else
                 ShowModelSetup(modelStorage, modelProvisioner);
@@ -508,19 +513,28 @@ internal sealed class DictationApplication : IDisposable
             return;
         }
 
-        if (!hotkey.Resume(DictationHotkey.Dictation(newSettings.DictationKey)))
+        if (hotkey.Resume(DictationHotkey.Dictation(newSettings.DictationKey)))
         {
-            trayIcon.ShowBalloonTip(
-                5000,
-                "PrivateType",
-                "The chosen shortcut is in use by another program. The previous shortcut remains active.",
-                Forms.ToolTipIcon.Warning);
-            RestoreHotkey();
-            return;
+            shortcutUnavailable = false;
         }
-        shortcutUnavailable = false;
+        else
+        {
+            (newSettings, var notice) = WithoutTakenShortcut(settings, newSettings);
+            if (notice is not null)
+                trayIcon.ShowBalloonTip(5000, "PrivateType", notice, Forms.ToolTipIcon.Warning);
+            // Reports the shortcut as unavailable again when the old one is taken too.
+            RestoreHotkey();
+        }
         ApplySavedSettings(store, newSettings);
     }
+
+    internal const string ChosenShortcutTakenNotice = "The chosen shortcut is in use by another program, so the shortcut was not changed. Your other changes were saved.";
+
+    // A shortcut another program holds can't be reserved; every other change is still saved.
+    internal static (PortableSettings Saved, string? Notice) WithoutTakenShortcut(PortableSettings current, PortableSettings chosen) =>
+        chosen.DictationKey == current.DictationKey
+            ? (chosen, null)
+            : (chosen with { DictationKey = current.DictationKey }, ChosenShortcutTakenNotice);
 
     // The saved settings, or null when the user closed Settings without saving.
     private PortableSettings? ShowSettingsUntilClosed(bool openVocabulary)
@@ -562,7 +576,7 @@ internal sealed class DictationApplication : IDisposable
             settings = newSettings;
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
             ApplyHistorySettings();
-            SetStatus(ReadyStatus);
+            SetStatus(RestingStatus(runtime.IsReady, UnloadsAfterEachDictation));
             ShowReadyPanel();
             ScheduleModelUnload();
             RecordDiagnostic(newSettings.StartWithWindows ? "startup.enabled" : "startup.disabled");
@@ -1283,10 +1297,14 @@ internal sealed class DictationApplication : IDisposable
         UnloadModel();
     }
 
+    // What the tray says while no dictation runs.
+    internal static string RestingStatus(bool loaded, bool unloadsAfterEachDictation) =>
+        loaded ? ReadyStatus : unloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded";
+
     private void UnloadModel()
     {
         runtime.Stop();
-        SetStatus(UnloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded");
+        SetStatus(RestingStatus(loaded: false, UnloadsAfterEachDictation));
         RefreshRestingBubble();
         RecordDiagnostic("model.unloaded");
     }
