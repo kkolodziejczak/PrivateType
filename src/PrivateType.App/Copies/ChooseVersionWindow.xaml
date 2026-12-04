@@ -25,7 +25,7 @@
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Image Style="{StaticResource AppMark}" />
             <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="PrivateType" />
-            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="Choose version" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="choose version" />
           </StackPanel>
           <Button x:Name="CloseButton" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18" Style="{StaticResource GhostButton}"
                   Click="KeepOtherCopy" />

@@ -213,13 +213,11 @@ internal static class CaptureProbe
         var loadFailed = Ready(loaded: false);
         loadFailed.ShowError(FailureCard.ModelLoad);
         Draw(loadFailed, output, "bubble", "bubble-load-failed");
-        // A recent dictation handed back from the list: copied instead of pasted, and neither.
+        // A recent dictation handed back from the list and copied instead of pasted. One that is neither shows
+        // bubble-insertion-failed, like a dictation.
         var copied = Ready(loaded: true);
         copied.ShowNotice(succeeded: true, DictationApplication.CopiedTitle, DictationApplication.CopiedText);
         Draw(copied, output, "bubble", "bubble-copied");
-        var pasteFailed = Ready(loaded: true);
-        pasteFailed.ShowNotice(succeeded: false, FailureCard.Insertion.Title, FailureCard.Insertion.Text);
-        Draw(pasteFailed, output, "bubble", "bubble-paste-failed");
         // With Recent dictations off nothing else keeps the text: the notice says so, and only Copy is offered.
         var keptNoHistory = Ready(loaded: true);
         keptNoHistory.ShowNotInserted(TargetEligibility.Changed, ShortDictation, savedToHistory: false);

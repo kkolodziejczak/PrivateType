@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation.Peers;
+using System.Windows.Documents;
 using System.Windows.Automation.Provider;
 using Xunit;
 using PrivateType.App.Licenses;
@@ -42,6 +43,23 @@ public sealed class CreditsTests
     public void States_the_separately_downloaded_model_with_the_terms_the_model_catalog_links()
     {
         Assert.Equal($"{ParakeetModel.LicenseName} (Parakeet)", Credits.Declared.ModelTerms);
+    }
+
+    [Fact]
+    public void Names_each_group_once_and_the_one_separately_downloaded_model()
+    {
+        var text = string.Empty;
+        OpenedLinks.While(() =>
+        {
+            var window = new OpenSourceLicensesWindow(Path.Combine(Path.GetTempPath(), $"privatetype-no-licenses-{Guid.NewGuid():N}"));
+            text = new TextRange(window.Page.ContentStart, window.Page.ContentEnd).Text;
+            window.Close();
+        });
+
+        var groups = Credits.Declared.Components.Select(component => component.Group.ToUpperInvariant()).ToHashSet();
+        var headings = text.Split('\n').Select(line => line.TrimEnd('\r')).Where(groups.Contains);
+        Assert.Equal(["SPEECH", "AUDIO", "RUNTIME", "SPOKEN CUES"], headings);
+        Assert.Contains($"Not part of PrivateType: the NVIDIA speech model. You download it separately, under its own terms: {Credits.Declared.ModelTerms}.", text);
     }
 
     [Fact]

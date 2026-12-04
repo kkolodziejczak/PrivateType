@@ -84,6 +84,9 @@
           <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource ColorNeutral400}" TextWrapping="Wrap" Text="For a long phrase, click its first and last word." />
           <!-- The sentence as a row of word keys; it grows with the sentence and scrolls only when long. -->
           <ScrollViewer Margin="0,14,0,0" MaxHeight="200" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ScrollViewer.Resources>
+              <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+            </ScrollViewer.Resources>
             <ItemsControl x:Name="WordList" AutomationProperties.Name="Words from the last dictation" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -126,6 +129,9 @@
           <StackPanel x:Name="FixesPanel" Margin="0,8,0,0" Visibility="Collapsed">
             <TextBlock Style="{StaticResource GroupLabel}" Margin="0,14,0,4" Text="FIXES TO SAVE" />
             <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+              </ScrollViewer.Resources>
               <ItemsControl x:Name="FixList" AutomationProperties.Name="Fixes to save">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

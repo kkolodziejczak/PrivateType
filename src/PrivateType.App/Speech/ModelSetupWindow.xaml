@@ -77,27 +77,21 @@
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Style="{StaticResource FactLabel}" Text="Languages" />
-            <TextBlock Grid.Column="1" Style="{StaticResource FactValue}" Text="25 European languages" />
-            <TextBlock Grid.Row="1" Style="{StaticResource FactLabel}" Text="Language" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FactValue}" Text="Picks the language for you" />
-            <TextBlock Grid.Row="2" Style="{StaticResource FactLabel}" Text="Your phrases" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource FactValue}" Text="Fixes you save correct the text. It can't be taught to listen for your phrases." />
-            <TextBlock Grid.Row="3" Style="{StaticResource FactLabel}" Text="Download" />
-            <TextBlock x:Name="SizeText" Grid.Row="3" Grid.Column="1" Style="{StaticResource FactValue}" Typography.NumeralAlignment="Tabular" />
-            <TextBlock Grid.Row="4" Style="{StaticResource FactLabel}" Text="From" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource FactValue}" Text="NVIDIA on Hugging Face" />
-            <TextBlock Grid.Row="5" Style="{StaticResource FactLabel}" Text="Kept" />
-            <TextBlock x:Name="StorageNoticeText" Grid.Row="5" Grid.Column="1" Style="{StaticResource FactValue}" />
-            <TextBlock Grid.Row="6" Style="{StaticResource FactLabel}" Text="License" />
+            <TextBlock Grid.Column="1" Style="{StaticResource FactValue}" Text="25 European languages, detected automatically" />
+            <TextBlock Grid.Row="1" Style="{StaticResource FactLabel}" Text="Download" />
+            <TextBlock x:Name="SizeText" Grid.Row="1" Grid.Column="1" Style="{StaticResource FactValue}" Typography.NumeralAlignment="Tabular" />
+            <TextBlock Grid.Row="2" Style="{StaticResource FactLabel}" Text="From" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource FactValue}" Text="NVIDIA on Hugging Face" />
+            <TextBlock Grid.Row="3" Style="{StaticResource FactLabel}" Text="Kept" />
+            <TextBlock x:Name="StorageNoticeText" Grid.Row="3" Grid.Column="1" Style="{StaticResource FactValue}" />
+            <TextBlock Grid.Row="4" Style="{StaticResource FactLabel}" Text="License" />
             <!-- The link is its own keyboard stop; following it leaves the checkbox as it is. -->
-            <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource FactValue}"><Run x:Name="LicenseNameText" /><Run Text="    " /><Hyperlink x:Name="ModelTermsLink"
+            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource FactValue}"><Run x:Name="LicenseNameText" /><Run Text="    " /><Hyperlink x:Name="ModelTermsLink"
                 Foreground="{DynamicResource ColorAccent400}" RequestNavigate="OpenModelTerms" ToolTip="Open the model terms in your default browser"><Run Text="Read the terms" /></Hyperlink></TextBlock>
-            <TextBlock Grid.Row="7" Style="{StaticResource FactLabel}" Text="Model" />
-            <TextBlock x:Name="ModelIdText" Grid.Row="7" Grid.Column="1" Style="{StaticResource FactValue}" FontFamily="{DynamicResource MonoFont}" FontSize="12" Foreground="{DynamicResource ColorNeutral400}" />
+            <TextBlock Grid.Row="5" Style="{StaticResource FactLabel}" Text="Model" />
+            <TextBlock x:Name="ModelIdText" Grid.Row="5" Grid.Column="1" Style="{StaticResource FactValue}" FontFamily="{DynamicResource MonoFont}" FontSize="12" Foreground="{DynamicResource ColorNeutral400}" />
           </Grid>
           <CheckBox x:Name="TermsCheckBox" Margin="0,16,0,0" VerticalContentAlignment="Top" Checked="TermsChanged" Unchecked="TermsChanged"><TextBlock x:Name="TermsText" FontSize="13" TextWrapping="Wrap" /></CheckBox>
           <!-- Why Download waits, under the box it waits for. -->

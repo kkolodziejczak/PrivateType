@@ -8,7 +8,7 @@ namespace PrivateType.App.Copies;
 // Asks which copy to use when another copy is running, or when Windows starts a different copy. True means use this one.
 public partial class ChooseVersionWindow : Window
 {
-    private const string Shared = "Settings and speech models are shared, so nothing needs moving.";
+    private const string Shared = "Settings and the speech model are shared, so nothing needs moving.";
 
     // running: the other copy that runs now, if any. registeredVersion: the copy Windows starts, shown when using this
     // copy would take startup over. quitsCleanly: whether the running copy can be asked to quit rather than ended.

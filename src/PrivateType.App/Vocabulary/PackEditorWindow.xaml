@@ -44,6 +44,9 @@
         <TextBlock Style="{StaticResource GroupLabel}" Margin="0,18,0,8" Text="PHRASES" />
         <!-- Each phrase is a real text field, so it keeps its box; the remove key sits beside it, its face (above its 2 px edge) centred on the field. -->
         <ScrollViewer x:Name="PhraseScroll" MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <ScrollViewer.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+          </ScrollViewer.Resources>
           <StackPanel>
             <ItemsControl x:Name="PhraseList">
               <ItemsControl.ItemTemplate>

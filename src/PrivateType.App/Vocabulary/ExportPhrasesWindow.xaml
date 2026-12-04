@@ -37,6 +37,9 @@
         <TextBlock Style="{StaticResource GroupLabel}" Margin="0,18,0,4" Text="PHRASES" />
         <!-- A flat table: one hairline row per phrase, the phrase in mono beside its tick. -->
         <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <ScrollViewer.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+          </ScrollViewer.Resources>
           <ItemsControl x:Name="PhraseList">
             <ItemsControl.ItemTemplate>
               <DataTemplate>

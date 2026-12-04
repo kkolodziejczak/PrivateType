@@ -22,12 +22,15 @@ public partial class UpdateAvailableWindow : Window
     {
         InitializeComponent();
         TitleBlock.Text = $"PrivateType {release.Number} is available";
-        // Three parts, like the release beside it: 2.0.0 next to 2.1.0.
-        RunningVersionText.Text = running is null ? ApplicationVersion.Label(null) : $"PrivateType {running.ToString(running.Build >= 0 ? 3 : 2)}";
-        ReleasedText.Text = release.Published.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
+        RunningVersionText.Text = ApplicationVersion.Label(running);
+        ReleasedText.Text = ReleasedDate(release.Published);
         foreach (var block in ReleaseNotes.Parse(release.Notes))
             NotesPanel.Children.Add(NotesBlockView(block));
     }
+
+    // In English like the rest of the window, on the person's own calendar day.
+    internal static string ReleasedDate(DateTimeOffset published) =>
+        published.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 
     internal UpdateChoice Choice { get; private set; } = UpdateChoice.Later;
 

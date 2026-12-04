@@ -113,13 +113,13 @@ public sealed class CopySwitchTests
     public void Says_what_using_this_copy_does()
     {
         Assert.Equal(
-            "Settings and speech models are shared, so nothing needs moving. Using 1.6.1 closes 1.5.3 and starts 1.6.1 with Windows.",
+            "Settings and the speech model are shared, so nothing needs moving. Using 1.6.1 closes 1.5.3 and starts 1.6.1 with Windows.",
             ChooseVersionWindow.ExplanationText(new Version(1, 5, 3), runs: true, claimsStartup: true, new Version(1, 6, 1)));
         Assert.Equal(
-            "Settings and speech models are shared, so nothing needs moving. Using 1.6.1 closes 1.5.3.",
+            "Settings and the speech model are shared, so nothing needs moving. Using 1.6.1 closes 1.5.3.",
             ChooseVersionWindow.ExplanationText(new Version(1, 5, 3), runs: true, claimsStartup: false, new Version(1, 6, 1)));
         Assert.Equal(
-            "Settings and speech models are shared, so nothing needs moving. You can run either version; this chooses the one that starts with Windows.",
+            "Settings and the speech model are shared, so nothing needs moving. You can run either version; this chooses the one that starts with Windows.",
             ChooseVersionWindow.ExplanationText(new Version(1, 5, 3), runs: false, claimsStartup: true, new Version(1, 6, 1)));
         Assert.Equal(
             "1.5.3 is closed at once. A dictation in progress is lost.",

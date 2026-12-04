@@ -24,7 +24,7 @@ public sealed class SettingsWindowTests
     public void Kept_dictations_offer_the_picker_shortcut()
     {
         var (text, enabled, labelOpacity, boxOpacity) = OnWindow(PortableSettings.Default, window =>
-            (window.HistoryHint.Text, window.HistoryShortcutBox.IsEnabled, window.HistoryShortcutLabel.Opacity, window.HistoryShortcutBox.Opacity));
+            (window.HistoryHint.Text, window.HistoryShortcutBox.IsEnabled, window.HistoryShortcutLabel.Opacity, ShownOpacity(window.HistoryShortcutBox)));
 
         Assert.Equal($"Press {HistoryLabel} to pick a recent dictation and paste it into the active window. Kept in memory only, never saved to disk.", text);
         Assert.True(enabled);
@@ -38,7 +38,7 @@ public sealed class SettingsWindowTests
         var (text, enabled, labelOpacity, boxOpacity) = OnWindow(PortableSettings.Default, window =>
         {
             window.HistoryRetentionBox.SelectedValue = DictationHistoryRetentions.Off;
-            return (window.HistoryHint.Text, window.HistoryShortcutBox.IsEnabled, window.HistoryShortcutLabel.Opacity, window.HistoryShortcutBox.Opacity);
+            return (window.HistoryHint.Text, window.HistoryShortcutBox.IsEnabled, window.HistoryShortcutLabel.Opacity, ShownOpacity(window.HistoryShortcutBox));
         });
 
         Assert.Equal($"No dictations are kept, and {HistoryLabel} is left to Windows and other apps.", text);
@@ -201,6 +201,13 @@ public sealed class SettingsWindowTests
 
         Assert.True(result);
         Assert.Equal(unreadable, saved?.CustomReadySoundPath);
+    }
+
+    // How dim the keycaps look: the box's own opacity times its frame's, which the template dims when disabled.
+    private static double ShownOpacity(System.Windows.Controls.Control box)
+    {
+        box.ApplyTemplate();
+        return box.Opacity * ((UIElement)box.Template.FindName("Frame", box)).Opacity;
     }
 
     private static T OnWindow<T>(PortableSettings settings, Func<SettingsWindow, T> act)

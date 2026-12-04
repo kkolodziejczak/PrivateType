@@ -279,11 +279,9 @@ internal partial class Program
     private static void VerifySettingsVersion(Window window)
     {
         var file = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(SettingsWindow).Assembly.Location);
+        // Written as in release tags: major.minor.patch, plus the fourth part only when it is set.
         int[] parts = [file.FileMajorPart, file.FileMinorPart, file.FileBuildPart, file.FilePrivatePart];
-        var shown = parts.Length;
-        while (shown > 2 && parts[shown - 1] == 0)
-            shown--;
-        var expectedNumber = string.Join('.', parts.Take(shown));
+        var expectedNumber = string.Join('.', parts.Take(file.FilePrivatePart > 0 ? 4 : 3));
         var header = (System.Windows.Controls.TextBlock)window.FindName("SettingsHeaderText");
         if (!header.IsVisible || !string.Equals(header.Text, expectedNumber, StringComparison.Ordinal))
             throw new InvalidOperationException($"Settings header showed '{header.Text}' (visible {header.IsVisible}); the running file is version {file.FileVersion}, so expected '{expectedNumber}'.");

@@ -941,22 +941,24 @@ internal sealed class DictationApplication : IDisposable
 
             ClipboardPasteInjector.Copy(text, settings.IncludeInClipboardHistory);
             RecordDiagnostic("history.copied");
-            ShowTransientNotice(CopiedTitle, CopiedText);
+            ShowCopiedNotice();
         }
         catch (Exception exception)
         {
             RecordDiagnostic("history.paste.failed", exception);
-            ShowTransientNotice(FailureCard.Insertion.Title, FailureCard.Insertion.Text);
+            // The same card as a dictation that could not be pasted, with its key to Diagnostics; never over a new dictation.
+            if (!shortcutHeld)
+                ShowFailure(FailureCard.Insertion);
         }
     }
 
-    private void ShowTransientNotice(string title, string message)
+    private void ShowCopiedNotice()
     {
         // Never cover a dictation that started meanwhile.
         if (shortcutHeld)
             return;
 
-        bubble.ShowNotice(succeeded: title == CopiedTitle, title, message);
+        bubble.ShowNotice(succeeded: true, CopiedTitle, CopiedText);
         _ = ReturnToReadyWhenCurrentAsync(ShowNoticeVersion(), CancellationHoldTime);
     }
 

@@ -24,7 +24,7 @@
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Image Style="{StaticResource AppMark}" />
             <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="PrivateType" />
-            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="Update available" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="update available" />
           </StackPanel>
           <Button x:Name="CloseButton" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18"
                   Style="{StaticResource GhostButton}" Click="Later" AutomationProperties.Name="Close" />
@@ -36,13 +36,13 @@
           <Border Style="{StaticResource TableRow}">
             <Grid>
               <TextBlock Style="{StaticResource RowLabel}" Text="You have" />
-              <TextBlock x:Name="RunningVersionText" Style="{StaticResource RowValue}" Margin="0,3.2,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="12" HorizontalAlignment="Right" />
+              <TextBlock x:Name="RunningVersionText" Style="{StaticResource RowValue}" HorizontalAlignment="Right" />
             </Grid>
           </Border>
           <Border Style="{StaticResource TableRow}" BorderThickness="0,1,0,1">
             <Grid>
               <TextBlock Style="{StaticResource RowLabel}" Text="Released" />
-              <TextBlock x:Name="ReleasedText" Style="{StaticResource RowValue}" Margin="0,3.2,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="12" HorizontalAlignment="Right" />
+              <TextBlock x:Name="ReleasedText" Style="{StaticResource RowValue}" HorizontalAlignment="Right" />
             </Grid>
           </Border>
         </StackPanel>

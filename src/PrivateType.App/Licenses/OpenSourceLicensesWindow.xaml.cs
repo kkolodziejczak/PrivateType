@@ -41,15 +41,25 @@ public partial class OpenSourceLicensesWindow : Window
         Page.Blocks.Add(Note("PrivateType is MIT-licensed. Each part below keeps its own license.", top: 6));
         if (!hasFolder)
             Page.Blocks.Add(MissingTextsNotice());
+        // Credits.json lists a group's parts together, so each group is headed once.
+        string? group = null;
         foreach (var component in credits.Components)
         {
-            Page.Blocks.Add(new Paragraph(new Run(component.Group.ToUpperInvariant()))
+            if (component.Group != group)
             {
-                Margin = new Thickness(0, 22, 0, 6), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed("ColorNeutral400")
-            });
+                group = component.Group;
+                Page.Blocks.Add(new Paragraph(new Run(group.ToUpperInvariant()))
+                {
+                    Margin = new Thickness(0, 22, 0, 6), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed("ColorNeutral400")
+                });
+            }
+            else
+            {
+                Page.Blocks.Add(Space(14));
+            }
             Page.Blocks.Add(Entry(component));
         }
-        Page.Blocks.Add(Note($"Not part of PrivateType: the NVIDIA speech models. You download them separately, under their own terms: {credits.ModelTerms}.", top: 22));
+        Page.Blocks.Add(Note($"Not part of PrivateType: the NVIDIA speech model. You download it separately, under its own terms: {credits.ModelTerms}.", top: 22));
         Page.Blocks.Add(Space(20));
     }
 

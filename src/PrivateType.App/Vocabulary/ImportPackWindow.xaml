@@ -78,7 +78,11 @@
 
         <TextBlock x:Name="CountText" Style="{StaticResource GroupLabel}" Margin="0,18,0,4" />
         <ListBox x:Name="PhraseList" MaxHeight="232" ItemContainerStyle="{StaticResource PhraseRow}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Phrases in this pack" />
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Phrases in this pack">
+          <ListBox.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
+          </ListBox.Resources>
+        </ListBox>
         <Border BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
           <TextBlock Foreground="{DynamicResource ColorNeutral400}" FontSize="12" TextWrapping="Wrap"
                      Text="This copies the phrases locally. It does not link to or update from the file." />

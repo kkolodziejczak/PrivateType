@@ -354,10 +354,9 @@ public partial class SettingsWindow : Window
             return;
 
         var kept = HistoryRetentionBox.SelectedValue as string != DictationHistoryRetentions.Off;
-        var opacity = kept ? 1 : 0.45;
+        // The keycaps' own template dims them when disabled; the label matches it.
         HistoryShortcutBox.IsEnabled = kept;
-        HistoryShortcutLabel.Opacity = opacity;
-        HistoryShortcutBox.Opacity = opacity;
+        HistoryShortcutLabel.Opacity = kept ? 1 : 0.45;
         HistoryHint.Text = HistoryHintText(kept, historyShortcut);
     }
 
