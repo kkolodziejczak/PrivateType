@@ -808,7 +808,8 @@ internal sealed class DictationApplication : IDisposable
             new DefaultMicrophoneCapture(settings.MicrophoneId),
             // The final pass queues behind a preview the engine is still running.
             new HeldAudioRecognizer(TranscribeWhenLoaded(load), PreviewInterval,
-                (eventName, details) => RecordDiagnostic(eventName, details: details)),
+                (eventName, details) => RecordDiagnostic(eventName, details: details),
+                runsOnProcessor: () => runtime.IsReady && !runtime.IsUsingGpu),
             new ForegroundTargetGuard(new Win32ForegroundTarget()),
             CreateInjector(),
             finalizationTimeout: FinalizationTimeout,

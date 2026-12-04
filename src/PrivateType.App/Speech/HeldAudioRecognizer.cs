@@ -11,25 +11,30 @@ namespace PrivateType.App.Speech;
 // transcribe is the in-process engine; it takes 16 kHz mono float samples and queues a pass behind
 // one still running, so the final pass waits for a preview rather than racing it.
 // waitForPreview waits out one preview interval; it is Task.Delay unless a test ticks the previews itself.
+// runsOnProcessor says, at each preview, whether the loaded model runs on the processor.
 internal sealed class HeldAudioRecognizer(
     Func<float[], CancellationToken, Task<string>> transcribe,
     TimeSpan? previewInterval = null,
     Action<string, (string Name, object? Value)[]>? record = null,
-    Func<TimeSpan, CancellationToken, Task>? waitForPreview = null) : ISpeechRecognizer
+    Func<TimeSpan, CancellationToken, Task>? waitForPreview = null,
+    Func<bool>? runsOnProcessor = null) : ISpeechRecognizer
 {
     private const int SampleRate = 16000;
     private const int BytesPerSecond = SampleRate * 2;
     // Preview only once there is at least half a second of new speech to add.
     private const long MinimumNewPreviewBytes = SampleRate;
     // The bubble shows only its last few lines, so a preview covers only the latest speech and
-    // costs the same however long the dictation runs.
-    internal const long PreviewWindowBytes = 20L * BytesPerSecond;
+    // costs the same however long the dictation runs. On the processor a 20-second pass outlasts the
+    // gap between previews and keeps a core busy, so there it covers less, still a few lines.
+    private const long GraphicsCardPreviewBytes = 20L * BytesPerSecond;
+    private const long ProcessorPreviewBytes = 8L * BytesPerSecond;
     private readonly object gate = new();
     // Chunks rather than a growing stream, so no unreachable copy of the audio is left behind.
     private readonly List<byte[]> chunks = [];
     private readonly Channel<TranscriptUpdate> updates = Channel.CreateUnbounded<TranscriptUpdate>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource previewStop = new();
     private readonly Func<TimeSpan, CancellationToken, Task> waitForPreview = waitForPreview ?? ((interval, token) => Task.Delay(interval, token));
+    private readonly Func<bool> runsOnProcessor = runsOnProcessor ?? (() => false);
     private Task previewLoop = Task.CompletedTask;
     private long pcmBytes;
 
@@ -101,7 +106,7 @@ internal sealed class HeldAudioRecognizer(
                     continue;
 
                 // Release stops waiting for the preview; the engine finishes it before the final pass.
-                var text = await PreviewTranscriptAsync(PreviewStart(bytes)).WaitAsync(cancellationToken);
+                var text = await PreviewTranscriptAsync(PreviewStart(bytes, runsOnProcessor())).WaitAsync(cancellationToken);
                 if (text is null)
                     continue;
 
@@ -116,7 +121,8 @@ internal sealed class HeldAudioRecognizer(
         }
     }
 
-    internal static long PreviewStart(long bufferedBytes) => Math.Max(0, bufferedBytes - PreviewWindowBytes);
+    private static long PreviewStart(long bufferedBytes, bool onProcessor) =>
+        Math.Max(0, bufferedBytes - (onProcessor ? ProcessorPreviewBytes : GraphicsCardPreviewBytes));
 
     private async Task<string?> PreviewTranscriptAsync(long startByte)
     {

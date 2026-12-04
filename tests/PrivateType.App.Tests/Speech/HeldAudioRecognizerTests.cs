@@ -36,6 +36,29 @@ public sealed class HeldAudioRecognizerTests
         Assert.Equal(preview, final[(2 * SamplesPerSecond)..]);
     }
 
+    // On the processor a preview covers less speech, so it ends before the next one is due; the final pass still covers all of it.
+    [Fact]
+    public async Task On_the_processor_previews_only_the_latest_eight_seconds_and_commits_the_whole_hold()
+    {
+        var engine = new FakeEngine();
+        var ticks = new PreviewTicks();
+        await using var recognizer = new HeldAudioRecognizer(engine.TranscribeAsync, PreviewInterval, waitForPreview: ticks.WaitAsync,
+            runsOnProcessor: () => true);
+        await recognizer.StartAsync(CancellationToken.None);
+        var updates = CollectAsync(recognizer);
+
+        await recognizer.PushPcmAsync(Constant(8_192, 2 * SamplesPerSecond), CancellationToken.None);
+        await recognizer.PushPcmAsync(Constant(-16_384, 8 * SamplesPerSecond), CancellationToken.None);
+        await ticks.TickAsync();
+        await recognizer.CompleteAsync(CancellationToken.None);
+
+        Assert.Equal([false, true], (await updates).Select(update => update.IsFinal));
+        var preview = engine.Received[0];
+        Assert.Equal(8 * SamplesPerSecond, preview.Length);
+        Assert.All(preview, sample => Assert.Equal(-0.5f, sample));
+        Assert.Equal(10 * SamplesPerSecond, engine.Received[1].Length);
+    }
+
     [Fact]
     public async Task Transcribes_the_whole_hold_once_on_completion_as_16_kHz_float_samples()
     {
