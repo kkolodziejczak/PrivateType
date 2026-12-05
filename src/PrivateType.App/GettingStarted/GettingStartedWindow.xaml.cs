@@ -32,6 +32,7 @@ public partial class GettingStartedWindow : Window
     private IAudioCapture? microphoneCheck;
     // Each check started counts up, so a check that finishes opening after a newer one began is closed again.
     private int microphoneCheckNumber;
+    private bool closed;
 
     internal GettingStartedWindow(
         PortableSettings settings,
@@ -49,7 +50,6 @@ public partial class GettingStartedWindow : Window
         MicrophoneBox.ItemsSource = microphones;
         MicrophoneBox.SelectedValue = microphones.Any(microphone => microphone.Id == settings.MicrophoneId) ? settings.MicrophoneId : "default";
         ShowBubbleBox.ItemsSource = ChoiceOption.BubbleVisibilities;
-        ShowBubbleBox.SelectedValue = settings.ShowBubble;
         history.Changed += HistoryChanged;
         ShowSettings();
         ready = true;
@@ -61,6 +61,8 @@ public partial class GettingStartedWindow : Window
         };
         Closed += (_, _) =>
         {
+            closed = true;
+            microphoneCheckNumber++;
             history.Changed -= HistoryChanged;
             StopRecordingHistoryShortcut();
             _ = StopMicrophoneCheckAsync();
@@ -104,14 +106,23 @@ public partial class GettingStartedWindow : Window
     private void FollowMicrophoneCheck()
     {
         if (page == 0)
+        {
             StartMicrophoneCheck();
-        else
-            _ = StopMicrophoneCheckAsync();
+            return;
+        }
+
+        // Also cancels a check still waiting for the previous microphone to close.
+        microphoneCheckNumber++;
+        _ = StopMicrophoneCheckAsync();
     }
 
     // Applies one change, keeps what was actually saved, and says why when a choice was refused.
     private void Change(Func<PortableSettings, PortableSettings> change)
     {
+        // A shortcut recorded just before the window closed arrives after it; the walkthrough is over by then.
+        if (closed)
+            return;
+
         var (saved, notice) = apply(change);
         current = saved;
         ShowSettings();
@@ -119,8 +130,12 @@ public partial class GettingStartedWindow : Window
         NoticeText.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    // Shows what is saved, so a refused save puts the pickers back too and the microphone check uses what they show.
     private void ShowSettings()
     {
+        if (MicrophoneBox.Items.Cast<MicrophoneOption>().Any(microphone => microphone.Id == current.MicrophoneId))
+            MicrophoneBox.SelectedValue = current.MicrophoneId;
+        ShowBubbleBox.SelectedValue = current.ShowBubble;
         var dictation = DictationHotkey.Dictation(current.DictationKey).Label;
         DictationKeyBox.Text = dictation;
         PracticeHint.Text = current.ShortcutMode == DictationShortcutModes.Toggle
@@ -229,6 +244,10 @@ public partial class GettingStartedWindow : Window
     {
         var number = ++microphoneCheckNumber;
         await StopMicrophoneCheckAsync();
+        // A newer check began, or the window closed, while the old microphone was closing: open nothing.
+        if (number != microphoneCheckNumber || closed)
+            return;
+
         MicrophoneMeter.Reset();
         var capture = openMicrophone(current.MicrophoneId);
         capture.PcmAvailable += pcm =>
@@ -245,12 +264,12 @@ public partial class GettingStartedWindow : Window
         }
         catch (Exception)
         {
-            await capture.DisposeAsync();
+            await CloseCaptureAsync(capture);
             MicrophoneCheckText.Text = MicrophoneUnavailable;
             return;
         }
 
-        if (number != microphoneCheckNumber || !IsVisible)
+        if (number != microphoneCheckNumber || closed)
         {
             await CloseCaptureAsync(capture);
             return;

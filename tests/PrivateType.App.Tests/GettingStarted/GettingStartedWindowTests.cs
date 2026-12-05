@@ -139,6 +139,36 @@ public sealed class GettingStartedWindowTests
         Assert.All(frame, sample => Assert.Equal(0, sample));
     }
 
+    // Choosing another microphone restarts the check; leaving the page before the old one has closed opens nothing.
+    [Fact]
+    public void Leaving_the_page_while_the_old_microphone_closes_opens_no_new_one()
+    {
+        var fixture = new Fixture { SlowToClose = true };
+        OnShownWindow(fixture, window =>
+        {
+            window.MicrophoneBox.SelectedValue = "usb";
+            Click(window.NextButton);
+            fixture.Microphones[0].FinishClosing();
+            Flush(window);
+        });
+
+        Assert.Single(fixture.Microphones);
+    }
+
+    // A choice that couldn't be saved is shown as it is, so the check and dictation use what the picker shows.
+    [Fact]
+    public void A_microphone_choice_that_was_not_saved_puts_the_picker_back()
+    {
+        var fixture = new Fixture { Refuse = "Settings were not saved." };
+        var shown = OnShownWindow(fixture, window =>
+        {
+            window.MicrophoneBox.SelectedValue = "usb";
+            return window.MicrophoneBox.SelectedValue;
+        });
+
+        Assert.Equal("default", shown);
+    }
+
     [Fact]
     public void The_second_page_shows_the_dictation_the_picker_would_hand_back()
     {
@@ -199,6 +229,8 @@ public sealed class GettingStartedWindowTests
         public List<PortableSettings> Applied { get; } = [];
         public List<FakeMicrophone> Microphones { get; } = [];
         public string? Refuse { get; init; }
+        // Microphones that finish closing only when the test says so.
+        public bool SlowToClose { get; init; }
 
         // Each change is made to what the app holds now, which may differ from what the walkthrough opened with.
         public (PortableSettings Saved, string? Notice) Apply(Func<PortableSettings, PortableSettings> change)
@@ -214,15 +246,19 @@ public sealed class GettingStartedWindowTests
 
         public IAudioCapture Open(string id)
         {
-            var microphone = new FakeMicrophone(id);
+            var microphone = new FakeMicrophone(id, SlowToClose);
             Microphones.Add(microphone);
             return microphone;
         }
     }
 
-    private sealed class FakeMicrophone(string id) : IAudioCapture
+    private sealed class FakeMicrophone(string id, bool slowToClose = false) : IAudioCapture
     {
+        private readonly TaskCompletionSource closing = new();
+
         public string Id => id;
+
+        public void FinishClosing() => closing.TrySetResult();
         public bool Started { get; private set; }
         public bool Closed { get; private set; }
 
@@ -238,7 +274,7 @@ public sealed class GettingStartedWindowTests
             return Task.CompletedTask;
         }
 
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => slowToClose ? closing.Task : Task.CompletedTask;
 
         public ValueTask DisposeAsync()
         {

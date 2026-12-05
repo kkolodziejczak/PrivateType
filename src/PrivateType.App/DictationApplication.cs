@@ -179,6 +179,7 @@ internal sealed class DictationApplication : IDisposable
         DisposeStep(historyPruneTimer.Stop);
         DisposeStep(history.Clear);
         DisposeStep(() => openHistoryWindow?.Close());
+        DisposeStep(CloseGettingStarted);
         DisposeStep(modelIdleTimer.Stop);
         DisposeStep(heldKeyWatchdog.Stop);
         DisposeStep(updates.Dispose);
@@ -524,11 +525,14 @@ internal sealed class DictationApplication : IDisposable
         RecordDiagnostic("gettingstarted.opened");
     }
 
-    // Skipped, closed or finished, it isn't shown by itself again.
+    // Quitting closes its microphone check too. Unfinished then, it shows again next time.
+    private void CloseGettingStarted() => openGettingStartedWindow?.Close();
+
+    // Skipped, closed or finished, it isn't shown by itself again; cut short by quitting, it is.
     private void GettingStartedClosed()
     {
         openGettingStartedWindow = null;
-        if (!settings.SeenGettingStarted && settingsStore is { } store)
+        if (!disposed && !settings.SeenGettingStarted && settingsStore is { } store)
             ApplySavedSettings(store, settings with { SeenGettingStarted = true });
         RecordDiagnostic("gettingstarted.closed");
     }
@@ -630,9 +634,10 @@ internal sealed class DictationApplication : IDisposable
             (window, result) = ShowSettingsWindow(PrepareImportReview(imported), openVocabulary: false, ImportNotice(window.ImportedFrom!, window.ImportWarning));
         }
 
-        // The update check may have run while Settings was open; Settings never changes what it recorded.
+        // The update check may have run while Settings was open; Settings never changes what it recorded, nor, after
+        // importing another copy's settings, whether the walkthrough was already seen here.
         return result == true && window.SavedSettings is { } saved
-            ? saved with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate }
+            ? saved with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate, SeenGettingStarted = settings.SeenGettingStarted }
             : null;
     }
 
@@ -660,7 +665,10 @@ internal sealed class DictationApplication : IDisposable
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
             ApplyHistorySettings();
             SetStatus(RestingStatus(runtime.IsReady, UnloadsAfterEachDictation));
-            ShowReadyPanel();
+            // The walkthrough saves while a practice dictation may still be on screen; that dictation's own return
+            // to rest shows the new settings.
+            if (bubbleOwner.IsResting)
+                ShowReadyPanel();
             ScheduleModelUnload();
             RecordDiagnostic(newSettings.StartWithWindows ? "startup.enabled" : "startup.disabled");
         }

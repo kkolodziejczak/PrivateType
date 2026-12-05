@@ -81,10 +81,16 @@
                   <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <!-- The message wraps beside the meter: "can't be opened" is long, and says what to do. -->
+                <Grid Grid.Column="1">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
                   <bubble:VoiceMeter x:Name="MicrophoneMeter" VerticalAlignment="Center" AutomationProperties.Name="Microphone level" />
-                  <TextBlock x:Name="MicrophoneCheckText" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorNeutral400}" />
-                </StackPanel>
+                  <TextBlock x:Name="MicrophoneCheckText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"
+                             Foreground="{DynamicResource ColorNeutral400}" />
+                </Grid>
               </Grid>
             </StackPanel>
           </Border>

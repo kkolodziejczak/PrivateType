@@ -106,9 +106,18 @@ public partial class DictationBubble : Window
             WindowState = WindowState.Normal;
         RaiseAboveOtherWindows();
         if (IsOffEveryScreen())
-            ApplyPosition(settings);
+            PlaceOnScreenAgain(settings);
         else
             ClampToWorkArea(CurrentWorkArea());
+    }
+
+    // Hidden at rest, a card that lost its screen goes to the bottom centre, not to the round bubble's saved place.
+    private void PlaceOnScreenAgain(PortableSettings settings)
+    {
+        if (hiddenAtRest)
+            PlaceAtBottomCentre(WorkAreaFor(DictationScreen()));
+        else
+            ApplyPosition(settings);
     }
 
     public event Action<string, double, double>? PositionChanged;
@@ -139,8 +148,10 @@ public partial class DictationBubble : Window
         {
             LeaveState(active: false);
             Hide();
-            // At rest size, so switching back to Always puts the round bubble exactly where it was saved.
+            // The round bubble's size and layout, so switching back to Always puts it exactly where it was saved.
             Width = ReadyWidth;
+            RestLayer.Visibility = Visibility.Visible;
+            Card.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -175,8 +186,9 @@ public partial class DictationBubble : Window
         RaiseAboveOtherWindows();
     }
 
+    // Width is always set; ActualWidth can still be the last card's while the window was hidden.
     private void PlaceAtBottomCentre(DisplayWorkArea workArea) =>
-        (Left, Top) = BottomCentre(workArea, ActualWidth > 0 ? ActualWidth : Width, ActualHeight);
+        (Left, Top) = BottomCentre(workArea, Width, ActualHeight);
 
     internal static (double Left, double Top) BottomCentre(DisplayWorkArea workArea, double width, double height) =>
         (workArea.Left + (workArea.Width - width) / 2, workArea.Bottom - BottomGap - height);

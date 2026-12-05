@@ -49,6 +49,21 @@ internal static class BubbleStateProbe
             bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
             Flush(bubble);
             Require(!bubble.IsVisible, "Shown only while dictating, the bubble stayed on screen after returning to rest.");
+
+            // A second dictation is placed from the bubble's own size, not the last card's left over while hidden.
+            bubble.ShowRecording();
+            Flush(bubble);
+            Require(Math.Abs(bubble.Left + bubble.ActualWidth / 2 - (area.Left + area.Width / 2)) < 1,
+                $"The second dictation's bubble is centred at {bubble.Left + bubble.ActualWidth / 2}, not {area.Left + area.Width / 2}.");
+            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            Flush(bubble);
+
+            // Back to Always, the round bubble sits where it rests by default: its own height, 32 above the taskbar.
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
+            Flush(bubble);
+            Require(bubble.IsVisible && bubble.ActualHeight < 100, $"Back to Always, the bubble is {bubble.ActualHeight} tall, not the round bubble.");
+            Require(Math.Abs(bubble.Top + bubble.ActualHeight - (area.Bottom - 32)) < 1,
+                $"Back to Always, the round bubble's bottom is {bubble.Top + bubble.ActualHeight}, not 32 above the taskbar at {area.Bottom}.");
         }
         finally
         {
