@@ -164,8 +164,8 @@ public sealed class SettingsRepairTests : IDisposable
 
     [Theory]
     [InlineData("""{ "MicrophoneId": " " }""", """{ "MicrophoneId": "default" }""", "microphone")]
-    [InlineData("""{ "DictationKey": 47 }""", """{ "DictationKey": 82 }""", "dictation shortcut")]
-    [InlineData("""{ "DictationKey": 255 }""", """{ "DictationKey": 82 }""", "dictation shortcut")]
+    [InlineData("""{ "DictationKey": 47 }""", """{ "DictationKey": 69 }""", "dictation shortcut")]
+    [InlineData("""{ "DictationKey": 255 }""", """{ "DictationKey": 69 }""", "dictation shortcut")]
     [InlineData("""{ "PanelLeftFraction": -0.001 }""", """{ "PanelLeftFraction": null, "PanelTopFraction": null, "PanelDisplayDeviceName": null }""", "bubble position")]
     [InlineData("""{ "PanelLeftFraction": 1.001 }""", """{ "PanelLeftFraction": null, "PanelTopFraction": null, "PanelDisplayDeviceName": null }""", "bubble position")]
     [InlineData("""{ "PanelTopFraction": -0.001 }""", """{ "PanelLeftFraction": null, "PanelTopFraction": null, "PanelDisplayDeviceName": null }""", "bubble position")]

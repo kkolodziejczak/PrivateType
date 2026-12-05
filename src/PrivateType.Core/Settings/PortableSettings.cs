@@ -59,8 +59,8 @@ public sealed record PortableSettings(
 
 public static class DictationKeys
 {
-    // R, so dictation starts with Ctrl+Shift+R.
-    public const int Default = 0x52;
+    // E, so dictation starts with Ctrl+Shift+E. A saved shortcut is kept; this applies to new settings.
+    public const int Default = 0x45;
 
     public static bool IsSupported(int virtualKey) => virtualKey is >= 0x30 and <= 0xFE;
 }

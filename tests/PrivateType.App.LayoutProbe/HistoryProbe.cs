@@ -316,9 +316,9 @@ internal static class HistoryProbe
     {
         var shortcutBox = Find<TextBox>(window, "HistoryShortcutBox");
         var validation = Find<TextBlock>(window, "ValidationText");
-        window.RecordHistoryShortcut(new KeyChord(Control: true, Shift: true, Alt: false, Windows: false, 0x52));
+        window.RecordHistoryShortcut(new KeyChord(Control: true, Shift: true, Alt: false, Windows: false, 0x45));
         Flush(window);
-        Require(validation.Text == "Ctrl+Shift+R is already the dictation shortcut.", "A shortcut that clashes with dictation is refused with a reason.");
+        Require(validation.Text == "Ctrl+Shift+E is already the dictation shortcut.", "A shortcut that clashes with dictation is refused with a reason.");
         Require(shortcutBox.Text == "Win+Shift+V", "After a refused shortcut the old one stays.");
         Capture(window, outputDirectory, "settings-history-shortcut-refused.png");
         window.RecordHistoryShortcut(new KeyChord(Control: false, Shift: true, Alt: true, Windows: false, 0x48));

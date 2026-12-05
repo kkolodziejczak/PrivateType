@@ -84,9 +84,9 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Fact]
-    public void New_settings_use_ctrl_shift_r_and_unload_the_model_after_each_dictation()
+    public void New_settings_use_ctrl_shift_e_and_unload_the_model_after_each_dictation()
     {
-        Assert.Equal(0x52, PortableSettings.Default.DictationKey);
+        Assert.Equal(0x45, PortableSettings.Default.DictationKey);
         Assert.Equal(ModelIdleTimeouts.EachDictation, PortableSettings.Default.ModelIdleTimeoutMinutes);
     }
 

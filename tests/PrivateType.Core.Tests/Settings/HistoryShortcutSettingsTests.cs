@@ -5,7 +5,7 @@ namespace PrivateType.Core.Tests.Settings;
 
 public sealed class HistoryShortcutSettingsTests : IDisposable
 {
-    private const int KeyH = 0x48, KeyR = 0x52, KeyV = 0x56, KeyF9 = 0x78;
+    private const int KeyE = 0x45, KeyH = 0x48, KeyV = 0x56, KeyF9 = 0x78;
     private readonly string directory = Path.Combine(Path.GetTempPath(), $"history-shortcut-tests-{Guid.NewGuid():N}");
 
     [Fact]
@@ -95,15 +95,15 @@ public sealed class HistoryShortcutSettingsTests : IDisposable
     [Fact]
     public void Refuses_the_exact_combination_of_the_dictation_shortcut()
     {
-        var error = HistoryShortcutRules.Validate(new KeyChord(true, true, false, false, KeyR), DictationKeys.Default);
+        var error = HistoryShortcutRules.Validate(new KeyChord(true, true, false, false, KeyE), DictationKeys.Default);
 
-        Assert.Equal("Ctrl+Shift+R is already the dictation shortcut.", error);
+        Assert.Equal("Ctrl+Shift+E is already the dictation shortcut.", error);
     }
 
     [Fact]
     public void Allows_the_dictation_key_with_extra_modifiers_because_only_exact_matches_open_the_list()
     {
-        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(true, true, false, true, KeyR), DictationKeys.Default));
+        Assert.Null(HistoryShortcutRules.Validate(new KeyChord(true, true, false, true, KeyE), DictationKeys.Default));
     }
 
     [Fact]

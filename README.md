@@ -32,10 +32,10 @@ Releases after 1.5.3 sign `PrivateType.exe` as **Open Source Developer Krzysztof
 
 | Shortcut | What it does |
 | --- | --- |
-| `Ctrl+Shift+R` | Dictate in any of 25 European languages |
+| `Ctrl+Shift+E` | Dictate in any of 25 European languages |
 | `Win+Shift+V` | Paste a recent dictation, including one that wasn't inserted |
 
-Hold `Ctrl+Shift+R`, wait for the short ping, speak, and let go. While you hold the keys, the bubble updates a preview about once a second; the text that goes into your window comes from one pass over the full recording after you release.
+Hold `Ctrl+Shift+E`, wait for the short ping, speak, and let go. While you hold the keys, the bubble updates a preview about once a second; the text that goes into your window comes from one pass over the full recording after you release.
 
 In **Settings → General**, you can change the shortcut, switch to **Press to start and stop** if holding keys gets tiring, or switch to **Typing characters** for apps like Vim and PuTTY where `Ctrl+V` doesn't paste. When pasting, PrivateType puts your clipboard back afterwards.
 

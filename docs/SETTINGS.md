@@ -2,7 +2,7 @@
 
 Open **Settings** from the tray icon or the bubble menu. There are two tabs: [General](#general) and [Vocabulary](#vocabulary). Nothing takes effect until you choose **Save changes**; **Cancel** drops any edits you made since opening the window.
 
-The defaults work for most setups. Usually you only need to pick your **Microphone** if Windows switches devices on you, change **Dictate with** if `Ctrl+Shift+R` clashes with another app, and add words the model keeps getting wrong under **Vocabulary**.
+The defaults work for most setups. Usually you only need to pick your **Microphone** if Windows switches devices on you, change **Dictate with** if `Ctrl+Shift+E` clashes with another app, and add words the model keeps getting wrong under **Vocabulary**.
 
 ## General
 
@@ -14,7 +14,7 @@ The defaults work for most setups. Usually you only need to pick your **Micropho
 
 ### Dictate with
 
-One global shortcut starts dictation, defaulting to `Ctrl+Shift+R`. Click the keys, then press `Ctrl+Shift` plus any letter, number, or function key.
+One global shortcut starts dictation, defaulting to `Ctrl+Shift+E`. Click the keys, then press `Ctrl+Shift` plus any letter, number, or function key.
 
 We dropped the language picker and per-language shortcuts because Parakeet TDT 0.6B v3 detects the language itself across 25 European languages.
 
@@ -130,7 +130,7 @@ These work anywhere in Windows:
 
 | Shortcut | What it does | Change it |
 | --- | --- | --- |
-| `Ctrl+Shift+R` | Dictate in any of 25 European languages | **General → Dictate with** |
+| `Ctrl+Shift+E` | Dictate in any of 25 European languages | **General → Dictate with** |
 | `Win+Shift+V` | Open **Recent dictations** to paste one again, including entries marked **Not inserted** | **General → Recent dictations → Picker shortcut**. Off when **Keep dictations** is **Don't keep** |
 
 In **Recent dictations**:
