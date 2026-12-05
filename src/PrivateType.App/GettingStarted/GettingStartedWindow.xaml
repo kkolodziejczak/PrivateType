@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:bubble="clr-namespace:PrivateType.App.Bubble"
+        xmlns:local="clr-namespace:PrivateType.App.GettingStarted"
         Title="Getting started with PrivateType" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="580" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" WindowStyle="None" UseLayoutRounding="True" AllowsTransparency="True"
         Background="Transparent" Foreground="{DynamicResource ColorText}" FontFamily="{DynamicResource AppFont}">
@@ -198,7 +199,7 @@
           <TextBlock x:Name="RecentNote" Style="{StaticResource Body}" Margin="0,10,0,0" Text="Kept in memory only, never saved to disk." />
           <StackPanel x:Name="RecentDone" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed">
             <TextBlock Style="{StaticResource DoneIcon}" />
-            <TextBlock Style="{StaticResource DoneText}" Text="Recent dictations opened." />
+            <TextBlock x:Name="RecentDoneText" Style="{StaticResource DoneText}" Text="Recent dictations opened." />
           </StackPanel>
         </StackPanel>
 
@@ -253,7 +254,7 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                <local:Drawing HorizontalAlignment="Center" VerticalAlignment="Bottom">
                   <Border Width="34" Height="34" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource ColorNeutral900}">
                     <Grid Width="17" Height="17">
                       <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="4.5,1,4.5,5.5" />
@@ -270,43 +271,48 @@
                       </Grid>
                     </StackPanel>
                   </Border>
-                </Grid>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-                  <Border Margin="0,0,0,4" HorizontalAlignment="Center" Style="{StaticResource PopMenu}">
-                    <StackPanel>
-                      <TextBlock Style="{StaticResource PopRow}" Text="Recent dictations…" />
-                      <TextBlock Style="{StaticResource PopRow}" Text="Vocabulary…" />
-                      <Grid>
-                        <TextBlock Style="{StaticResource PopTeachRow}" />
-                        <Path Style="{StaticResource Pointer}" />
-                      </Grid>
-                    </StackPanel>
-                  </Border>
-                  <Border Margin="0,6,0,0" Padding="10,5" HorizontalAlignment="Center" CornerRadius="6" Background="{DynamicResource ColorNeutral900}">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE70E;" />
-                      <Border Margin="8,0" Padding="2" CornerRadius="4" BorderBrush="{DynamicResource ColorAccent}" BorderThickness="1">
-                        <Image Style="{StaticResource AppMark}" Width="14" Height="14" />
-                      </Border>
-                      <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE701;" />
-                      <TextBlock x:Name="TrayClock" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ColorText}" />
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
+                </local:Drawing>
+                <local:Drawing Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                  <StackPanel>
+                    <!-- In the tray menu's own order: Teach comes before Vocabulary there. -->
+                    <Border Margin="0,0,0,4" HorizontalAlignment="Center" Style="{StaticResource PopMenu}">
+                      <StackPanel>
+                        <TextBlock Style="{StaticResource PopRow}" Text="Recent dictations…" />
+                        <Grid>
+                          <TextBlock Style="{StaticResource PopTeachRow}" />
+                          <Path Style="{StaticResource Pointer}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource PopRow}" Text="Vocabulary…" />
+                      </StackPanel>
+                    </Border>
+                    <Border Margin="0,6,0,0" Padding="10,5" HorizontalAlignment="Center" CornerRadius="6" Background="{DynamicResource ColorNeutral900}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE70E;" />
+                        <Border Margin="8,0" Padding="2" CornerRadius="4" BorderBrush="{DynamicResource ColorAccent}" BorderThickness="1">
+                          <Image Style="{StaticResource AppMark}" Width="14" Height="14" />
+                        </Border>
+                        <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE701;" />
+                        <TextBlock x:Name="TrayClock" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ColorText}" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </local:Drawing>
                 <TextBlock Grid.Row="1" Style="{StaticResource Body}" Margin="0,10,8,0" FontSize="12" TextAlignment="Center" Text="Right-click the bubble" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="8,10,0,0" FontSize="12" TextAlignment="Center"
                            Text="Or right-click the tray icon. It's always there, even when the bubble is hidden." />
               </Grid>
             </StackPanel>
           </Border>
-          <Grid x:Name="TaughtDone" Margin="0,12,0,0" Visibility="Collapsed">
+          <!-- Hidden, not collapsed, and two lines tall, so the window keeps its size when a fix is saved. -->
+          <Grid x:Name="TaughtDone" Height="38" Margin="0,12,0,0" Visibility="Hidden">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Style="{StaticResource DoneIcon}" />
-            <TextBlock x:Name="TaughtText" Grid.Column="1" Style="{StaticResource DoneText}" TextWrapping="Wrap" />
+            <!-- At most two lines, so many fixes saved at once never push the footer out of the window; the tooltip has all. -->
+            <TextBlock x:Name="TaughtText" Grid.Column="1" Style="{StaticResource DoneText}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" />
             <Button x:Name="OpenVocabularyButton" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Height="30" Padding="14,0" Content="Open Vocabulary" Click="OpenVocabulary" />
           </Grid>
         </StackPanel>

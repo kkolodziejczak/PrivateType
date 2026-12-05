@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Shapes;
 using PrivateType.App.Audio;
@@ -22,6 +23,7 @@ public partial class GettingStartedWindow : Window
     internal const string SpeakToCheck = "Speak to check the bars move.";
     internal const string MicrophoneUnavailable = "This microphone can't be opened. Check that it's connected, or choose another.";
     internal const string NoSentence = "Dictate a sentence first. It appears here.";
+    internal const string TeachDone = "Teach is done with that sentence. Dictate another to try it again.";
     private const int SetUp = 0;
     private const int Recent = 1;
     private const int Fix = 3;
@@ -32,6 +34,8 @@ public partial class GettingStartedWindow : Window
     private readonly bool ready;
     private PortableSettings current;
     private int page;
+    // The furthest page reached: every page before it was passed.
+    private int furthest;
     private ShortcutRecorderHook? historyShortcutRecorder;
     private IAudioCapture? microphoneCheck;
     // Each check started counts up, so a check that finishes opening after a newer one began is closed again.
@@ -66,6 +70,8 @@ public partial class GettingStartedWindow : Window
             ShowPage(0);
             PracticeBox.Focus();
         };
+        // As in Settings: leaving the window stops recording, so the shortcut works everywhere else.
+        Deactivated += (_, _) => StopRecordingHistoryShortcut();
         Closed += (_, _) =>
         {
             closed = true;
@@ -80,51 +86,76 @@ public partial class GettingStartedWindow : Window
 
     internal int Page => page;
 
-    // The app's last dictation, or null once it was discarded. Any dictation made during the tour tries page 1.
-    internal void ShowLastDictation(string? text)
+    // The app's last dictation, or null once it was discarded. A dictation typed in during the tour tries page 1; one
+    // that couldn't be typed left the practice box empty, and the bubble says why.
+    internal void ShowLastDictation(FinalizedDictation? dictation)
     {
-        TeachSentence.Text = text ?? NoSentence;
-        TeachSentence.SetResourceReference(TextBlock.ForegroundProperty, text is null ? "ColorNeutral400" : "ColorText");
-        OpenTeachButton.IsEnabled = text is not null;
-        if (text is not null)
-            Tried(ref dictated);
+        // Teach discards the sentence when it closes, so after it the page asks for another.
+        TeachSentence.Text = dictation?.Text ?? (openedTeach ? TeachDone : NoSentence);
+        TeachSentence.SetResourceReference(TextBlock.ForegroundProperty, dictation is null ? "ColorNeutral400" : "ColorText");
+        OpenTeachButton.IsEnabled = dictation is not null;
+        if (dictation is { Inserted: true })
+            Tried(ref dictated, PracticeHint);
     }
 
-    internal void RecentDictationsOpened() => Tried(ref openedRecent);
+    internal void RecentDictationsOpened() => Tried(ref openedRecent, RecentDoneText);
 
-    internal void TeachOpened() => Tried(ref openedTeach);
+    internal void TeachOpened() => Tried(ref openedTeach, announced: null);
 
     internal void ShowTaught(TaughtTerms taught)
     {
         TaughtText.Text = $"Saved: {string.Join("; ", TaughtParts(taught))}.";
+        TaughtText.ToolTip = TaughtText.Text;
         TaughtDone.Visibility = Visibility.Visible;
+        Announce(TaughtText);
     }
 
-    // A phrase that replaces a wording says which; one taught on its own was only added.
+    // A phrase that replaces a wording says which; one taught on its own may have been in Vocabulary already.
     private static IEnumerable<string> TaughtParts(TaughtTerms taught) =>
         taught.Entries.Select(entry => TaughtPart(entry.Phrase, taught.Corrections.Where(correction => correction.Phrase == entry.Phrase)));
 
     private static string TaughtPart(string phrase, IEnumerable<VocabularyCorrection> replaced)
     {
         var heard = string.Join(", ", replaced.Select(correction => $"“{correction.Heard}”"));
-        return heard.Length == 0 ? $"{phrase} added to Vocabulary" : $"{phrase} replaces {heard}";
+        return heard.Length == 0 ? $"{phrase} is in Vocabulary" : $"{phrase} replaces {heard}";
     }
 
-    // Settings may have changed while Vocabulary was open over the walkthrough.
-    internal void ShowSaved(PortableSettings settings)
+    // What Settings saved while Vocabulary was open over the walkthrough, with the microphones connected now.
+    // The microphone check follows a microphone changed there. Quitting while Settings was open closed this window.
+    internal void ShowSaved(PortableSettings settings, IReadOnlyList<MicrophoneOption> microphones)
     {
+        if (closed)
+            return;
+
+        var microphoneChanged = settings.MicrophoneId != current.MicrophoneId;
         current = settings;
+        MicrophoneBox.ItemsSource = microphones;
         ShowSettings();
         ShowProgress();
+        if (microphoneChanged && page == SetUp)
+            StartMicrophoneCheck();
     }
 
-    private void Tried(ref bool step)
+    private void Tried(ref bool step, TextBlock? announced)
     {
         step = true;
         ShowProgress();
+        if (announced is not null)
+            Announce(announced);
     }
 
-    private bool CanContinue(int index) => index switch
+    // Says the change aloud to a screen reader: the focus stays where the person was.
+    private static void Announce(TextBlock line)
+    {
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(line, System.Windows.Automation.AutomationLiveSetting.Polite);
+        (UIElementAutomationPeer.FromElement(line) ?? UIElementAutomationPeer.CreatePeerForElement(line))
+            .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    // A page passed once stays open, whatever changes later.
+    private bool CanContinue(int index) => index < furthest || StepTried(index);
+
+    private bool StepTried(int index) => index switch
     {
         SetUp => dictated,
         Recent => openedRecent || current.DictationHistory == DictationHistoryRetentions.Off,
@@ -159,6 +190,7 @@ public partial class GettingStartedWindow : Window
     private void ShowPage(int index)
     {
         page = index;
+        furthest = Math.Max(furthest, index);
         for (var each = 0; each < pages.Length; each++)
         {
             // Hidden, not collapsed: every page keeps its space, so the window stays one size as the pages turn.
@@ -170,8 +202,22 @@ public partial class GettingStartedWindow : Window
         BackButton.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
         NextButton.Content = index == pages.Length - 1 ? "Start dictating" : "Next";
         NoticeText.Visibility = Visibility.Collapsed;
+        var nextHadFocus = NextButton.IsKeyboardFocused;
         ShowProgress();
+        KeepKeyboardFocus(nextHadFocus);
         FollowMicrophoneCheck();
+    }
+
+    // Next pressed from the keyboard is locked on a page still to try, which would drop the focus: it moves to the
+    // page's Open Teach, or to Back.
+    private void KeepKeyboardFocus(bool nextHadFocus)
+    {
+        if (NextButton.IsEnabled || !nextHadFocus)
+            return;
+        if (page == Fix && OpenTeachButton.IsEnabled)
+            OpenTeachButton.Focus();
+        else
+            BackButton.Focus();
     }
 
     // The microphone is open only while its check is on screen.
@@ -272,6 +318,8 @@ public partial class GettingStartedWindow : Window
         }
 
         ChooseDictationKey(virtualKey);
+        // Back to the practice box, so the next dictation is pasted there and not into the keys.
+        PracticeBox.Focus();
     }
 
     internal void ChooseDictationKey(int virtualKey)
@@ -318,6 +366,8 @@ public partial class GettingStartedWindow : Window
 
         if (chord != current.HistoryShortcut)
             Change(settings => settings with { HistoryShortcut = chord });
+        // Stop recording, so pressing the shortcut again, as the page asks, opens Recent dictations.
+        Input.Keyboard.ClearFocus();
     }
 
     // Only the level of each 100 ms frame is used, to move the meter; the frame is cleared at once and never kept.

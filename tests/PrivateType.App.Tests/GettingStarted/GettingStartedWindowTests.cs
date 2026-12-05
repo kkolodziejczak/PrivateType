@@ -66,7 +66,7 @@ public sealed class GettingStartedWindowTests
     {
         var (worked, backAgain) = OnShownWindow(new Fixture(), window =>
         {
-            window.ShowLastDictation("Testing one two three.");
+            window.ShowLastDictation(new("Testing one two three."));
             var text = window.PracticeHint.Text;
             Click(window.NextButton);
             Click(window.BackButton);
@@ -82,7 +82,7 @@ public sealed class GettingStartedWindowTests
     {
         var done = OnShownWindow(new Fixture(), window =>
         {
-            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(new("Testing."));
             Click(window.NextButton);
             window.RecentDictationsOpened();
             return window.RecentDone.Visibility;
@@ -98,7 +98,7 @@ public sealed class GettingStartedWindowTests
         var fixture = new Fixture { Settings = PortableSettings.Default with { DictationHistory = DictationHistoryRetentions.Off } };
         var open = OnShownWindow(fixture, window =>
         {
-            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(new("Testing."));
             Click(window.NextButton);
             return window.NextButton.IsEnabled;
         });
@@ -115,7 +115,10 @@ public sealed class GettingStartedWindowTests
         {
             window.TeachRequested += () => asked.Add("teach");
             window.VocabularyRequested += () => asked.Add("vocabulary");
-            window.ShowLastDictation("The app uses model view model for the settings screen.");
+            window.ShowLastDictation(new("The app uses model view model for the settings screen."));
+            window.RecentDictationsOpened();
+            for (var step = 0; step < 3; step++)
+                Click(window.NextButton);
             var shown = (window.TeachSentence.Text, window.OpenTeachButton.IsEnabled);
             Click(window.OpenTeachButton);
             window.TeachOpened();
@@ -130,13 +133,42 @@ public sealed class GettingStartedWindowTests
         Assert.Equal(["teach", "vocabulary"], asked);
     }
 
-    // Teach discards the sentence when it closes, and a new dictation starts by discarding the last one.
+    // Teach discards the sentence when it closes; the page then asks for another instead of for a first one.
+    [Fact]
+    public void After_teach_closes_the_fix_page_asks_for_another_sentence()
+    {
+        var sentence = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowLastDictation(new("Testing."));
+            window.TeachOpened();
+            window.ShowLastDictation(null);
+            return window.TeachSentence.Text;
+        });
+
+        Assert.Equal("Teach is done with that sentence. Dictate another to try it again.", sentence);
+    }
+
+    // A microphone chosen in Settings, opened over the walkthrough, is the one the meter listens to.
+    [Fact]
+    public void A_microphone_saved_in_settings_restarts_the_check_on_the_first_page()
+    {
+        var fixture = new Fixture();
+        OnShownWindow(fixture, window =>
+        {
+            window.ShowSaved(PortableSettings.Default with { MicrophoneId = "usb" }, Microphones);
+            Flush(window);
+        });
+
+        Assert.Equal(["default", "usb"], fixture.Microphones.Select(microphone => microphone.Id));
+    }
+
+    // A new dictation starts by discarding the last one.
     [Fact]
     public void Without_a_sentence_teach_cannot_be_opened()
     {
         var (sentence, enabled) = OnShownWindow(new Fixture(), window =>
         {
-            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(new("Testing."));
             window.ShowLastDictation(null);
             return (window.TeachSentence.Text, window.OpenTeachButton.IsEnabled);
         });
@@ -145,8 +177,9 @@ public sealed class GettingStartedWindowTests
         Assert.False(enabled);
     }
 
+    // Teaching a phrase Vocabulary already has saves nothing new, so the line says it is there, not that it was added.
     [Fact]
-    public void A_phrase_taught_without_a_replaced_wording_is_named_as_added()
+    public void A_phrase_taught_without_a_replaced_wording_is_named_as_in_vocabulary()
     {
         var saved = OnShownWindow(new Fixture(), window =>
         {
@@ -154,7 +187,68 @@ public sealed class GettingStartedWindowTests
             return window.TaughtText.Text;
         });
 
-        Assert.Equal("Saved: Kubernetes added to Vocabulary.", saved);
+        Assert.Equal("Saved: Kubernetes is in Vocabulary.", saved);
+    }
+
+    // Many long fixes saved at once must not push Next and Skip tour out of the window.
+    [Fact]
+    public void A_long_list_of_saved_fixes_keeps_the_window_its_size()
+    {
+        var (before, after) = OnShownWindow(new Fixture(), window =>
+        {
+            var height = window.ActualHeight;
+            var fixes = Enumerable.Range(0, 16).Select(index => new VocabularyCorrection($"a rather long misheard wording number {index}", $"Phrase{index}")).ToList();
+            window.ShowTaught(new TaughtTerms(fixes.Select(fix => new VocabularyEntry(fix.Phrase)).ToList(), fixes));
+            Flush(window);
+            return (height, window.ActualHeight);
+        });
+
+        Assert.Equal(before, after);
+    }
+
+    // The bubble says when a dictation couldn't be typed; the practice box stayed empty, so the step wasn't tried.
+    [Fact]
+    public void A_practice_dictation_that_could_not_be_typed_does_not_unlock_next()
+    {
+        var (open, sentence) = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowLastDictation(new("Testing.") { Inserted = false });
+            return (window.NextButton.IsEnabled, window.TeachSentence.Text);
+        });
+
+        Assert.False(open);
+        Assert.Equal("Testing.", sentence);
+    }
+
+    // A passed page stays passed: turning Recent dictations on later doesn't lock page 2 again.
+    [Fact]
+    public void A_page_already_passed_stays_open_when_settings_change_later()
+    {
+        var fixture = new Fixture { Settings = PortableSettings.Default with { DictationHistory = DictationHistoryRetentions.Off } };
+        var open = OnShownWindow(fixture, window =>
+        {
+            TryStep(window);
+            Click(window.NextButton);
+            Click(window.NextButton);
+            window.ShowSaved(PortableSettings.Default, Microphones);
+            Click(window.BackButton);
+            return window.NextButton.IsEnabled;
+        });
+
+        Assert.True(open);
+    }
+
+    // A microphone connected while the walkthrough was open and chosen in Settings shows in its picker.
+    [Fact]
+    public void Settings_saved_over_the_walkthrough_show_in_its_pickers()
+    {
+        var shown = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowSaved(PortableSettings.Default with { MicrophoneId = "new" }, [.. Microphones, new("new", "New microphone")]);
+            return window.MicrophoneBox.SelectedValue;
+        });
+
+        Assert.Equal("new", shown);
     }
 
     [Fact]
@@ -247,7 +341,7 @@ public sealed class GettingStartedWindowTests
             microphone.Deliver(frame);
             Flush(window);
             var shown = (microphone.Id, window.MicrophoneCheckText.Text);
-            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(new("Testing."));
             Click(window.NextButton);
             Flush(window);
             Assert.True(microphone.Closed);
@@ -267,7 +361,7 @@ public sealed class GettingStartedWindowTests
         OnShownWindow(fixture, window =>
         {
             window.MicrophoneBox.SelectedValue = "usb";
-            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(new("Testing."));
             Click(window.NextButton);
             fixture.Microphones[0].FinishClosing();
             Flush(window);
@@ -314,7 +408,7 @@ public sealed class GettingStartedWindowTests
         switch (window.Page)
         {
             case 0:
-                window.ShowLastDictation("Testing one two three.");
+                window.ShowLastDictation(new("Testing one two three."));
                 break;
             case 1:
                 window.RecentDictationsOpened();
@@ -358,7 +452,12 @@ public sealed class GettingStartedWindowTests
 
     private static void Flush(Window window) => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-    private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    // Only what a person could click: an enabled button on the page shown.
+    private static void Click(ButtonBase button)
+    {
+        Assert.True(button.IsEnabled && button.IsVisible, $"{button.Content} can't be clicked now.");
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    }
 
     // The app's side: what was saved, a refusal when asked for, and the microphones the check opened.
     private sealed class Fixture

@@ -670,7 +670,11 @@ internal sealed class DictationApplication : IDisposable
     {
         var adapters = GraphicsAdapters.List();
         var deviceStatus = ModelDeviceStatus.Of(runtime.Backend, runtime.IsUsingGpu, settings.ModelDevice, adapters);
-        var window = new SettingsWindow(shown, MicrophoneCatalog.Enumerate(), adapters, deviceStatus, openVocabulary, notice, canChangeStartup: PortablePaths.IsReleaseCopy);
+        // Opened over the walkthrough (Vocabulary from it), it stays above it and hands the focus back when it closes.
+        var window = new SettingsWindow(shown, MicrophoneCatalog.Enumerate(), adapters, deviceStatus, openVocabulary, notice, canChangeStartup: PortablePaths.IsReleaseCopy)
+        {
+            Owner = openGettingStartedWindow
+        };
         window.Loaded += (_, _) => BringToForeground(window);
         window.DiagnosticsRequested += () => ShowDiagnostics(window);
         window.LicensesRequested += () => new OpenSourceLicensesWindow { Owner = window }.ShowDialog();
@@ -822,7 +826,7 @@ internal sealed class DictationApplication : IDisposable
     {
         bubble.SetTeachAvailable(lastDictation.HasValue);
         trayMenu.Teach.IsEnabled = lastDictation.HasValue;
-        openGettingStartedWindow?.ShowLastDictation(lastDictation.Current?.Text);
+        openGettingStartedWindow?.ShowLastDictation(lastDictation.Current);
     }
 
     // Opens on demand only. The sentence is discarded when the dialog closes, however it closes.
@@ -833,7 +837,8 @@ internal sealed class DictationApplication : IDisposable
 
         openHistoryWindow?.Close();
         hotkey.Suspend();
-        var window = new TeachWindow(dictation, SaveTaughtPhrases);
+        // Over the walkthrough, it stays above it and hands the focus back when it closes.
+        var window = new TeachWindow(dictation, SaveTaughtPhrases) { Owner = openGettingStartedWindow };
         window.Loaded += (_, _) => TeachShown(window);
         openTeachWindow = window;
         try
@@ -874,7 +879,7 @@ internal sealed class DictationApplication : IDisposable
         EditSettings(store, openVocabulary: true);
         // Getting started… in Settings has nothing to open: the walkthrough is open already.
         gettingStartedAfterSettings = false;
-        walkthrough.ShowSaved(settings);
+        walkthrough.ShowSaved(settings, MicrophoneCatalog.Enumerate());
     }
 
     // Adds the phrases and the wordings they replace in one save, or none of them. In-memory

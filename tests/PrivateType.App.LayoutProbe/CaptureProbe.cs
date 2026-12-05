@@ -519,10 +519,12 @@ internal static class CaptureProbe
             if (tried)
             {
                 tour.PracticeBox.Text = sentence;
-                tour.ShowLastDictation(sentence);
+                tour.ShowLastDictation(new(sentence));
                 tour.RecentDictationsOpened();
                 tour.TeachOpened();
                 tour.ShowTaught(new TaughtTerms([new("MVVM")], [new("model view model", "MVVM")]));
+                // Teach discards the sentence when it closes, as after the real Teach window.
+                tour.ShowLastDictation(null);
             }
             for (var step = 0; step < page; step++)
                 Click(tour.NextButton);
