@@ -132,37 +132,38 @@
               <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8" Text="Click the keys to change them." />
             </StackPanel>
           </Border>
-          <Border Margin="0,16,0,0" Padding="14,10" Background="{DynamicResource ColorBg}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
-            <StackPanel>
-              <TextBlock x:Name="LatestDictationText" FontSize="13" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis" />
-              <TextBlock x:Name="LatestDictationNote" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource ColorNeutral600}" />
-            </StackPanel>
-          </Border>
-          <TextBlock x:Name="RecentHint" Style="{StaticResource Body}" Margin="0,14,0,0" />
+          <!-- No dictation is shown here: pressing the shortcut opens the real Recent dictations window. -->
+          <TextBlock x:Name="RecentHint" Style="{StaticResource Body}" Margin="0,18,0,0" />
+          <TextBlock x:Name="RecentNote" Style="{StaticResource Body}" Margin="0,10,0,0" Text="Kept in memory only, never saved to disk." />
         </StackPanel>
 
         <!-- 3 · Teach it your words: where Vocabulary and Teach live. The menu is a drawing of the bubble's. -->
         <StackPanel x:Name="TeachPage" Visibility="Hidden">
           <TextBlock Style="{StaticResource Heading}" Text="Teach it your words" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,18" IsHitTestVisible="False">
-            <Border Width="44" Height="44" VerticalAlignment="Top" CornerRadius="22" Background="{DynamicResource ColorNeutral900}">
-              <Grid Width="22" Height="22">
-                <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="6,1,6,7" />
-                <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.5" Stretch="Uniform" Margin="2,8,2,0" />
-              </Grid>
-            </Border>
+            <Grid VerticalAlignment="Top">
+              <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ColorNeutral900}">
+                <Grid Width="22" Height="22">
+                  <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="6,1,6,7" />
+                  <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.5" Stretch="Uniform" Margin="2,8,2,0" />
+                </Grid>
+              </Border>
+              <!-- Windows' own move symbol at the bubble's edge: it can be dragged. -->
+              <TextBlock Margin="0,0,0,-12" HorizontalAlignment="Left" VerticalAlignment="Bottom" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                         Foreground="{DynamicResource ColorNeutral400}" Text="&#xE7C2;" />
+            </Grid>
             <Border Margin="10,0,0,0" Padding="0,4" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
               <StackPanel>
                 <TextBlock Style="{StaticResource MenuRow}" Text="Recent dictations…" />
                 <TextBlock Style="{StaticResource MenuRow}" Text="Vocabulary…" />
                 <TextBlock Style="{StaticResource MenuRow}" Text="Teach from last dictation…" />
-                <Border Height="1" Margin="8,2" Background="{DynamicResource ColorDivider}" />
+                <Border Height="1" Margin="18,6" Background="{DynamicResource ColorDivider}" />
                 <TextBlock Style="{StaticResource MenuRow}" Text="Settings…" />
                 <TextBlock Style="{StaticResource MenuRow}" Text="Quit" />
               </StackPanel>
             </Border>
           </StackPanel>
-          <TextBlock Style="{StaticResource Body}" Text="Right-click the bubble or the tray icon for Vocabulary and Teach. Fixes you save correct future dictations." />
+          <TextBlock Style="{StaticResource Body}" Text="Drag the bubble to move it anywhere on the screen. Right-click it, or the tray icon, for Recent dictations, Vocabulary and Teach. Fixes you save correct future dictations." />
         </StackPanel>
 
         <!-- 4 · Everything stays on this PC, and whether the bubble stays on screen. -->

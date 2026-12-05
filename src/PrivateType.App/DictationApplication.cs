@@ -498,7 +498,7 @@ internal sealed class DictationApplication : IDisposable
         if (disposed || settingsStore is null || modelPath is null || RaiseOpenDialog(openVocabulary: false))
             return;
 
-        var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), history, ApplyGettingStartedChange);
+        var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), ApplyGettingStartedChange);
         window.Loaded += (_, _) => BringToForeground(window);
         window.Closed += (_, _) => GettingStartedClosed();
         openGettingStartedWindow = window;

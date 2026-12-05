@@ -19,11 +19,9 @@ public partial class GettingStartedWindow : Window
 {
     internal const string SpeakToCheck = "Speak to check the bars move.";
     internal const string MicrophoneUnavailable = "This microphone can't be opened. Check that it's connected, or choose another.";
-    internal const string NothingDictatedYet = "Nothing yet. Go back a page and try a dictation.";
 
     private readonly StackPanel[] pages;
     private readonly Func<Func<PortableSettings, PortableSettings>, (PortableSettings Saved, string? Notice)> apply;
-    private readonly DictationHistory history;
     private readonly Func<string, IAudioCapture> openMicrophone;
     private readonly bool ready;
     private PortableSettings current;
@@ -37,7 +35,6 @@ public partial class GettingStartedWindow : Window
     internal GettingStartedWindow(
         PortableSettings settings,
         IReadOnlyList<MicrophoneOption> microphones,
-        DictationHistory history,
         Func<Func<PortableSettings, PortableSettings>, (PortableSettings Saved, string? Notice)> apply,
         Func<string, IAudioCapture>? openMicrophone = null)
     {
@@ -45,12 +42,10 @@ public partial class GettingStartedWindow : Window
         pages = [SetUpPage, RecentPage, TeachPage, PrivacyPage];
         current = settings;
         this.apply = apply;
-        this.history = history;
         this.openMicrophone = openMicrophone ?? (id => new DefaultMicrophoneCapture(id));
         MicrophoneBox.ItemsSource = microphones;
         MicrophoneBox.SelectedValue = microphones.Any(microphone => microphone.Id == settings.MicrophoneId) ? settings.MicrophoneId : "default";
         ShowBubbleBox.ItemsSource = ChoiceOption.BubbleVisibilities;
-        history.Changed += HistoryChanged;
         ShowSettings();
         ready = true;
         // The practice box has the cursor, so a first dictation lands in it.
@@ -63,7 +58,6 @@ public partial class GettingStartedWindow : Window
         {
             closed = true;
             microphoneCheckNumber++;
-            history.Changed -= HistoryChanged;
             StopRecordingHistoryShortcut();
             _ = StopMicrophoneCheckAsync();
         };
@@ -98,7 +92,6 @@ public partial class GettingStartedWindow : Window
         BackButton.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
         NextButton.Content = index == pages.Length - 1 ? "Start dictating" : "Next";
         NoticeText.Visibility = Visibility.Collapsed;
-        ShowLatestDictation();
         FollowMicrophoneCheck();
     }
 
@@ -142,21 +135,18 @@ public partial class GettingStartedWindow : Window
             ? $"Press {dictation}, speak, then press it again. Your words appear here."
             : $"Hold {dictation}, speak, and let go. Your words appear here.";
         HistoryShortcutBox.Text = current.HistoryShortcut.Label;
-        RecentHint.Text = history.IsEnabled
-            ? $"Press {current.HistoryShortcut.Label} now: what you just said is there. Kept in memory only, never saved to disk."
-            : "Recent dictations are off, so nothing is kept. Turn them on in Settings, under Recent dictations.";
+        ShowRecentHint();
         ShowBubbleHint.Text = ChoiceOption.BubbleHint(current.ShowBubble);
     }
 
-    private void HistoryChanged() => Dispatcher.BeginInvoke(ShowLatestDictation);
-
-    private void ShowLatestDictation()
+    // Page 2 shows no dictation itself: pressing the shortcut opens the real Recent dictations window with it.
+    private void ShowRecentHint()
     {
-        var latest = history.Snapshot().FirstOrDefault();
-        LatestDictationText.Text = latest?.Text ?? NothingDictatedYet;
-        LatestDictationText.Foreground = (System.Windows.Media.Brush)FindResource(latest is null ? "ColorNeutral600" : "ColorText");
-        LatestDictationNote.Text = latest is null ? string.Empty : "Your latest dictation";
-        LatestDictationNote.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
+        var kept = current.DictationHistory != DictationHistoryRetentions.Off;
+        RecentHint.Text = kept
+            ? $"Press {current.HistoryShortcut.Label} now. Recent dictations opens with what you just said: press Enter to paste it, or Esc to close it."
+            : "Recent dictations are off, so nothing is kept. Turn them on in Settings, under Recent dictations.";
+        RecentNote.Visibility = kept ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void MicrophoneChanged(object sender, SelectionChangedEventArgs e)

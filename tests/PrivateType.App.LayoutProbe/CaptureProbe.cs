@@ -502,12 +502,10 @@ internal static class CaptureProbe
     // The walkthrough's four pages, with a practice dictation done and the meter caught mid-word.
     private static void GettingStarted(string output)
     {
-        var history = new DictationHistory(TimeProvider.System);
-        history.Add(new FinalizedDictation("Testing one two three, this is my first dictation."));
         for (var page = 0; page < 4; page++)
         {
             var shownPage = page;
-            var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones, history,
+            var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones,
                 change => (change(PortableSettings.Default), null), _ => new SilentMicrophone());
             Draw(window, output, "getting-started", $"getting-started-{page + 1}", shown =>
             {

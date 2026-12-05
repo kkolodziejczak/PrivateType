@@ -169,20 +169,22 @@ public sealed class GettingStartedWindowTests
         Assert.Equal("default", shown);
     }
 
+    // The second page shows no dictation itself: pressing the shortcut opens the real Recent dictations window.
     [Fact]
-    public void The_second_page_shows_the_dictation_the_picker_would_hand_back()
+    public void The_second_page_asks_to_press_the_picker_shortcut_now()
     {
-        var fixture = new Fixture();
-        var (before, after) = OnShownWindow(fixture, window =>
-        {
-            var empty = window.LatestDictationText.Text;
-            fixture.History.Add(new FinalizedDictation("Testing one two three."));
-            Flush(window);
-            return (empty, window.LatestDictationText.Text);
-        });
+        var hint = OnShownWindow(new Fixture(), window => window.RecentHint.Text);
 
-        Assert.Equal(GettingStartedWindow.NothingDictatedYet, before);
-        Assert.Equal("Testing one two three.", after);
+        Assert.Equal("Press Win+Shift+V now. Recent dictations opens with what you just said: press Enter to paste it, or Esc to close it.", hint);
+    }
+
+    [Fact]
+    public void With_recent_dictations_off_the_second_page_says_so()
+    {
+        var fixture = new Fixture { Settings = PortableSettings.Default with { DictationHistory = DictationHistoryRetentions.Off } };
+        var hint = OnShownWindow(fixture, window => window.RecentHint.Text);
+
+        Assert.Equal("Recent dictations are off, so nothing is kept. Turn them on in Settings, under Recent dictations.", hint);
     }
 
     private static void OnShownWindow(Fixture fixture, Action<GettingStartedWindow> act) =>
@@ -194,7 +196,7 @@ public sealed class GettingStartedWindowTests
         T result = default!;
         OpenedLinks.While(() =>
         {
-            var window = new GettingStartedWindow(PortableSettings.Default, Microphones, fixture.History, fixture.Apply, fixture.Open)
+            var window = new GettingStartedWindow(fixture.Settings, Microphones, fixture.Apply, fixture.Open)
             {
                 WindowStartupLocation = WindowStartupLocation.Manual,
                 Left = -32000,
@@ -223,9 +225,10 @@ public sealed class GettingStartedWindowTests
     // The app's side: what was saved, a refusal when asked for, and the microphones the check opened.
     private sealed class Fixture
     {
-        private PortableSettings saved = PortableSettings.Default;
+        private PortableSettings? saved;
 
-        public DictationHistory History { get; } = new(TimeProvider.System);
+        // What the app holds when the walkthrough opens.
+        public PortableSettings Settings { get; init; } = PortableSettings.Default;
         public List<PortableSettings> Applied { get; } = [];
         public List<FakeMicrophone> Microphones { get; } = [];
         public string? Refuse { get; init; }
@@ -236,13 +239,13 @@ public sealed class GettingStartedWindowTests
         public (PortableSettings Saved, string? Notice) Apply(Func<PortableSettings, PortableSettings> change)
         {
             if (Refuse is not null)
-                return (saved, Refuse);
-            saved = change(saved);
+                return (saved ?? Settings, Refuse);
+            saved = change(saved ?? Settings);
             Applied.Add(saved);
             return (saved, null);
         }
 
-        public void ChangeElsewhere(Func<PortableSettings, PortableSettings> change) => saved = change(saved);
+        public void ChangeElsewhere(Func<PortableSettings, PortableSettings> change) => saved = change(saved ?? Settings);
 
         public IAudioCapture Open(string id)
         {
