@@ -170,15 +170,15 @@ internal partial class Program
     private static void RenderBubbleStates(string outputDirectory)
     {
         var panel = new DictationBubble();
-        panel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        panel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         Render(panel, Path.Combine(outputDirectory, "status-panel.png"));
 
         var unloadedPanel = new DictationBubble();
-        unloadedPanel.ShowReady(PortableSettings.Default, modelLoaded: false);
+        unloadedPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: false);
         Render(unloadedPanel, Path.Combine(outputDirectory, "status-panel-model-unloaded.png"));
 
         var recordingPanel = new DictationBubble();
-        recordingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        recordingPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         recordingPanel.ShowRecording();
         recordingPanel.ShowAudioMeter(new AudioMeter(0.72, Spectrum(speech: 0.95, rest: 0.24)));
         // Sample text doubles as the README screenshot; the first line must scroll out of view.
@@ -186,14 +186,14 @@ internal partial class Program
         Render(recordingPanel, Path.Combine(outputDirectory, "status-panel-recording.png"), window => VerifyRecordingHeader((DictationBubble)window));
 
         var quietRecordingPanel = new DictationBubble();
-        quietRecordingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        quietRecordingPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         quietRecordingPanel.ShowRecording();
         quietRecordingPanel.ShowAudioMeter(new AudioMeter(0.05, Spectrum(speech: 0.16, rest: 0.03)));
         quietRecordingPanel.ShowTranscript("Quiet speech still has a readable spectrum.");
         Render(quietRecordingPanel, Path.Combine(outputDirectory, "status-panel-recording-quiet.png"));
 
         var modelLoadingPanel = new DictationBubble();
-        modelLoadingPanel.ShowReady(PortableSettings.Default, modelLoaded: false);
+        modelLoadingPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: false);
         modelLoadingPanel.ShowModelLoading();
         Render(modelLoadingPanel, Path.Combine(outputDirectory, "status-panel-model-loading.png"));
 
@@ -207,29 +207,29 @@ internal partial class Program
     private static void RenderFinishedBubbleStates(string outputDirectory)
     {
         var finalizingPanel = new DictationBubble();
-        finalizingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        finalizingPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         finalizingPanel.ShowRecording();
         finalizingPanel.ShowFinalizing();
         Render(finalizingPanel, Path.Combine(outputDirectory, "status-panel-finalizing.png"));
         var directFinalizingPanel = new DictationBubble();
-        directFinalizingPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        directFinalizingPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         directFinalizingPanel.ShowFinalizing();
         Render(directFinalizingPanel, Path.Combine(outputDirectory, "status-panel-finalizing-direct.png"));
         if (directFinalizingPanel.ActualWidth < 200)
             throw new InvalidOperationException($"A finalizing bubble shown straight from ready stayed {directFinalizingPanel.ActualWidth:F0} px wide.");
 
         var cancelledPanel = new DictationBubble();
-        cancelledPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        cancelledPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         cancelledPanel.ShowNotInserted(TargetEligibility.Ineligible, "Send the installer link to the team.", savedToHistory: false);
         Render(cancelledPanel, Path.Combine(outputDirectory, "status-panel-cancelled.png"));
 
         var keptPanel = new DictationBubble();
-        keptPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        keptPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         keptPanel.ShowNotInserted(TargetEligibility.Changed, "Send the installer link to the team.", savedToHistory: true);
         Render(keptPanel, Path.Combine(outputDirectory, "status-panel-kept.png"));
 
         var errorPanel = new DictationBubble();
-        errorPanel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        errorPanel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         errorPanel.ShowError(FailureCard.Microphone);
         Render(errorPanel, Path.Combine(outputDirectory, "status-panel-error.png"));
     }
@@ -381,7 +381,7 @@ internal partial class Program
         foreach (var modelLoaded in new[] { true, false })
         {
             var bubble = new DictationBubble();
-            bubble.ShowReady(PortableSettings.Default, modelLoaded);
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded);
             bubble.UpdateLayout();
             var key = (FrameworkElement)bubble.FindName("IconTile");
             var size = (int)Math.Ceiling(key.ActualWidth);
@@ -426,7 +426,7 @@ internal partial class Program
     {
         const double bottomClearance = 8;
         var panel = new DictationBubble();
-        panel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        panel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         var workArea = WorkAreaInDips(panel, screen);
         panel.Left = workArea.Left + 16;
         panel.Top = workArea.Bottom - panel.ActualHeight;
@@ -559,7 +559,7 @@ internal partial class Program
         Forms.Screen targetScreen)
     {
         var panel = new DictationBubble();
-        panel.ShowReady(PortableSettings.Default, modelLoaded: true);
+        panel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         var sourceWorkArea = WorkAreaInDips(panel, sourceScreen);
         panel.Left = sourceWorkArea.Left;
         panel.Top = sourceWorkArea.Top;
@@ -608,7 +608,7 @@ internal partial class Program
         Forms.Screen targetScreen)
     {
         var panel = new DictationBubble();
-        panel.ShowReady(PortableSettings.Default, modelLoaded: false);
+        panel.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: false);
         var targetWorkArea = WorkAreaInDips(panel, targetScreen);
         panel.Left = targetWorkArea.Right + 1000;
         panel.Top = targetWorkArea.Bottom + 1000;

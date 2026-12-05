@@ -16,17 +16,65 @@ internal static class BubbleStateProbe
         VerifyReadyOpacity();
         VerifyColdStartCopy();
         VerifyRecordingFromReady();
+        VerifyShownOnlyWhileDictating();
+    }
+
+    // With Show bubble "Only while dictating" nothing is on screen at rest; a dictation brings the card up centred
+    // above the taskbar, its bottom edge staying put as the words make it taller, and it goes away again at rest.
+    private static void VerifyShownOnlyWhileDictating()
+    {
+        var bubble = new DictationBubble();
+        try
+        {
+            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            Flush(bubble);
+            Require(!bubble.IsVisible, "Shown only while dictating, the bubble is on screen at rest.");
+
+            bubble.ShowRecording();
+            bubble.ShowTranscript("Send the release notes.");
+            Flush(bubble);
+            var area = WorkArea(bubble);
+            var bottom = bubble.Top + bubble.ActualHeight;
+            var centre = bubble.Left + bubble.ActualWidth / 2;
+            Require(bubble.IsVisible, "Shown only while dictating, the bubble did not appear for a dictation.");
+            Require(Math.Abs(centre - (area.Left + area.Width / 2)) < 1, $"The dictating bubble's centre is {centre}, not the work area's {area.Left + area.Width / 2}.");
+            Require(Math.Abs(bottom - (area.Bottom - 32)) < 1, $"The dictating bubble's bottom is {bottom}, not 32 above the work area's {area.Bottom}.");
+
+            var shortHeight = bubble.ActualHeight;
+            bubble.ShowTranscript(string.Join(' ', Enumerable.Repeat("Quick update on the release before the weekend.", 4)));
+            Flush(bubble);
+            Require(bubble.ActualHeight > shortHeight, "A longer transcript did not make the card taller.");
+            Require(Math.Abs(bubble.Top + bubble.ActualHeight - bottom) < 1, $"The card grew downwards: its bottom moved from {bottom} to {bubble.Top + bubble.ActualHeight}.");
+
+            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            Flush(bubble);
+            Require(!bubble.IsVisible, "Shown only while dictating, the bubble stayed on screen after returning to rest.");
+        }
+        finally
+        {
+            bubble.Close();
+        }
+
+        Console.WriteLine("PASS: Shown only while dictating, the bubble is hidden at rest, appears centred 32 px above the taskbar while dictating, grows upwards, and hides again.");
+    }
+
+    // The work area of the screen the bubble is on, in the bubble's own units.
+    private static Rect WorkArea(Window window)
+    {
+        var screen = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(window).Handle).WorkingArea;
+        var dpi = VisualTreeHelper.GetDpi(window);
+        return new Rect(screen.Left / dpi.DpiScaleX, screen.Top / dpi.DpiScaleY, screen.Width / dpi.DpiScaleX, screen.Height / dpi.DpiScaleY);
     }
 
     // Without a model the outline key is drawn fully opaque. With one the resting key is dimmed, and only the key:
     // the card that replaces it when dictation starts is drawn fully opaque again.
     private static void VerifyReadyOpacity()
     {
-        var unloaded = OpaquestPixel(bubble => bubble.ShowReady(PortableSettings.Default, modelLoaded: false));
-        var loaded = OpaquestPixel(bubble => bubble.ShowReady(PortableSettings.Default, modelLoaded: true));
+        var unloaded = OpaquestPixel(bubble => bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: false));
+        var loaded = OpaquestPixel(bubble => bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true));
         var card = OpaquestPixel(bubble =>
         {
-            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
             bubble.ShowRecording();
         });
 
@@ -59,7 +107,7 @@ internal static class BubbleStateProbe
             var bubble = new DictationBubble();
             try
             {
-                bubble.ShowReady(PortableSettings.Default, modelLoaded: false);
+                bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: false);
                 bubble.ShowModelLoading(toggleMode);
                 Flush(bubble);
                 var mode = toggleMode ? "toggle" : "hold";
@@ -87,7 +135,7 @@ internal static class BubbleStateProbe
         var bubble = new DictationBubble();
         try
         {
-            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
             Flush(bubble);
             Require(Shows(bubble, Find<FrameworkElement>(bubble, "RestLayer")), "The ready key must be up before dictation starts.");
 

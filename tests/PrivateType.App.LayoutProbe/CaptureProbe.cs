@@ -48,6 +48,7 @@ internal static class CaptureProbe
         {
             Settings(output);
             Bubble(output);
+            TrayMenu(output);
             ModelSetup(output);
             History(output);
             Teach(output);
@@ -273,6 +274,33 @@ internal static class CaptureProbe
         });
     }
 
+    // The tray icon's menu in the app's style, with the pointer on Settings and no dictation to teach from yet.
+    private static void TrayMenu(string output)
+    {
+        using var menu = new System.Windows.Forms.ContextMenuStrip();
+        foreach (var (text, enabled) in new[]
+        {
+            ("PrivateType 2.0.0", false), ("Dictation ready", false), ("-", true), ("Recent dictations…", true),
+            ("Teach from last dictation…", false), ("Vocabulary…", true), ("Settings…", true), ("-", true), ("Quit", true)
+        })
+        {
+            if (text == "-")
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            else
+                menu.Items.Add(text).Enabled = enabled;
+        }
+        TrayMenuStyle.Apply(menu);
+        menu.Show(200, 200);
+        menu.Items[6].Select();
+        System.Windows.Forms.Application.DoEvents();
+        using var bitmap = new System.Drawing.Bitmap(menu.Width, menu.Height);
+        menu.DrawToBitmap(bitmap, new System.Drawing.Rectangle(0, 0, menu.Width, menu.Height));
+        menu.Close();
+        var directory = Path.Combine(output, "tray");
+        Directory.CreateDirectory(directory);
+        bitmap.Save(Path.Combine(directory, "tray-menu-dark.png"), System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static ContextMenu? BubbleMenu(Window window) =>
         window is DictationBubble ? ((FrameworkElement)window.FindName("BubbleShell")).ContextMenu : null;
 
@@ -284,7 +312,7 @@ internal static class CaptureProbe
     private static DictationBubble Ready(bool loaded)
     {
         var bubble = new DictationBubble();
-        bubble.ShowReady(PortableSettings.Default, modelLoaded: loaded);
+        bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: loaded);
         return bubble;
     }
 

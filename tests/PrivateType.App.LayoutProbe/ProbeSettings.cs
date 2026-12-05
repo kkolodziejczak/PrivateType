@@ -13,6 +13,9 @@ internal static class ProbeSettings
     public static IReadOnlyList<GraphicsAdapter> Laptop { get; } =
         [new("Intel(R) UHD Graphics", IsIntegrated: true), new("NVIDIA GeForce MX450", IsIntegrated: false)];
 
+    // The bubble that stays on screen at rest, which most bubble probes draw and drag.
+    public static PortableSettings BubbleAlwaysShown { get; } = PortableSettings.Default with { ShowBubble = BubbleVisibilities.Always };
+
     public static ModelDeviceStatus RunningOnCard { get; } =
         ModelDeviceStatus.Of("GPU: NVIDIA GeForce MX450 (D3D12)", usingGpu: true, ModelDevices.Automatic, Laptop);
 

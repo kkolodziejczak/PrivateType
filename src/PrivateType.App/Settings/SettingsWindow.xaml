@@ -210,6 +210,28 @@
             </StackPanel>
           </Border>
 
+          <TextBlock Style="{StaticResource GroupLabel}" Text="BUBBLE" />
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Show bubble" />
+                <ComboBox x:Name="ShowBubbleBox" Grid.Column="1" Style="{StaticResource ValuePicker}" SelectedValuePath="Id" AutomationProperties.Name="Show bubble"
+                          SelectionChanged="ShowBubbleChanged">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Border Style="{StaticResource RowHint}"><TextBlock x:Name="ShowBubbleHint" /></Border>
+            </StackPanel>
+          </Border>
+
           <TextBlock Style="{StaticResource GroupLabel}" Text="STARTUP" />
           <Border Style="{StaticResource TableRow}">
             <StackPanel>

@@ -31,6 +31,17 @@ public sealed record ChoiceOption(string Id, string Label)
         new(DictationHistoryRetentions.FifteenMinutes, "For 15 minutes"),
         new(DictationHistoryRetentions.Off, "Don't keep")
     ];
+
+    public static IReadOnlyList<ChoiceOption> BubbleVisibilities { get; } =
+    [
+        new(PrivateType.Core.Settings.BubbleVisibilities.Always, "Always"),
+        new(PrivateType.Core.Settings.BubbleVisibilities.WhileDictating, "Only while dictating")
+    ];
+
+    // Says what the chosen way of showing the bubble means; the walkthrough says the same.
+    public static string BubbleHint(string? choice) => choice == PrivateType.Core.Settings.BubbleVisibilities.WhileDictating
+        ? "The bubble appears at the bottom of the screen when you dictate, and hides again after."
+        : "The bubble stays where you drag it. Right-click it for Recent dictations, Vocabulary and Teach.";
 }
 
 public sealed record ReadySoundOption(string Id, string Label)

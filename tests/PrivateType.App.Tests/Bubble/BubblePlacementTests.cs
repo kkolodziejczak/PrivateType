@@ -147,6 +147,17 @@ public sealed class BubblePlacementTests
             targetLength: 2560));
     }
 
+    // Shown only while dictating, the bubble sits centred above the taskbar of the screen being dictated into,
+    // and its bottom stays put as the words make it taller.
+    [Fact]
+    public void A_bubble_shown_only_while_dictating_sits_at_the_bottom_centre_and_grows_upwards()
+    {
+        var screen = new DictationBubble.DisplayWorkArea(Left: 1920, Top: 0, Width: 2560, Height: 1400);
+
+        Assert.Equal((3020, 1248), DictationBubble.BottomCentre(screen, width: 360, height: 120));
+        Assert.Equal((3020, 1168), DictationBubble.BottomCentre(screen, width: 360, height: 200));
+    }
+
     [Fact]
     public void Moves_an_expanded_bubble_only_far_enough_to_clear_the_taskbar()
     {

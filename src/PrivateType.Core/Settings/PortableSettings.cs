@@ -48,13 +48,28 @@ public sealed record PortableSettings(
     // The version the person chose not to be reminded about, such as "2.1.0"; a newer one is offered again.
     public string? SkippedUpdate { get; init; }
     public DateTimeOffset? LastUpdateCheck { get; init; }
+    // A file saved before this choice existed had the bubble always on screen, so that is what it keeps;
+    // new settings show it only while dictating.
+    public string ShowBubble { get; init; } = BubbleVisibilities.Always;
+    // The getting-started walkthrough is shown once, to everyone, until it is skipped or finished.
+    public bool SeenGettingStarted { get; init; }
 
     // Settings written by a newer version that this one does not know. Every copy shares one file,
     // so they are written back unchanged instead of being dropped on save.
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownSettings { get; init; }
 
-    public static PortableSettings Default { get; } = new("default");
+    public static PortableSettings Default { get; } = new("default") { ShowBubble = BubbleVisibilities.WhileDictating };
+}
+
+public static class BubbleVisibilities
+{
+    // The round bubble stays where it was dragged, ready to click.
+    public const string Always = "always";
+    // Nothing is on screen at rest; the bubble appears at the bottom centre while dictating.
+    public const string WhileDictating = "while-dictating";
+
+    public static bool IsSupported(string? value) => value is Always or WhileDictating;
 }
 
 public static class DictationKeys

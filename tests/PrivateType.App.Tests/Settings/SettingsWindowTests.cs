@@ -130,8 +130,12 @@ public sealed class SettingsWindowTests
             VocabularyPacks = [new VocabularyPack("Dev", true, ["Nginx"])],
             VocabularyCorrections = [new VocabularyCorrection("kuber netes", "Kubernetes")]
         };
-        var (result, saved) = OnWindow(settings, window =>
+        var (result, saved) = OnWindow(settings with { ShowBubble = BubbleVisibilities.Always }, window =>
         {
+            Assert.Equal(BubbleVisibilities.Always, window.ShowBubbleBox.SelectedValue);
+            Assert.StartsWith("The bubble stays where you drag it.", window.ShowBubbleHint.Text);
+            window.ShowBubbleBox.SelectedValue = BubbleVisibilities.WhileDictating;
+            Assert.StartsWith("The bubble appears at the bottom of the screen", window.ShowBubbleHint.Text);
             window.HistoryRetentionBox.SelectedValue = DictationHistoryRetentions.Off;
             window.InsertionModeBox.SelectedValue = TextInsertionModes.Type;
             window.IdleTimeoutBox.SelectedValue = 30;
@@ -149,6 +153,7 @@ public sealed class SettingsWindowTests
         Assert.Equal(settings with
         {
             DictationHistory = DictationHistoryRetentions.Off,
+            ShowBubble = BubbleVisibilities.WhileDictating,
             InsertionMode = TextInsertionModes.Type,
             ModelIdleTimeoutMinutes = 30,
             StartWithWindows = true,

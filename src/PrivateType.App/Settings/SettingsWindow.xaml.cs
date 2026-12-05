@@ -68,6 +68,9 @@ public partial class SettingsWindow : Window
         HistoryRetentionBox.ItemsSource = ChoiceOption.HistoryRetentions;
         HistoryRetentionBox.SelectedValue = settings.DictationHistory;
         ClipboardHistoryCheckBox.IsChecked = settings.IncludeInClipboardHistory;
+        ShowBubbleBox.ItemsSource = ChoiceOption.BubbleVisibilities;
+        ShowBubbleBox.SelectedValue = settings.ShowBubble;
+        UpdateShowBubbleHint();
         historyShortcut = settings.HistoryShortcut;
         HistoryShortcutBox.Text = historyShortcut.Label;
         UpdateHistoryHints();
@@ -600,6 +603,7 @@ public partial class SettingsWindow : Window
         ShortcutMode = SelectedId(ShortcutModeBox, DictationShortcutModes.Hold),
         InsertionMode = SelectedId(InsertionModeBox, PortableSettings.Default.InsertionMode),
         DictationHistory = SelectedId(HistoryRetentionBox, PortableSettings.Default.DictationHistory),
+        ShowBubble = SelectedId(ShowBubbleBox, BubbleVisibilities.Always),
         IncludeInClipboardHistory = ClipboardHistoryCheckBox.IsChecked == true,
         HistoryShortcut = historyShortcut,
         Vocabulary = vocabulary.Entries,
@@ -640,6 +644,14 @@ public partial class SettingsWindow : Window
     private void OpenLicenses(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
 
     private void OpenRepository(object sender, RoutedEventArgs e) => Licenses.ProjectLinks.OpenRepository();
+
+    private void ShowBubbleChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateShowBubbleHint();
+
+    private void UpdateShowBubbleHint()
+    {
+        if (ShowBubbleHint is not null)
+            ShowBubbleHint.Text = ChoiceOption.BubbleHint(ShowBubbleBox.SelectedValue as string);
+    }
 
     private void DragWindow(object sender, Input.MouseButtonEventArgs e)
     {

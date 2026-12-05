@@ -49,6 +49,8 @@ public partial class DictationBubble : Window
     private const double ReadyWidth = 64;
     internal const double ActiveWidth = 360;
     private const double WorkAreaBottomClearance = 8;
+    // How far above the taskbar the bubble sits, at rest by default and while dictating when hidden at rest.
+    private const double BottomGap = 32;
     private const double MinimumVisibleExtent = 24;
     private const nint HtClient = 1;
     private const nint HtTransparent = -1;
@@ -61,6 +63,9 @@ public partial class DictationBubble : Window
     private bool recordingVisualsActive;
     private bool dragActive;
     private bool noticeShown;
+    // Settings' Show bubble "Only while dictating": nothing is on screen at rest, and the bubble appears at the
+    // bottom centre of the screen being dictated into whenever it has something to show.
+    private bool hiddenAtRest;
     // A dictation that wasn't inserted, held in memory only while its notice is up; never written anywhere.
     private string? heldText;
     private PointInt dragGrabOffset;
@@ -81,6 +86,7 @@ public partial class DictationBubble : Window
             Hint.Text = ModelStillLoadingHint;
         };
         MicrophoneAction.Content = SystemLinks.MicrophoneSettingsAction;
+        SizeChanged += KeepBottomWhenHiddenAtRest;
     }
 
     private System.Windows.Controls.ContextMenu Menu => BubbleShell.ContextMenu;
@@ -98,6 +104,9 @@ public partial class DictationBubble : Window
     public void RecoverPlacement(PortableSettings settings)
     {
         CloseMenu();
+        // Hidden at rest it stays hidden; it comes back with the next dictation.
+        if (hiddenAtRest && !IsVisible)
+            return;
         if (!IsVisible)
             Show();
         if (WindowState != WindowState.Normal)
@@ -132,6 +141,16 @@ public partial class DictationBubble : Window
 
     public void ShowReady(PortableSettings settings, bool modelLoaded)
     {
+        hiddenAtRest = settings.ShowBubble == BubbleVisibilities.WhileDictating;
+        if (hiddenAtRest)
+        {
+            LeaveState(active: false);
+            Hide();
+            // At rest size, so switching back to Always puts the round bubble exactly where it was saved.
+            Width = ReadyWidth;
+            return;
+        }
+
         if (!IsVisible)
         {
             Show();
@@ -155,8 +174,25 @@ public partial class DictationBubble : Window
     // The pointer's monitor is the fallback when no such window is active.
     public void MoveToDictationScreen()
     {
-        MoveToScreen(DictationScreen());
+        if (!hiddenAtRest)
+            MoveToScreen(DictationScreen());
+        // Hidden at rest it appears with its first card; one still showing a notice moves to the new screen.
+        else if (IsVisible)
+            PlaceAtBottomCentre(WorkAreaFor(DictationScreen()));
         RaiseAboveOtherWindows();
+    }
+
+    private void PlaceAtBottomCentre(DisplayWorkArea workArea) =>
+        (Left, Top) = BottomCentre(workArea, ActualWidth > 0 ? ActualWidth : Width, ActualHeight);
+
+    internal static (double Left, double Top) BottomCentre(DisplayWorkArea workArea, double width, double height) =>
+        (workArea.Left + (workArea.Width - width) / 2, workArea.Bottom - BottomGap - height);
+
+    // Hidden at rest the bubble sits above the taskbar, so words that make it taller push its top up, not its bottom down.
+    private void KeepBottomWhenHiddenAtRest(object sender, SizeChangedEventArgs e)
+    {
+        if (hiddenAtRest && IsVisible && e.HeightChanged && e.PreviousSize.Height > 0)
+            Top -= e.NewSize.Height - e.PreviousSize.Height;
     }
 
     // Windows can leave a topmost window behind ordinary ones, so re-enter the topmost band
@@ -200,10 +236,11 @@ public partial class DictationBubble : Window
         if (recordingVisualsActive)
             return;
 
-        var selectedWorkArea = CurrentWorkArea();
         LeaveState(active: true);
         recordingVisualsActive = true;
+        // Read after the card is up: hidden at rest, showing it places the bubble on the dictation screen.
         ShowCard(CardMark.Listening, ListeningTitle, detail: null);
+        var selectedWorkArea = CurrentWorkArea();
         AnnounceState(ListeningTitle);
         ResetAudioVisuals();
         SetWidthAroundCenter(ActiveWidth, selectedWorkArea);
@@ -418,6 +455,12 @@ public partial class DictationBubble : Window
 
     private void ShowCard(CardMark mark, string title, string? detail)
     {
+        if (hiddenAtRest && !IsVisible)
+        {
+            Show();
+            PlaceAtBottomCentre(WorkAreaFor(DictationScreen()));
+            RaiseAboveOtherWindows();
+        }
         RestLayer.Visibility = Visibility.Collapsed;
         Card.Visibility = Visibility.Visible;
         SetStateLine(mark, title, detail);
@@ -621,7 +664,7 @@ public partial class DictationBubble : Window
     {
         var workArea = WorkAreaFor(FindScreen(settings.PanelDisplayDeviceName));
         var left = settings.PanelLeftFraction is double x ? workArea.Left + (workArea.Width - Width) * x : workArea.Left + (workArea.Width - Width) / 2;
-        var top = settings.PanelTopFraction is double y ? workArea.Top + (workArea.Height - Height) * y : workArea.Bottom - Height - 32;
+        var top = settings.PanelTopFraction is double y ? workArea.Top + (workArea.Height - Height) * y : workArea.Bottom - Height - BottomGap;
         Left = Math.Clamp(left, workArea.Left, workArea.Right - Width);
         Top = Math.Clamp(top, workArea.Top, workArea.Bottom - Height);
     }

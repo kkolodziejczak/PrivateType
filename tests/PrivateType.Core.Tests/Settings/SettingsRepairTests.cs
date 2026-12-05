@@ -34,6 +34,20 @@ public sealed class SettingsRepairTests : IDisposable
         Assert.Equal("Some saved settings were invalid and have been reset: model idle timeout.", result.Warning);
     }
 
+    // Before this setting existed the bubble was always on screen, so a saved file without it keeps that.
+    // New settings show the bubble only while dictating, and nobody has seen the walkthrough yet.
+    [Fact]
+    public void Settings_saved_before_the_bubble_choice_keep_the_bubble_on_screen()
+    {
+        var result = Load("""{ "SchemaVersion": 3, "MicrophoneId": "default", "DictationKey": 82 }""");
+
+        Assert.Null(result.Warning);
+        Assert.Equal(BubbleVisibilities.Always, result.Settings.ShowBubble);
+        Assert.False(result.Settings.SeenGettingStarted);
+        Assert.Equal(BubbleVisibilities.WhileDictating, PortableSettings.Default.ShowBubble);
+        Assert.False(PortableSettings.Default.SeenGettingStarted);
+    }
+
     [Fact]
     public void Uses_the_default_dictation_key_when_it_is_missing()
     {
@@ -183,6 +197,7 @@ public sealed class SettingsRepairTests : IDisposable
     [InlineData("""{ "SpokenCueVoice": "whisper" }""", """{ "SpokenCueVoice": "female" }""", "spoken cue voice")]
     [InlineData("""{ "ReadySoundVolume": -1 }""", """{ "ReadySoundVolume": 80 }""", "ready sound volume")]
     [InlineData("""{ "ReadySoundVolume": 101 }""", """{ "ReadySoundVolume": 80 }""", "ready sound volume")]
+    [InlineData("""{ "ShowBubble": "sometimes" }""", """{ "ShowBubble": "always" }""", "bubble")]
     public void One_invalid_setting_resets_only_its_group_to_the_default(string invalid, string defaults, string group)
     {
         var expected = Load(With(ValidFile, defaults));

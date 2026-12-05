@@ -38,7 +38,7 @@ internal static class BubbleDragProbe
         foreach (var modelLoaded in new[] { true, false })
         {
             var bubble = new DictationBubble();
-            bubble.ShowReady(PortableSettings.Default, modelLoaded);
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded);
             Flush(bubble);
             var before = Drawing.Of(bubble);
             var handle = new WindowInteropHelper(bubble).Handle;
@@ -137,7 +137,7 @@ internal static class BubbleDragProbe
         Forms.Screen source, Forms.Screen target, bool startsAtTop)
     {
         var bubble = new DictationBubble();
-        bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+        bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
         var handle = new WindowInteropHelper(bubble).Handle;
         bubble.MoveToScreen(target);
         bubble.UpdateLayout();

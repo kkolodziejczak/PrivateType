@@ -33,7 +33,7 @@ internal static class TeachProbe
         bubble.Show();
         try
         {
-            bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
+            bubble.ShowReady(ProbeSettings.BubbleAlwaysShown, modelLoaded: true);
             Flush(bubble);
             var menu = (ContextMenu)((FrameworkElement)bubble.FindName("BubbleShell")).ContextMenu;
             var teach = (MenuItem)bubble.FindName("TeachMenuItem");

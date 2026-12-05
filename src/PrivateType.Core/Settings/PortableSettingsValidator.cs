@@ -58,6 +58,10 @@ public static class PortableSettingsValidator
         new("spoken cue voice",
             settings => SpokenCueVoices.IsSupported(settings.SpokenCueVoice) ? null : "Choose a supported spoken cue voice.",
             settings => settings with { SpokenCueVoice = PortableSettings.Default.SpokenCueVoice }),
+        // A damaged value falls back to what files had before the choice existed: always on screen.
+        new("bubble",
+            settings => BubbleVisibilities.IsSupported(settings.ShowBubble) ? null : "Choose when the bubble is shown.",
+            settings => settings with { ShowBubble = BubbleVisibilities.Always }),
         new("ready sound volume",
             settings => settings.ReadySoundVolume is < 0 or > 100 ? "Choose a ready sound volume between 0 and 100%." : null,
             settings => settings with { ReadySoundVolume = PortableSettings.Default.ReadySoundVolume })
