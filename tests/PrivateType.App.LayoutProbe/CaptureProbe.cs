@@ -503,7 +503,7 @@ internal static class CaptureProbe
         {
             var shownPage = page;
             var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones, history,
-                chosen => (chosen, null), _ => new SilentMicrophone());
+                change => (change(PortableSettings.Default), null), _ => new SilentMicrophone());
             Draw(window, output, "getting-started", $"getting-started-{page + 1}", shown =>
             {
                 var tour = (GettingStartedWindow)shown;

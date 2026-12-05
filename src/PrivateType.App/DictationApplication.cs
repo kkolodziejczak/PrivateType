@@ -533,15 +533,14 @@ internal sealed class DictationApplication : IDisposable
         RecordDiagnostic("gettingstarted.closed");
     }
 
-    // A change made in the walkthrough is saved at once, as Settings saves; a shortcut another program holds is
-    // refused and the walkthrough says so.
-    private (PortableSettings Saved, string? Notice) ApplyGettingStartedChange(PortableSettings chosen)
+    // A change made in the walkthrough is saved at once, as Settings saves, on top of the current settings; a shortcut
+    // another program holds is refused and the walkthrough says so.
+    private (PortableSettings Saved, string? Notice) ApplyGettingStartedChange(Func<PortableSettings, PortableSettings> change)
     {
         if (settingsStore is not { } store)
             return (settings, null);
 
-        // The walkthrough never changes what the update check recorded.
-        chosen = chosen with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate };
+        var chosen = change(settings);
         string? notice = null;
         if (chosen.DictationKey != settings.DictationKey)
         {

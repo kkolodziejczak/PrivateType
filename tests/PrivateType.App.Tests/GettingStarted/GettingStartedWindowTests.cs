@@ -85,6 +85,22 @@ public sealed class GettingStartedWindowTests
         Assert.Equal("Ctrl+Shift+H", fixture.Applied[^1].HistoryShortcut.Label);
     }
 
+    // Teach can save phrases while the walkthrough is open; a later change there must not take them away again.
+    [Fact]
+    public void A_change_keeps_what_was_saved_elsewhere_while_the_walkthrough_was_open()
+    {
+        var fixture = new Fixture();
+        OnShownWindow(fixture, window =>
+        {
+            fixture.ChangeElsewhere(settings => settings with { Vocabulary = [new("Kubernetes")] });
+            window.ShowBubbleBox.SelectedValue = BubbleVisibilities.Always;
+        });
+
+        var saved = Assert.Single(fixture.Applied);
+        Assert.Equal(BubbleVisibilities.Always, saved.ShowBubble);
+        Assert.Equal("Kubernetes", Assert.Single(saved.Vocabulary).Phrase);
+    }
+
     [Fact]
     public void A_picker_shortcut_that_clashes_with_dictation_is_refused_with_a_reason()
     {
@@ -184,14 +200,17 @@ public sealed class GettingStartedWindowTests
         public List<FakeMicrophone> Microphones { get; } = [];
         public string? Refuse { get; init; }
 
-        public (PortableSettings Saved, string? Notice) Apply(PortableSettings chosen)
+        // Each change is made to what the app holds now, which may differ from what the walkthrough opened with.
+        public (PortableSettings Saved, string? Notice) Apply(Func<PortableSettings, PortableSettings> change)
         {
             if (Refuse is not null)
                 return (saved, Refuse);
-            Applied.Add(chosen);
-            saved = chosen;
+            saved = change(saved);
+            Applied.Add(saved);
             return (saved, null);
         }
+
+        public void ChangeElsewhere(Func<PortableSettings, PortableSettings> change) => saved = change(saved);
 
         public IAudioCapture Open(string id)
         {

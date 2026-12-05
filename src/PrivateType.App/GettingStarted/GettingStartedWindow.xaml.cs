@@ -12,8 +12,9 @@ using Input = System.Windows.Input;
 namespace PrivateType.App.GettingStarted;
 
 // The walkthrough shown once after the model is ready, and again from Settings → Getting started…. Each page lets
-// the person set something up and try it at once: every change is saved as it is made, through apply, which hands
-// back what was saved and why a choice was refused.
+// the person set something up and try it at once: every change is saved as it is made, through apply. It gets only
+// the one change, made to the app's own current settings (Teach may have saved phrases meanwhile), and hands back
+// what was saved and why a choice was refused.
 public partial class GettingStartedWindow : Window
 {
     internal const string SpeakToCheck = "Speak to check the bars move.";
@@ -21,7 +22,7 @@ public partial class GettingStartedWindow : Window
     internal const string NothingDictatedYet = "Nothing yet. Go back a page and try a dictation.";
 
     private readonly StackPanel[] pages;
-    private readonly Func<PortableSettings, (PortableSettings Saved, string? Notice)> apply;
+    private readonly Func<Func<PortableSettings, PortableSettings>, (PortableSettings Saved, string? Notice)> apply;
     private readonly DictationHistory history;
     private readonly Func<string, IAudioCapture> openMicrophone;
     private readonly bool ready;
@@ -36,7 +37,7 @@ public partial class GettingStartedWindow : Window
         PortableSettings settings,
         IReadOnlyList<MicrophoneOption> microphones,
         DictationHistory history,
-        Func<PortableSettings, (PortableSettings Saved, string? Notice)> apply,
+        Func<Func<PortableSettings, PortableSettings>, (PortableSettings Saved, string? Notice)> apply,
         Func<string, IAudioCapture>? openMicrophone = null)
     {
         InitializeComponent();
@@ -52,7 +53,12 @@ public partial class GettingStartedWindow : Window
         history.Changed += HistoryChanged;
         ShowSettings();
         ready = true;
-        Loaded += (_, _) => ShowPage(0);
+        // The practice box has the cursor, so a first dictation lands in it.
+        Loaded += (_, _) =>
+        {
+            ShowPage(0);
+            PracticeBox.Focus();
+        };
         Closed += (_, _) =>
         {
             history.Changed -= HistoryChanged;
@@ -104,9 +110,9 @@ public partial class GettingStartedWindow : Window
     }
 
     // Applies one change, keeps what was actually saved, and says why when a choice was refused.
-    private void Change(PortableSettings chosen)
+    private void Change(Func<PortableSettings, PortableSettings> change)
     {
-        var (saved, notice) = apply(chosen);
+        var (saved, notice) = apply(change);
         current = saved;
         ShowSettings();
         NoticeText.Text = notice ?? string.Empty;
@@ -143,7 +149,7 @@ public partial class GettingStartedWindow : Window
         if (!ready || MicrophoneBox.SelectedValue is not string id || id == current.MicrophoneId)
             return;
 
-        Change(current with { MicrophoneId = id });
+        Change(settings => settings with { MicrophoneId = id });
         if (page == 0)
             StartMicrophoneCheck();
     }
@@ -151,7 +157,7 @@ public partial class GettingStartedWindow : Window
     private void ShowBubbleChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ready && ShowBubbleBox.SelectedValue is string choice && choice != current.ShowBubble)
-            Change(current with { ShowBubble = choice });
+            Change(settings => settings with { ShowBubble = choice });
     }
 
     // The same keys Settings accepts; Tab and Esc move on.
@@ -175,7 +181,7 @@ public partial class GettingStartedWindow : Window
     internal void ChooseDictationKey(int virtualKey)
     {
         if (virtualKey != current.DictationKey)
-            Change(current with { DictationKey = virtualKey });
+            Change(settings => settings with { DictationKey = virtualKey });
     }
 
     private void StartRecordingHistoryShortcut(object sender, Input.KeyboardFocusChangedEventArgs e)
@@ -215,7 +221,7 @@ public partial class GettingStartedWindow : Window
         }
 
         if (chord != current.HistoryShortcut)
-            Change(current with { HistoryShortcut = chord });
+            Change(settings => settings with { HistoryShortcut = chord });
     }
 
     // Only the level of each 100 ms frame is used, to move the meter; the frame is cleared at once and never kept.
@@ -262,15 +268,23 @@ public partial class GettingStartedWindow : Window
             await CloseCaptureAsync(capture);
     }
 
+    // A microphone that fails while closing has nothing left to give back, and the check must never take the app down.
     private static async Task CloseCaptureAsync(IAudioCapture capture)
     {
         try
         {
             await capture.StopAsync(CancellationToken.None);
         }
-        finally
+        catch (Exception)
+        {
+        }
+
+        try
         {
             await capture.DisposeAsync();
+        }
+        catch (Exception)
+        {
         }
     }
 
