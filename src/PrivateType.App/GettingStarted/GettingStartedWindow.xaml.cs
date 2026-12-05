@@ -7,6 +7,7 @@ using PrivateType.App.Hotkeys;
 using PrivateType.App.Settings;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 using Input = System.Windows.Input;
 
 namespace PrivateType.App.GettingStarted;
@@ -14,11 +15,16 @@ namespace PrivateType.App.GettingStarted;
 // The walkthrough shown once after the model is ready, and again from Settings → Getting started…. Each page lets
 // the person set something up and try it at once: every change is saved as it is made, through apply. It gets only
 // the one change, made to the app's own current settings (Teach may have saved phrases meanwhile), and hands back
-// what was saved and why a choice was refused.
+// what was saved and why a choice was refused. A page with something to try unlocks Next once the app says it was
+// tried; Skip tour always works, so a missing microphone or a taken shortcut never traps anyone.
 public partial class GettingStartedWindow : Window
 {
     internal const string SpeakToCheck = "Speak to check the bars move.";
     internal const string MicrophoneUnavailable = "This microphone can't be opened. Check that it's connected, or choose another.";
+    internal const string NoSentence = "Dictate a sentence first. It appears here.";
+    private const int SetUp = 0;
+    private const int Recent = 1;
+    private const int Fix = 3;
 
     private readonly StackPanel[] pages;
     private readonly Func<Func<PortableSettings, PortableSettings>, (PortableSettings Saved, string? Notice)> apply;
@@ -31,6 +37,9 @@ public partial class GettingStartedWindow : Window
     // Each check started counts up, so a check that finishes opening after a newer one began is closed again.
     private int microphoneCheckNumber;
     private bool closed;
+    private bool dictated;
+    private bool openedRecent;
+    private bool openedTeach;
 
     internal GettingStartedWindow(
         PortableSettings settings,
@@ -39,7 +48,7 @@ public partial class GettingStartedWindow : Window
         Func<string, IAudioCapture>? openMicrophone = null)
     {
         InitializeComponent();
-        pages = [SetUpPage, RecentPage, TeachPage, PrivacyPage];
+        pages = [SetUpPage, RecentPage, MenuPage, FixPage, PrivacyPage];
         current = settings;
         this.apply = apply;
         this.openMicrophone = openMicrophone ?? (id => new DefaultMicrophoneCapture(id));
@@ -47,6 +56,7 @@ public partial class GettingStartedWindow : Window
         MicrophoneBox.SelectedValue = microphones.Any(microphone => microphone.Id == settings.MicrophoneId) ? settings.MicrophoneId : "default";
         ShowBubbleBox.ItemsSource = ChoiceOption.BubbleVisibilities;
         ShowSettings();
+        ShowLastDictation(null);
         ready = true;
         // The practice box has the cursor, so a first dictation lands in it.
         Loaded += (_, _) =>
@@ -63,7 +73,73 @@ public partial class GettingStartedWindow : Window
         };
     }
 
+    internal event Action? TeachRequested;
+    internal event Action? VocabularyRequested;
+
     internal int Page => page;
+
+    // The app's last dictation, or null once it was discarded. Any dictation made during the tour tries page 1.
+    internal void ShowLastDictation(string? text)
+    {
+        TeachSentence.Text = text ?? NoSentence;
+        TeachSentence.SetResourceReference(TextBlock.ForegroundProperty, text is null ? "ColorNeutral400" : "ColorText");
+        OpenTeachButton.IsEnabled = text is not null;
+        if (text is not null)
+            Tried(ref dictated);
+    }
+
+    internal void RecentDictationsOpened() => Tried(ref openedRecent);
+
+    internal void TeachOpened() => Tried(ref openedTeach);
+
+    internal void ShowTaught(TaughtTerms taught)
+    {
+        TaughtText.Text = $"Saved: {string.Join("; ", TaughtParts(taught))}.";
+        TaughtDone.Visibility = Visibility.Visible;
+    }
+
+    // A phrase that replaces a wording says which; one taught on its own was only added.
+    private static IEnumerable<string> TaughtParts(TaughtTerms taught) =>
+        taught.Entries.Select(entry => TaughtPart(entry.Phrase, taught.Corrections.Where(correction => correction.Phrase == entry.Phrase)));
+
+    private static string TaughtPart(string phrase, IEnumerable<VocabularyCorrection> replaced)
+    {
+        var heard = string.Join(", ", replaced.Select(correction => $"“{correction.Heard}”"));
+        return heard.Length == 0 ? $"{phrase} added to Vocabulary" : $"{phrase} replaces {heard}";
+    }
+
+    // Settings may have changed while Vocabulary was open over the walkthrough.
+    internal void ShowSaved(PortableSettings settings)
+    {
+        current = settings;
+        ShowSettings();
+        ShowProgress();
+    }
+
+    private void Tried(ref bool step)
+    {
+        step = true;
+        ShowProgress();
+    }
+
+    private bool CanContinue(int index) => index switch
+    {
+        SetUp => dictated,
+        Recent => openedRecent || current.DictationHistory == DictationHistoryRetentions.Off,
+        Fix => openedTeach,
+        _ => true
+    };
+
+    private void ShowProgress()
+    {
+        NextButton.IsEnabled = CanContinue(page);
+        ShowPracticeHint();
+        RecentDone.Visibility = openedRecent ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OpenTeach(object sender, RoutedEventArgs e) => TeachRequested?.Invoke();
+
+    private void OpenVocabulary(object sender, RoutedEventArgs e) => VocabularyRequested?.Invoke();
 
     private void Next(object sender, RoutedEventArgs e)
     {
@@ -92,6 +168,7 @@ public partial class GettingStartedWindow : Window
         BackButton.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
         NextButton.Content = index == pages.Length - 1 ? "Start dictating" : "Next";
         NoticeText.Visibility = Visibility.Collapsed;
+        ShowProgress();
         FollowMicrophoneCheck();
     }
 
@@ -129,14 +206,26 @@ public partial class GettingStartedWindow : Window
         if (MicrophoneBox.Items.Cast<MicrophoneOption>().Any(microphone => microphone.Id == current.MicrophoneId))
             MicrophoneBox.SelectedValue = current.MicrophoneId;
         ShowBubbleBox.SelectedValue = current.ShowBubble;
-        var dictation = DictationHotkey.Dictation(current.DictationKey).Label;
-        DictationKeyBox.Text = dictation;
-        PracticeHint.Text = current.ShortcutMode == DictationShortcutModes.Toggle
-            ? $"Press {dictation}, speak, then press it again. Your words appear here."
-            : $"Hold {dictation}, speak, and let go. Your words appear here.";
+        DictationKeyBox.Text = DictationHotkey.Dictation(current.DictationKey).Label;
+        ShowPracticeHint();
         HistoryShortcutBox.Text = current.HistoryShortcut.Label;
         ShowRecentHint();
         ShowBubbleHint.Text = ChoiceOption.BubbleHint(current.ShowBubble);
+    }
+
+    // What to try until a dictation arrives, then that it worked.
+    private void ShowPracticeHint()
+    {
+        var dictation = DictationHotkey.Dictation(current.DictationKey).Label;
+        PracticeHint.Text = dictated
+            ? "Nice, that worked."
+            : current.ShortcutMode == DictationShortcutModes.Toggle
+                ? $"Press {dictation}, say something, then press it again to continue."
+                : $"Hold {dictation} and say something to continue.";
+        PracticeIcon.Text = dictated ? "" : "";
+        var color = dictated ? "ColorSuccess" : "ColorNeutral400";
+        PracticeIcon.SetResourceReference(TextBlock.ForegroundProperty, color);
+        PracticeHint.SetResourceReference(TextBlock.ForegroundProperty, color);
     }
 
     // Page 2 shows no dictation itself: pressing the shortcut opens the real Recent dictations window with it.

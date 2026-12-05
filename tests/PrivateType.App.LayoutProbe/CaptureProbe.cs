@@ -499,24 +499,36 @@ internal static class CaptureProbe
         new(new Version(2, 1, 0), "2.1.0", new Uri("https://github.com/kkolodziejczak/privatetype/releases/tag/v2.1.0"),
             new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), notes);
 
-    // The walkthrough's four pages, with a practice dictation done and the meter caught mid-word.
+    // The walkthrough's five pages with each step tried, a fix saved on page 4, and the meter caught mid-word; and
+    // page 1 before the practice dictation, with Next still locked.
     private static void GettingStarted(string output)
     {
-        for (var page = 0; page < 4; page++)
+        for (var page = 0; page < 5; page++)
+            GettingStartedPage(output, page, $"getting-started-{page + 1}", tried: true);
+        GettingStartedPage(output, 0, "getting-started-1-waiting", tried: false);
+    }
+
+    private static void GettingStartedPage(string output, int page, string name, bool tried)
+    {
+        const string sentence = "The app uses model view model for the settings screen.";
+        var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones,
+            change => (change(PortableSettings.Default), null), _ => new SilentMicrophone());
+        Draw(window, output, "getting-started", name, shown =>
         {
-            var shownPage = page;
-            var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones,
-                change => (change(PortableSettings.Default), null), _ => new SilentMicrophone());
-            Draw(window, output, "getting-started", $"getting-started-{page + 1}", shown =>
+            var tour = (GettingStartedWindow)shown;
+            if (tried)
             {
-                var tour = (GettingStartedWindow)shown;
-                for (var step = 0; step < shownPage; step++)
-                    Click(tour.NextButton);
-                tour.PracticeBox.Text = "Testing one two three, this is my first dictation.";
-                for (var frame = 0; frame < 6; frame++)
-                    tour.MicrophoneMeter.Show(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 12 and < 30 ? 0.95 : 0.3).ToArray()));
-            });
-        }
+                tour.PracticeBox.Text = sentence;
+                tour.ShowLastDictation(sentence);
+                tour.RecentDictationsOpened();
+                tour.TeachOpened();
+                tour.ShowTaught(new TaughtTerms([new("MVVM")], [new("model view model", "MVVM")]));
+            }
+            for (var step = 0; step < page; step++)
+                Click(tour.NextButton);
+            for (var frame = 0; frame < 6; frame++)
+                tour.MicrophoneMeter.Show(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 12 and < 30 ? 0.95 : 0.3).ToArray()));
+        });
     }
 
     // The walkthrough's microphone check without a microphone: it opens, and nothing arrives.

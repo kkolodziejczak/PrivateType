@@ -12,7 +12,7 @@ Everything runs on your computer using NVIDIA's Parakeet TDT 0.6B v3 model, whic
 2. Unpack it into a folder you can write to (not `Program Files`).
 3. Start `PrivateType.exe`.
 4. Accept the model's terms and let PrivateType download it once (about 681 MiB).
-5. A short walkthrough opens: pick your microphone and watch its meter move, change the shortcut if you like, and try a first dictation right there. You can reopen it later from **Settings → Getting started…**.
+5. A short walkthrough opens: pick your microphone and watch its meter move, change the shortcut if you like, try a first dictation right there, get it back, and fix a word it misheard with Teach. Each step unlocks the next; **Skip tour** leaves at any time. You can reopen it later from **Settings → Getting started…**.
 
 To update, unpack the new ZIP and start the new `PrivateType.exe`. If an older copy is running, choose **Use** and PrivateType closes it so only one copy runs. Every copy shares your settings and the downloaded model. When updating from 1.x, your first shortcut becomes the dictation shortcut and your vocabulary across languages is merged into one list, while older copies still find their own settings unchanged.
 

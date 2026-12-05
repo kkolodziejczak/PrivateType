@@ -155,7 +155,7 @@ In **Teach from last dictation**:
 
 ## Other buttons
 
-**Getting started…** closes Settings and opens the walkthrough PrivateType shows once after the model is ready: pick a microphone and check its meter, change the dictation and picker shortcuts, try a dictation and get it back, and choose whether the bubble stays on screen. Each change there is saved as you make it. The GitHub mark beside × opens PrivateType's page on GitHub. **Licenses…** opens the third-party notices. **Diagnostics…** shows recent warnings and errors from this run; it never includes audio or dictated text, though you should still check it before sharing.
+**Getting started…** closes Settings and opens the walkthrough PrivateType shows once after the model is ready: pick a microphone and check its meter, change the dictation and picker shortcuts, try a dictation and get it back, fix a misheard word in it with Teach, and choose whether the bubble stays on screen. Each change there is saved as you make it, and a page you can try unlocks **Next** once you have tried it. The GitHub mark beside × opens PrivateType's page on GitHub. **Licenses…** opens the third-party notices. **Diagnostics…** shows recent warnings and errors from this run; it never includes audio or dictated text, though you should still check it before sharing.
 
 ## Settings that aren't in this window
 

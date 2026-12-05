@@ -116,11 +116,7 @@ internal sealed class DictationApplication : IDisposable
         bubble.VocabularyRequested += () => ShowSettings(openVocabulary: true);
         bubble.TeachRequested += ShowTeach;
         bubble.HistoryRequested += () => ShowHistory("menu");
-        lastDictation.Changed += () =>
-        {
-            bubble.SetTeachAvailable(lastDictation.HasValue);
-            trayMenu.Teach.IsEnabled = lastDictation.HasValue;
-        };
+        lastDictation.Changed += ShowLastDictation;
         bubble.QuitRequested += Quit;
         bubble.DiagnosticsRequested += () => ShowDiagnostics(owner: null);
         bubble.MicrophoneSettingsRequested += OpenMicrophoneSettings;
@@ -501,6 +497,8 @@ internal sealed class DictationApplication : IDisposable
         var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), ApplyGettingStartedChange);
         window.Loaded += (_, _) => BringToForeground(window);
         window.Closed += (_, _) => GettingStartedClosed();
+        window.TeachRequested += ShowTeach;
+        window.VocabularyRequested += ShowVocabulary;
         openGettingStartedWindow = window;
         window.Show();
         RecordDiagnostic("gettingstarted.opened");
@@ -819,6 +817,14 @@ internal sealed class DictationApplication : IDisposable
         Wpf.Application.Current.Shutdown();
     }
 
+    // Teach works on the last dictation, so it is offered only while there is one; the walkthrough shows it on page 4.
+    private void ShowLastDictation()
+    {
+        bubble.SetTeachAvailable(lastDictation.HasValue);
+        trayMenu.Teach.IsEnabled = lastDictation.HasValue;
+        openGettingStartedWindow?.ShowLastDictation(lastDictation.Current?.Text);
+    }
+
     // Opens on demand only. The sentence is discarded when the dialog closes, however it closes.
     private void ShowTeach()
     {
@@ -828,7 +834,7 @@ internal sealed class DictationApplication : IDisposable
         openHistoryWindow?.Close();
         hotkey.Suspend();
         var window = new TeachWindow(dictation, SaveTaughtPhrases);
-        window.Loaded += (_, _) => BringToForeground(window);
+        window.Loaded += (_, _) => TeachShown(window);
         openTeachWindow = window;
         try
         {
@@ -842,7 +848,33 @@ internal sealed class DictationApplication : IDisposable
         }
 
         if (window.OpensVocabularyAfterClose)
+            ShowVocabulary();
+    }
+
+    // Opening Teach, from anywhere, is the walkthrough's page 4 step.
+    private void TeachShown(TeachWindow window)
+    {
+        BringToForeground(window);
+        openGettingStartedWindow?.TeachOpened();
+    }
+
+    // Settings guards against opening beside the walkthrough, which saves as it goes. Vocabulary asked for from the
+    // walkthrough or from a Teach it opened is safe: Settings is modal, so the walkthrough can't save until it closes,
+    // and then shows what Settings saved.
+    private void ShowVocabulary()
+    {
+        if (openGettingStartedWindow is not { } walkthrough)
+        {
             ShowSettings(openVocabulary: true);
+            return;
+        }
+        if (settingsStore is not { } store || openSettingsWindow is not null || openTeachWindow is not null)
+            return;
+
+        EditSettings(store, openVocabulary: true);
+        // Getting started… in Settings has nothing to open: the walkthrough is open already.
+        gettingStartedAfterSettings = false;
+        walkthrough.ShowSaved(settings);
     }
 
     // Adds the phrases and the wordings they replace in one save, or none of them. In-memory
@@ -871,6 +903,7 @@ internal sealed class DictationApplication : IDisposable
         }
 
         settings = candidate;
+        openGettingStartedWindow?.ShowTaught(taught);
         RecordDiagnostic("vocabulary.taught");
         return null;
     }
@@ -992,7 +1025,14 @@ internal sealed class DictationApplication : IDisposable
         };
         openHistoryWindow = window;
         window.Show();
+        HistoryShown(window, source);
+    }
+
+    // Opening Recent dictations, from anywhere, is the walkthrough's page 2 step.
+    private void HistoryShown(DictationHistoryWindow window, string source)
+    {
         RecordDiagnostic("history.opened", details: [("source", source), ("foreground", window.TakeForeground())]);
+        openGettingStartedWindow?.RecentDictationsOpened();
     }
 
     // Pastes into the window that was active when the list opened. When that window cannot take

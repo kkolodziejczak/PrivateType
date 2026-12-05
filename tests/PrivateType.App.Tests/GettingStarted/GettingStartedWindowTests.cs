@@ -7,6 +7,7 @@ using PrivateType.App.GettingStarted;
 using PrivateType.App.Tests.Licenses;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
+using PrivateType.Core.Vocabulary;
 
 namespace PrivateType.App.Tests.GettingStarted;
 
@@ -17,25 +18,143 @@ public sealed class GettingStartedWindowTests
     private static readonly IReadOnlyList<MicrophoneOption> Microphones = [new("default", "System default"), new("usb", "USB microphone")];
 
     [Fact]
-    public void Walks_through_four_pages_and_closes_on_start_dictating()
+    public void Walks_through_five_pages_trying_each_step_and_closes_on_start_dictating()
     {
         var steps = new List<(int Page, Visibility Back, object Next)>();
         var closed = false;
         OnShownWindow(new Fixture(), window =>
         {
             window.Closed += (_, _) => closed = true;
-            for (var step = 0; step < 4; step++)
+            for (var step = 0; step < 5; step++)
             {
                 steps.Add((window.Page, window.BackButton.Visibility, window.NextButton.Content));
+                TryStep(window);
                 Click(window.NextButton);
                 Flush(window);
             }
         });
 
         Assert.Equal(
-            [(0, Visibility.Collapsed, "Next"), (1, Visibility.Visible, "Next"), (2, Visibility.Visible, "Next"), (3, Visibility.Visible, "Start dictating")],
+            [(0, Visibility.Collapsed, "Next"), (1, Visibility.Visible, "Next"), (2, Visibility.Visible, "Next"), (3, Visibility.Visible, "Next"),
+             (4, Visibility.Visible, "Start dictating")],
             steps);
         Assert.True(closed);
+    }
+
+    // Each hands-on page unlocks Next only once its step was tried; a page with nothing to try is open at once.
+    [Fact]
+    public void Next_unlocks_on_each_page_only_after_its_step_was_tried()
+    {
+        var unlocked = OnShownWindow(new Fixture(), window =>
+        {
+            var shown = new List<(int Page, bool Before, bool After)>();
+            for (var step = 0; step < 5; step++)
+            {
+                var before = window.NextButton.IsEnabled;
+                TryStep(window);
+                shown.Add((window.Page, before, window.NextButton.IsEnabled));
+                Click(window.NextButton);
+            }
+            return shown;
+        });
+
+        Assert.Equal([(0, false, true), (1, false, true), (2, true, true), (3, false, true), (4, true, true)], unlocked);
+    }
+
+    [Fact]
+    public void A_practice_dictation_says_it_worked_and_stays_tried_after_going_back()
+    {
+        var (worked, backAgain) = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowLastDictation("Testing one two three.");
+            var text = window.PracticeHint.Text;
+            Click(window.NextButton);
+            Click(window.BackButton);
+            return (text, window.NextButton.IsEnabled);
+        });
+
+        Assert.Equal("Nice, that worked.", worked);
+        Assert.True(backAgain);
+    }
+
+    [Fact]
+    public void The_second_page_says_when_recent_dictations_opened()
+    {
+        var done = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowLastDictation("Testing.");
+            Click(window.NextButton);
+            window.RecentDictationsOpened();
+            return window.RecentDone.Visibility;
+        });
+
+        Assert.Equal(Visibility.Visible, done);
+    }
+
+    // With Recent dictations off its shortcut does nothing, so there is nothing to try on that page.
+    [Fact]
+    public void With_recent_dictations_off_the_second_page_is_open_at_once()
+    {
+        var fixture = new Fixture { Settings = PortableSettings.Default with { DictationHistory = DictationHistoryRetentions.Off } };
+        var open = OnShownWindow(fixture, window =>
+        {
+            window.ShowLastDictation("Testing.");
+            Click(window.NextButton);
+            return window.NextButton.IsEnabled;
+        });
+
+        Assert.True(open);
+    }
+
+    // Page 4 shows the sentence Teach would open on, asks the app for the real Teach window, and confirms a saved fix.
+    [Fact]
+    public void The_fix_page_opens_teach_on_the_last_dictation_and_confirms_what_was_saved()
+    {
+        var asked = new List<string>();
+        var (sentence, teachEnabled, saved) = OnShownWindow(new Fixture(), window =>
+        {
+            window.TeachRequested += () => asked.Add("teach");
+            window.VocabularyRequested += () => asked.Add("vocabulary");
+            window.ShowLastDictation("The app uses model view model for the settings screen.");
+            var shown = (window.TeachSentence.Text, window.OpenTeachButton.IsEnabled);
+            Click(window.OpenTeachButton);
+            window.TeachOpened();
+            window.ShowTaught(new TaughtTerms([new("MVVM")], [new("model view model", "MVVM")]));
+            Click(window.OpenVocabularyButton);
+            return (shown.Text, shown.IsEnabled, window.TaughtText.Text);
+        });
+
+        Assert.Equal("The app uses model view model for the settings screen.", sentence);
+        Assert.True(teachEnabled);
+        Assert.Equal("Saved: MVVM replaces “model view model”.", saved);
+        Assert.Equal(["teach", "vocabulary"], asked);
+    }
+
+    // Teach discards the sentence when it closes, and a new dictation starts by discarding the last one.
+    [Fact]
+    public void Without_a_sentence_teach_cannot_be_opened()
+    {
+        var (sentence, enabled) = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowLastDictation("Testing.");
+            window.ShowLastDictation(null);
+            return (window.TeachSentence.Text, window.OpenTeachButton.IsEnabled);
+        });
+
+        Assert.Equal("Dictate a sentence first. It appears here.", sentence);
+        Assert.False(enabled);
+    }
+
+    [Fact]
+    public void A_phrase_taught_without_a_replaced_wording_is_named_as_added()
+    {
+        var saved = OnShownWindow(new Fixture(), window =>
+        {
+            window.ShowTaught(new TaughtTerms([new("Kubernetes")], []));
+            return window.TaughtText.Text;
+        });
+
+        Assert.Equal("Saved: Kubernetes added to Vocabulary.", saved);
     }
 
     [Fact]
@@ -49,7 +168,7 @@ public sealed class GettingStartedWindowTests
         });
 
         Assert.Equal(0x52, Assert.Single(fixture.Applied).DictationKey);
-        Assert.Equal("Hold Ctrl+Shift+R, speak, and let go. Your words appear here.", hint);
+        Assert.Equal("Hold Ctrl+Shift+R and say something to continue.", hint);
         Assert.Equal(Visibility.Collapsed, notice);
     }
 
@@ -128,6 +247,7 @@ public sealed class GettingStartedWindowTests
             microphone.Deliver(frame);
             Flush(window);
             var shown = (microphone.Id, window.MicrophoneCheckText.Text);
+            window.ShowLastDictation("Testing.");
             Click(window.NextButton);
             Flush(window);
             Assert.True(microphone.Closed);
@@ -147,6 +267,7 @@ public sealed class GettingStartedWindowTests
         OnShownWindow(fixture, window =>
         {
             window.MicrophoneBox.SelectedValue = "usb";
+            window.ShowLastDictation("Testing.");
             Click(window.NextButton);
             fixture.Microphones[0].FinishClosing();
             Flush(window);
@@ -185,6 +306,23 @@ public sealed class GettingStartedWindowTests
         var hint = OnShownWindow(fixture, window => window.RecentHint.Text);
 
         Assert.Equal("Recent dictations are off, so nothing is kept. Turn them on in Settings, under Recent dictations.", hint);
+    }
+
+    // What the app tells the walkthrough when the person tries the step on the page shown.
+    private static void TryStep(GettingStartedWindow window)
+    {
+        switch (window.Page)
+        {
+            case 0:
+                window.ShowLastDictation("Testing one two three.");
+                break;
+            case 1:
+                window.RecentDictationsOpened();
+                break;
+            case 3:
+                window.TeachOpened();
+                break;
+        }
     }
 
     private static void OnShownWindow(Fixture fixture, Action<GettingStartedWindow> act) =>

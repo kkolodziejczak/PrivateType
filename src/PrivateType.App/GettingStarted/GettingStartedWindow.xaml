@@ -27,6 +27,25 @@
         <Setter Property="Margin" Value="4,0" />
         <Setter Property="Fill" Value="{DynamicResource ColorNeutral600}" />
       </Style>
+      <!-- A step's small icon (Segoe Fluent Icons), and the green line that says it was tried. -->
+      <Style x:Key="StepIcon" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,2,8,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorNeutral400}" />
+      </Style>
+      <Style x:Key="DoneIcon" TargetType="TextBlock" BasedOn="{StaticResource StepIcon}">
+        <Setter Property="Text" Value="&#xE73E;" />
+        <Setter Property="Margin" Value="0,1,8,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorSuccess}" />
+      </Style>
+      <Style x:Key="DoneText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorSuccess}" />
+      </Style>
       <!-- A drawing of the bubble's menu rows on page 3; not clickable. -->
       <Style x:Key="MenuRow" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
@@ -111,7 +130,15 @@
           <TextBlock Style="{StaticResource GroupLabel}" Margin="0,20,0,8" Text="TRY IT" />
           <TextBox x:Name="PracticeBox" MinHeight="64" Padding="8,6" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                    AutomationProperties.Name="Practice dictation" />
-          <TextBlock x:Name="PracticeHint" Style="{StaticResource Body}" Margin="0,8,0,0" FontSize="12" />
+          <!-- Says what to try until a dictation arrives, then that it worked: that unlocks Next. -->
+          <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="PracticeIcon" Style="{StaticResource StepIcon}" />
+            <TextBlock x:Name="PracticeHint" Grid.Column="1" Style="{StaticResource Body}" FontSize="12" />
+          </Grid>
         </StackPanel>
 
         <!-- 2 · Get a dictation back: the picker shortcut, and the dictation it would hand back now. -->
@@ -135,10 +162,14 @@
           <!-- No dictation is shown here: pressing the shortcut opens the real Recent dictations window. -->
           <TextBlock x:Name="RecentHint" Style="{StaticResource Body}" Margin="0,18,0,0" />
           <TextBlock x:Name="RecentNote" Style="{StaticResource Body}" Margin="0,10,0,0" Text="Kept in memory only, never saved to disk." />
+          <StackPanel x:Name="RecentDone" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource DoneIcon}" />
+            <TextBlock Style="{StaticResource DoneText}" Text="Recent dictations opened." />
+          </StackPanel>
         </StackPanel>
 
         <!-- 3 · Teach it your words: where Vocabulary and Teach live. The menu is a drawing of the bubble's. -->
-        <StackPanel x:Name="TeachPage" Visibility="Hidden">
+        <StackPanel x:Name="MenuPage" Visibility="Hidden">
           <TextBlock Style="{StaticResource Heading}" Text="Teach it your words" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,18" IsHitTestVisible="False">
             <Grid VerticalAlignment="Top">
@@ -166,7 +197,48 @@
           <TextBlock Style="{StaticResource Body}" Text="Drag the bubble to move it anywhere on the screen. Right-click it, or the tray icon, for Recent dictations, Vocabulary and Teach. Fixes you save correct future dictations." />
         </StackPanel>
 
-        <!-- 4 · Everything stays on this PC, and whether the bubble stays on screen. -->
+        <!-- 4 · Fix a word it got wrong: the real Teach window, on the sentence just dictated. -->
+        <StackPanel x:Name="FixPage" Visibility="Hidden">
+          <TextBlock Style="{StaticResource Heading}" Text="Fix a word it got wrong" />
+          <TextBlock Style="{StaticResource Body}" Margin="0,0,0,6" Text="Your practice sentence:" />
+          <Border Padding="10,8" Background="{DynamicResource ColorNeutral900}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="6">
+            <TextBlock x:Name="TeachSentence" FontSize="13" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis" />
+          </Border>
+          <Button x:Name="OpenTeachButton" Margin="0,10,0,0" HorizontalAlignment="Left" Height="32" Padding="16,0" Content="Open Teach" Click="OpenTeach" />
+          <Border Margin="0,16,0,0" Padding="14,10" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+              <TextBlock FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8" Text="Find it later" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <!-- Segoe Fluent Icons: a speech bubble, and the taskbar corner where the tray icon sits. -->
+                <TextBlock Style="{StaticResource StepIcon}" Text="&#xE8BD;" />
+                <TextBlock Grid.Column="1" Style="{StaticResource Body}" FontSize="12" Text="Right-click the bubble, then Teach from last dictation…" />
+                <TextBlock Grid.Row="1" Style="{StaticResource StepIcon}" Margin="0,8,8,0" Text="&#xE75B;" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="0,6,0,0" FontSize="12"
+                           Text="Or right-click the tray icon. It's always there, even when the bubble is hidden." />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Grid x:Name="TaughtDone" Margin="0,12,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource DoneIcon}" />
+            <TextBlock x:Name="TaughtText" Grid.Column="1" Style="{StaticResource DoneText}" TextWrapping="Wrap" />
+            <Button x:Name="OpenVocabularyButton" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Height="30" Padding="14,0" Content="Open Vocabulary" Click="OpenVocabulary" />
+          </Grid>
+        </StackPanel>
+
+        <!-- 5 · Everything stays on this PC, and whether the bubble stays on screen. -->
         <StackPanel x:Name="PrivacyPage" Visibility="Hidden">
           <TextBlock Style="{StaticResource Heading}" Text="Everything stays on this PC" />
           <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14" Text="Your voice is processed on this computer." />
@@ -198,6 +270,7 @@
       <StackPanel Grid.Row="2">
         <TextBlock x:Name="NoticeText" Margin="28,0,28,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource ColorWarning}" Visibility="Collapsed" />
         <StackPanel x:Name="Dots" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,14" AutomationProperties.Name="Page">
+          <Ellipse Style="{StaticResource Dot}" />
           <Ellipse Style="{StaticResource Dot}" />
           <Ellipse Style="{StaticResource Dot}" />
           <Ellipse Style="{StaticResource Dot}" />
