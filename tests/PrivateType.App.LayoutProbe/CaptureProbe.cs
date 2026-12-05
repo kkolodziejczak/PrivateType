@@ -10,6 +10,7 @@ using System.Windows.Threading;
 using PrivateType.App.Bubble;
 using PrivateType.App.Copies;
 using PrivateType.App.Diagnostics;
+using PrivateType.App.GettingStarted;
 using PrivateType.App.History;
 using PrivateType.App.Interop;
 using PrivateType.App.Licenses;
@@ -54,6 +55,7 @@ internal static class CaptureProbe
             Teach(output);
             Vocabulary(output);
             Prompts(output);
+            GettingStarted(output);
         }
         finally
         {
@@ -491,6 +493,38 @@ internal static class CaptureProbe
     private static LatestRelease SampleRelease(string notes) =>
         new(new Version(2, 1, 0), "2.1.0", new Uri("https://github.com/kkolodziejczak/privatetype/releases/tag/v2.1.0"),
             new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), notes);
+
+    // The walkthrough's four pages, with a practice dictation done and the meter caught mid-word.
+    private static void GettingStarted(string output)
+    {
+        var history = new DictationHistory(TimeProvider.System);
+        history.Add(new FinalizedDictation("Testing one two three, this is my first dictation."));
+        for (var page = 0; page < 4; page++)
+        {
+            var shownPage = page;
+            var window = new GettingStartedWindow(PortableSettings.Default, ProbeSettings.Microphones, history,
+                chosen => (chosen, null), _ => new SilentMicrophone());
+            Draw(window, output, "getting-started", $"getting-started-{page + 1}", shown =>
+            {
+                var tour = (GettingStartedWindow)shown;
+                for (var step = 0; step < shownPage; step++)
+                    Click(tour.NextButton);
+                tour.PracticeBox.Text = "Testing one two three, this is my first dictation.";
+                for (var frame = 0; frame < 6; frame++)
+                    tour.MicrophoneMeter.Show(new AudioMeter(0.72, Enumerable.Range(0, 44).Select(index => index is > 12 and < 30 ? 0.95 : 0.3).ToArray()));
+            });
+        }
+    }
+
+    // The walkthrough's microphone check without a microphone: it opens, and nothing arrives.
+    private sealed class SilentMicrophone : IAudioCapture
+    {
+        public event Func<ReadOnlyMemory<byte>, ValueTask>? PcmAvailable { add { } remove { } }
+        public event Action<Exception>? Faulted { add { } remove { } }
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 
     private static void Prompts(string output)
     {

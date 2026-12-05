@@ -44,6 +44,10 @@ Some `Win` shortcuts, like `Win+L`, are reserved by Windows and can't be used.
 
 **Show in clipboard history** (off by default, available only with **Pasting**) lets pasted dictations show up in Windows clipboard history (`Win+V`). Windows keeps those entries until you clear them or restart, and other clipboard tools can read them. Cloud clipboard skips dictated text either way.
 
+### Bubble
+
+**Show bubble** decides whether the bubble stays on screen. **Only while dictating** (the default for new installs) keeps nothing on screen at rest: the bubble appears at the bottom centre of the screen you are dictating into, shows what it hears, and hides again once the text is in. **Always** (what settings saved before 2.0 keep) leaves the round bubble where you drag it, ready to right-click. Either way, the tray icon's menu has **Recent dictations…**, **Teach from last dictation…**, **Vocabulary…** and **Settings…**.
+
 ![Settings, General tab, bottom](images/settings-general-bottom.png)
 
 ### Startup
@@ -151,10 +155,10 @@ In **Teach from last dictation**:
 
 ## Other buttons
 
-**Licenses…** opens the third-party notices. **Diagnostics…** shows recent warnings and errors from this run; it never includes audio or dictated text, though you should still check it before sharing.
+**Getting started…** closes Settings and opens the walkthrough PrivateType shows once after the model is ready: pick a microphone and check its meter, change the dictation and picker shortcuts, try a dictation and get it back, and choose whether the bubble stays on screen. Each change there is saved as you make it. The GitHub mark beside × opens PrivateType's page on GitHub. **Licenses…** opens the third-party notices. **Diagnostics…** shows recent warnings and errors from this run; it never includes audio or dictated text, though you should still check it before sharing.
 
 ## Settings that aren't in this window
 
-Drag the bubble by its icon to move it; PrivateType remembers where you left it relative to the screen.
+With **Show bubble** set to **Always**, drag the bubble by its icon to move it; PrivateType remembers where you left it relative to the screen.
 
 Settings and vocabulary are saved in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your computer; it also remembers when PrivateType last checked for updates and which version you skipped. A setting with a value PrivateType doesn't support resets to its default on startup; a file that can't be read at all starts over with default settings. Fields that changed in 2.0 are written under new names, so older copies still find their own settings intact, and settings added by newer versions stay untouched when an older version saves.

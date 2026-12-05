@@ -1,8 +1,9 @@
 namespace PrivateType.Core.Dictation;
 
-internal static class AudioSpectrumAnalyzer
+// Public so the app's microphone check draws the same meter as a dictation.
+public static class AudioSpectrumAnalyzer
 {
-    internal const int BandCount = 44;
+    public const int BandCount = 44;
 
     private const int SampleRate = 16_000;
     private const int AnalysisSampleCount = 1_024;
@@ -11,7 +12,7 @@ internal static class AudioSpectrumAnalyzer
     private static readonly double[] Window = CreateHannWindow();
     private static readonly double[] GoertzelCoefficients = CreateGoertzelCoefficients();
 
-    internal static AudioMeter Analyze(ReadOnlySpan<byte> pcm)
+    public static AudioMeter Analyze(ReadOnlySpan<byte> pcm)
     {
         var sampleCount = Math.Min(AnalysisSampleCount, pcm.Length / 2);
         if (sampleCount == 0)

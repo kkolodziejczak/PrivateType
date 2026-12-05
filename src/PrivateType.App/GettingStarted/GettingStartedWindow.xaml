@@ -1,0 +1,212 @@
+<Window x:Class="PrivateType.App.GettingStarted.GettingStartedWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bubble="clr-namespace:PrivateType.App.Bubble"
+        Title="Getting started with PrivateType" Icon="/PrivateType;component/Assets/PrivateType.ready.ico" Width="580" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" WindowStyle="None" UseLayoutRounding="True" AllowsTransparency="True"
+        Background="Transparent" Foreground="{DynamicResource ColorText}" FontFamily="{DynamicResource AppFont}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/PrivateType;component/Styles/FormStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Heading" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,14" />
+      </Style>
+      <Style x:Key="Body" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorNeutral400}" />
+        <Setter Property="LineHeight" Value="19" />
+      </Style>
+      <Style x:Key="Dot" TargetType="Ellipse">
+        <Setter Property="Width" Value="7" />
+        <Setter Property="Height" Value="7" />
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="Fill" Value="{DynamicResource ColorNeutral600}" />
+      </Style>
+      <!-- A drawing of the bubble's menu rows on page 3; not clickable. -->
+      <Style x:Key="MenuRow" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorText}" />
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Border Margin="8" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="12">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="40" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <!-- The same title bar as Settings: app icon, name, and what this window is for. -->
+      <Border Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" MouseLeftButtonDown="DragWindow">
+        <Grid Margin="16,0,8,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Image Style="{StaticResource AppMark}" />
+            <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="PrivateType" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorNeutral400}" Text="getting started" />
+          </StackPanel>
+          <Button Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18"
+                  Style="{StaticResource GhostButton}" Click="Skip" AutomationProperties.Name="Close" />
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1" Margin="28,22,28,8">
+        <!-- 1 · Set up and try it: microphone with a live meter, the shortcut, and a box the practice dictation goes into. -->
+        <StackPanel x:Name="SetUpPage">
+          <TextBlock Style="{StaticResource Heading}" Text="Set up and try it" />
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Microphone" />
+                <ComboBox x:Name="MicrophoneBox" Grid.Column="1" Style="{StaticResource ValuePicker}" AutomationProperties.Name="Microphone" SelectedValuePath="Id"
+                          SelectionChanged="MicrophoneChanged">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Grid Margin="0,2,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                  <bubble:VoiceMeter x:Name="MicrophoneMeter" VerticalAlignment="Center" AutomationProperties.Name="Microphone level" />
+                  <TextBlock x:Name="MicrophoneCheckText" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorNeutral400}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Dictate with" />
+                <TextBox x:Name="DictationKeyBox" Grid.Column="1" Style="{StaticResource KeycapRecorder}" Margin="-4,1.6,0,-1.6" PreviewKeyDown="RecordDictationKey"
+                         ToolTip="Click, then press Ctrl+Shift plus a key." AutomationProperties.Name="Dictation shortcut" />
+              </Grid>
+              <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8" Text="Click the keys to change them: Ctrl+Shift plus a letter, number, or function key." />
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource GroupLabel}" Margin="0,20,0,8" Text="TRY IT" />
+          <TextBox x:Name="PracticeBox" MinHeight="64" Padding="8,6" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="Practice dictation" />
+          <TextBlock x:Name="PracticeHint" Style="{StaticResource Body}" Margin="0,8,0,0" FontSize="12" />
+        </StackPanel>
+
+        <!-- 2 · Get a dictation back: the picker shortcut, and the dictation it would hand back now. -->
+        <StackPanel x:Name="RecentPage" Visibility="Hidden">
+          <TextBlock Style="{StaticResource Heading}" Text="Get a dictation back" />
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Picker shortcut" />
+                <TextBox x:Name="HistoryShortcutBox" Grid.Column="1" Style="{StaticResource KeycapRecorder}" Margin="-4,1.6,0,-1.6"
+                         ToolTip="Click, then press the new shortcut, for example Win+Shift+V." AutomationProperties.Name="Recent dictations shortcut"
+                         GotKeyboardFocus="StartRecordingHistoryShortcut" LostKeyboardFocus="StopRecordingHistoryShortcut" />
+              </Grid>
+              <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8" Text="Click the keys to change them." />
+            </StackPanel>
+          </Border>
+          <Border Margin="0,16,0,0" Padding="14,10" Background="{DynamicResource ColorBg}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+              <TextBlock x:Name="LatestDictationText" FontSize="13" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="LatestDictationNote" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource ColorNeutral600}" />
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="RecentHint" Style="{StaticResource Body}" Margin="0,14,0,0" />
+        </StackPanel>
+
+        <!-- 3 · Teach it your words: where Vocabulary and Teach live. The menu is a drawing of the bubble's. -->
+        <StackPanel x:Name="TeachPage" Visibility="Hidden">
+          <TextBlock Style="{StaticResource Heading}" Text="Teach it your words" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,18" IsHitTestVisible="False">
+            <Border Width="44" Height="44" VerticalAlignment="Top" CornerRadius="22" Background="{DynamicResource ColorNeutral900}">
+              <Grid Width="22" Height="22">
+                <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="6,1,6,7" />
+                <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.5" Stretch="Uniform" Margin="2,8,2,0" />
+              </Grid>
+            </Border>
+            <Border Margin="10,0,0,0" Padding="0,4" Background="{DynamicResource ColorSurface}" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
+              <StackPanel>
+                <TextBlock Style="{StaticResource MenuRow}" Text="Recent dictations…" />
+                <TextBlock Style="{StaticResource MenuRow}" Text="Vocabulary…" />
+                <TextBlock Style="{StaticResource MenuRow}" Text="Teach from last dictation…" />
+                <Border Height="1" Margin="8,2" Background="{DynamicResource ColorDivider}" />
+                <TextBlock Style="{StaticResource MenuRow}" Text="Settings…" />
+                <TextBlock Style="{StaticResource MenuRow}" Text="Quit" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <TextBlock Style="{StaticResource Body}" Text="Right-click the bubble or the tray icon for Vocabulary and Teach. Fixes you save correct future dictations." />
+        </StackPanel>
+
+        <!-- 4 · Everything stays on this PC, and whether the bubble stays on screen. -->
+        <StackPanel x:Name="PrivacyPage" Visibility="Hidden">
+          <TextBlock Style="{StaticResource Heading}" Text="Everything stays on this PC" />
+          <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14" Text="Your voice is processed on this computer." />
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{StaticResource SettingsLabelColumn}" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RowLabel}" Text="Show bubble" />
+                <ComboBox x:Name="ShowBubbleBox" Grid.Column="1" Style="{StaticResource ValuePicker}" SelectedValuePath="Id" AutomationProperties.Name="Show bubble"
+                          SelectionChanged="ShowBubbleChanged">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Foreground="{DynamicResource ColorText}" Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <TextBlock x:Name="ShowBubbleHint" Style="{StaticResource PageNote}" Margin="0,0,0,8" />
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource Body}" Margin="0,14,0,0" Text="Change anything later in Settings." />
+        </StackPanel>
+      </Grid>
+
+      <!-- A refused shortcut says why here, on whichever page it was chosen. -->
+      <StackPanel Grid.Row="2">
+        <TextBlock x:Name="NoticeText" Margin="28,0,28,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource ColorWarning}" Visibility="Collapsed" />
+        <StackPanel x:Name="Dots" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,14" AutomationProperties.Name="Page">
+          <Ellipse Style="{StaticResource Dot}" />
+          <Ellipse Style="{StaticResource Dot}" />
+          <Ellipse Style="{StaticResource Dot}" />
+          <Ellipse Style="{StaticResource Dot}" />
+        </StackPanel>
+        <!-- The same slim footer as Settings: skipping is quiet, the next step is filled at the right. -->
+        <Border Padding="24,10,16,12" BorderBrush="{DynamicResource ColorHairline}" BorderThickness="0,1,0,0">
+          <Grid>
+            <Button x:Name="SkipButton" HorizontalAlignment="Left" Style="{StaticResource GhostButton}" Height="32" Padding="12,0" Content="Skip tour" Click="Skip" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="BackButton" Margin="0,0,8,0" Height="32" Padding="16,0" Content="Back" Click="Back" />
+              <Button x:Name="NextButton" Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0" Content="Next" Click="Next" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

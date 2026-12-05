@@ -24,9 +24,6 @@ public enum BubbleAction
 
 public partial class DictationBubble : Window
 {
-    internal const int SpectrumBarCount = 44;
-    // The live level is drawn as a row of bars, each the loudest of its group of spectrum bins.
-    internal const int MeterBarCount = 20;
     internal const string ModelLoadingTitle = "Loading the model";
     internal const string ModelLoadingHint = "Keep holding. Listening starts when it's ready.";
     internal const string ModelLoadingToggleHint = "Listening starts when it's ready.";
@@ -54,9 +51,6 @@ public partial class DictationBubble : Window
     private const double MinimumVisibleExtent = 24;
     private const nint HtClient = 1;
     private const nint HtTransparent = -1;
-    private readonly AdaptiveAudioMeter adaptiveAudioMeter = new();
-    private readonly List<ScaleTransform> meterScales = [];
-    private readonly double[] smoothedSpectrum = new double[SpectrumBarCount];
     private readonly DispatcherTimer stillLoadingTimer = new() { Interval = StillLoadingAfter };
     private bool active;
     private bool recordingIndicatorVisible;
@@ -79,7 +73,6 @@ public partial class DictationBubble : Window
         Menu.PlacementTarget = BubbleShell;
         Menu.Placement = PlacementMode.Right;
         Menu.HorizontalOffset = 8;
-        CreateWaveformBars();
         stillLoadingTimer.Tick += (_, _) =>
         {
             stillLoadingTimer.Stop();
@@ -271,37 +264,8 @@ public partial class DictationBubble : Window
 
     public void ShowAudioMeter(AudioMeter meter)
     {
-        if (!recordingVisualsActive)
-            return;
-
-        // The gain keeps the spectrum's shape readable; the bars' height still follows the real loudness.
-        var loudness = MeterLoudness(meter.Level);
-        meter = adaptiveAudioMeter.Normalize(meter);
-        var level = Math.Clamp(meter.Level, 0, 1);
-        for (var index = 0; index < smoothedSpectrum.Length; index++)
-        {
-            var target = index < meter.Spectrum.Count ? Math.Clamp(meter.Spectrum[index], 0, 1) * loudness : 0;
-            smoothedSpectrum[index] += (target - smoothedSpectrum[index]) * 0.68;
-        }
-
-        for (var bar = 0; bar < meterScales.Count; bar++)
-        {
-            var start = bar * SpectrumBarCount / MeterBarCount;
-            var end = (bar + 1) * SpectrumBarCount / MeterBarCount;
-            var loudest = 0.0;
-            for (var bin = start; bin < end; bin++)
-                loudest = Math.Max(loudest, smoothedSpectrum[bin]);
-            meterScales[bar].ScaleY = Math.Max(0.15, loudest);
-        }
-
-        WaveformBars.Opacity = 0.7 + (level * 0.3);
-    }
-
-    // Maps the raw level to a bar ceiling: about -32 dB keeps a quarter of the height, -6 dB and louder the full height.
-    internal static double MeterLoudness(double rawLevel)
-    {
-        var decibels = 20 * Math.Log10(Math.Max(rawLevel, 0.0001));
-        return Math.Clamp(0.25 + (0.75 * (decibels + 32) / 26), 0.25, 1);
+        if (recordingVisualsActive)
+            WaveformBars.Show(meter);
     }
 
     // After release the microphone is off but text has not arrived yet; say so, keeping any preview, dimmed.
@@ -586,28 +550,6 @@ public partial class DictationBubble : Window
         return IsScreenPointOver(Card, new PointInt(cursor.X, cursor.Y));
     }
 
-    private void CreateWaveformBars()
-    {
-        for (var index = 0; index < MeterBarCount; index++)
-        {
-            var scale = new ScaleTransform(1, 0.15);
-            var bar = new System.Windows.Shapes.Rectangle
-            {
-                Width = 3,
-                Height = 20,
-                Margin = new Thickness(0.5, 0, 0.5, 0),
-                RadiusX = 1.5,
-                RadiusY = 1.5,
-                VerticalAlignment = System.Windows.VerticalAlignment.Center,
-                Fill = Brush("ColorAccent400"),
-                RenderTransform = scale,
-                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5)
-            };
-            meterScales.Add(scale);
-            WaveformBars.Children.Add(bar);
-        }
-    }
-
     // The outline key's inside: one step from clear, too faint to see, so Windows still finds this transparent window there.
     // A fully clear pixel passes the pointer through, so the hollow key could not be grabbed between the ring and the microphone.
     private static readonly System.Windows.Media.Brush HollowKeyFill =
@@ -627,13 +569,7 @@ public partial class DictationBubble : Window
         IconStand.Stroke = Brush(glyph);
     }
 
-    private void ResetAudioVisuals()
-    {
-        adaptiveAudioMeter.Reset();
-        Array.Fill(smoothedSpectrum, 0.08);
-        foreach (var scale in meterScales)
-            scale.ScaleY = 0.15;
-    }
+    private void ResetAudioVisuals() => WaveformBars.Reset();
 
     // The bubble's state word is its item status, so a screen reader can ask what the bubble is doing.
     private void AnnounceState(string state)

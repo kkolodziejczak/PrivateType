@@ -55,9 +55,9 @@ public sealed class AdaptiveAudioMeterTests
     [Fact]
     public void Bubble_bars_stay_lower_for_quiet_speech_than_for_normal_speech()
     {
-        var silence = DictationBubble.MeterLoudness(0);
-        var quiet = DictationBubble.MeterLoudness(0.05);
-        var normal = DictationBubble.MeterLoudness(0.72);
+        var silence = VoiceMeter.Loudness(0);
+        var quiet = VoiceMeter.Loudness(0.05);
+        var normal = VoiceMeter.Loudness(0.72);
 
         Assert.True(silence < quiet && quiet < normal, $"{silence} < {quiet} < {normal}");
         Assert.All([silence, quiet, normal], loudness => Assert.InRange(loudness, 0, 1));

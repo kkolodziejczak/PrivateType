@@ -6,6 +6,7 @@ using PrivateType.App.Audio;
 using PrivateType.App.Bubble;
 using PrivateType.App.Copies;
 using PrivateType.App.Diagnostics;
+using PrivateType.App.GettingStarted;
 using PrivateType.App.History;
 using PrivateType.App.Hotkeys;
 using PrivateType.App.Insertion;
@@ -58,6 +59,9 @@ internal sealed class DictationApplication : IDisposable
     private readonly InMemoryDiagnostics diagnostics = new();
     private SettingsWindow? openSettingsWindow;
     private TeachWindow? openTeachWindow;
+    private GettingStartedWindow? openGettingStartedWindow;
+    // Settings → Getting started… closes Settings first; the walkthrough opens once it has gone.
+    private bool gettingStartedAfterSettings;
     private readonly EphemeralTranscriptBuffer lastDictation = new();
     private readonly DictationHistory history = new(TimeProvider.System);
     private DictationHistoryWindow? openHistoryWindow;
@@ -481,6 +485,8 @@ internal sealed class DictationApplication : IDisposable
         vocabularyItem.Enabled = true;
         SetStatus($"{ReadyStatus} — loading local model");
         ShowReadyPanel();
+        if (!settings.SeenGettingStarted)
+            ShowGettingStarted();
         // Only a copy from the portable ZIP has a release to compare with; one built from source does not.
         if (PortablePaths.IsReleaseCopy)
             updates.Start();
@@ -496,6 +502,63 @@ internal sealed class DictationApplication : IDisposable
             return;
 
         EditSettings(settingsStore, openVocabulary);
+        if (gettingStartedAfterSettings)
+        {
+            gettingStartedAfterSettings = false;
+            ShowGettingStarted();
+        }
+    }
+
+    // Once after the model is ready, and from Settings → Getting started…. It stays open beside dictation, so the
+    // practice dictation on its first page goes into its own text box.
+    private void ShowGettingStarted()
+    {
+        if (disposed || settingsStore is null || modelPath is null || RaiseOpenDialog(openVocabulary: false))
+            return;
+
+        var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), history, ApplyGettingStartedChange);
+        window.Loaded += (_, _) => BringToForeground(window);
+        window.Closed += (_, _) => GettingStartedClosed();
+        openGettingStartedWindow = window;
+        window.Show();
+        RecordDiagnostic("gettingstarted.opened");
+    }
+
+    // Skipped, closed or finished, it isn't shown by itself again.
+    private void GettingStartedClosed()
+    {
+        openGettingStartedWindow = null;
+        if (!settings.SeenGettingStarted && settingsStore is { } store)
+            ApplySavedSettings(store, settings with { SeenGettingStarted = true });
+        RecordDiagnostic("gettingstarted.closed");
+    }
+
+    // A change made in the walkthrough is saved at once, as Settings saves; a shortcut another program holds is
+    // refused and the walkthrough says so.
+    private (PortableSettings Saved, string? Notice) ApplyGettingStartedChange(PortableSettings chosen)
+    {
+        if (settingsStore is not { } store)
+            return (settings, null);
+
+        // The walkthrough never changes what the update check recorded.
+        chosen = chosen with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate };
+        string? notice = null;
+        if (chosen.DictationKey != settings.DictationKey)
+        {
+            hotkey.Suspend();
+            if (hotkey.Resume(DictationHotkey.Dictation(chosen.DictationKey)))
+            {
+                shortcutUnavailable = false;
+            }
+            else
+            {
+                (chosen, notice) = WithoutTakenShortcut(settings, chosen);
+                RestoreHotkey();
+            }
+        }
+
+        ApplySavedSettings(store, chosen);
+        return (settings, notice);
     }
 
     // The tray menu stays clickable while a modal window is open. A second window would
@@ -513,6 +576,12 @@ internal sealed class DictationApplication : IDisposable
         if (openTeachWindow is not null)
         {
             BringToForeground(openTeachWindow);
+            return true;
+        }
+        // The walkthrough saves each change as it is made; Settings opened beside it would save over them.
+        if (openGettingStartedWindow is not null)
+        {
+            BringToForeground(openGettingStartedWindow);
             return true;
         }
         return false;
@@ -619,6 +688,11 @@ internal sealed class DictationApplication : IDisposable
         window.Loaded += (_, _) => BringToForeground(window);
         window.DiagnosticsRequested += () => ShowDiagnostics(window);
         window.LicensesRequested += () => new OpenSourceLicensesWindow { Owner = window }.ShowDialog();
+        window.GettingStartedRequested += () =>
+        {
+            gettingStartedAfterSettings = true;
+            window.Close();
+        };
         openSettingsWindow = window;
         try
         {

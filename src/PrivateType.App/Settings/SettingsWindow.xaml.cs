@@ -123,6 +123,7 @@ public partial class SettingsWindow : Window
     internal Func<string?> ChooseCopyFolder { get; set; }
     internal Func<EarlierCopy, bool> ConfirmImport { get; set; }
     public event Action? DiagnosticsRequested;
+    public event Action? GettingStartedRequested;
     public event Action? LicensesRequested;
 
     internal VocabularyEditor Vocabulary => vocabulary;
@@ -642,6 +643,9 @@ public partial class SettingsWindow : Window
 
     private void OpenDiagnostics(object sender, RoutedEventArgs e) => DiagnosticsRequested?.Invoke();
     private void OpenLicenses(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
+
+    // Settings closes without saving, like ×, and the walkthrough opens in its place.
+    private void OpenGettingStarted(object sender, RoutedEventArgs e) => GettingStartedRequested?.Invoke();
 
     private void OpenRepository(object sender, RoutedEventArgs e) => Licenses.ProjectLinks.OpenRepository();
 

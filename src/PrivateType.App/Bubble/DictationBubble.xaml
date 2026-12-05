@@ -1,6 +1,7 @@
 <Window x:Class="PrivateType.App.Bubble.DictationBubble"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bubble="clr-namespace:PrivateType.App.Bubble"
         Width="64" SizeToContent="Height" WindowStyle="None" UseLayoutRounding="True" AllowsTransparency="True"
         Background="Transparent" ShowInTaskbar="False" Topmost="True" Focusable="False" ShowActivated="False"
         AutomationProperties.Name="PrivateType dictation bubble">
@@ -72,7 +73,7 @@
             <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource AppFont}">
               <Run x:Name="StateWord" FontWeight="SemiBold" Foreground="{DynamicResource ColorText}" /><Run x:Name="StateDetail" Foreground="{DynamicResource ColorNeutral400}" />
             </TextBlock>
-            <StackPanel x:Name="WaveformBars" Grid.Column="2" Margin="8,0,0,0" Orientation="Horizontal" VerticalAlignment="Center" Height="20" Visibility="Collapsed" />
+            <bubble:VoiceMeter x:Name="WaveformBars" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
           </Grid>
           <TextBlock x:Name="Hint" Margin="0,6,0,0" FontFamily="{DynamicResource AppFont}" Foreground="{DynamicResource ColorNeutral400}"
                      FontSize="13" LineHeight="19" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Visibility="Collapsed" />

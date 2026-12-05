@@ -12,7 +12,7 @@ Everything runs on your computer using NVIDIA's Parakeet TDT 0.6B v3 model, whic
 2. Unpack it into a folder you can write to (not `Program Files`).
 3. Start `PrivateType.exe`.
 4. Accept the model's terms and let PrivateType download it once (about 681 MiB).
-5. Open **Settings** from the tray icon if you want to pick a specific microphone.
+5. A short walkthrough opens: pick your microphone and watch its meter move, change the shortcut if you like, and try a first dictation right there. You can reopen it later from **Settings → Getting started…**.
 
 To update, unpack the new ZIP and start the new `PrivateType.exe`. If an older copy is running, choose **Use** and PrivateType closes it so only one copy runs. Every copy shares your settings and the downloaded model. When updating from 1.x, your first shortcut becomes the dictation shortcut and your vocabulary across languages is merged into one list, while older copies still find their own settings unchanged.
 
@@ -37,6 +37,8 @@ Releases after 1.5.3 sign `PrivateType.exe` as **Open Source Developer Krzysztof
 
 Hold `Ctrl+Shift+E`, wait for the short ping, speak, and let go. While you hold the keys, the bubble updates a preview about once a second; the text that goes into your window comes from one pass over the full recording after you release.
 
+New installs show the bubble only while you dictate, at the bottom of the screen; to keep the round bubble on screen where you drag it, set **Settings → General → Show bubble** to **Always**. Right-click the bubble or the tray icon for **Recent dictations**, **Vocabulary**, and **Teach**.
+
 In **Settings → General**, you can change the shortcut, switch to **Press to start and stop** if holding keys gets tiring, or switch to **Typing characters** for apps like Vim and PuTTY where `Ctrl+V` doesn't paste. When pasting, PrivateType puts your clipboard back afterwards.
 
 **Text not inserted?** If you switch windows before the text arrives, or the app doesn't accept typing, the bubble tells you and holds the text with a **Copy** button. You can also press `Win+Shift+V` to open **Recent dictations** (newest first, marked **Not inserted**) and hit `Enter` to paste it where you are now. Recent dictations live in memory only and clear when PrivateType exits by default.
@@ -60,7 +62,7 @@ Measured with Parakeet on a laptop with an Intel Core i7-11850H on 2026-11-27, 7
 
 ### Vocabulary
 
-If PrivateType keeps misspelling a name or technical term, choose **Teach from last dictation…** in the bubble menu, click the words it got wrong, and type how they should be written. PrivateType adds the phrase and a replacement rule so future dictations come out right.
+If PrivateType keeps misspelling a name or technical term, choose **Teach from last dictation…** in the bubble or tray menu, click the words it got wrong, and type how they should be written. PrivateType adds the phrase and a replacement rule so future dictations come out right.
 
 ![Teach from last dictation](docs/images/teach-vocabulary.png)
 
@@ -78,7 +80,7 @@ Audio is never written to disk, and speech recognition runs on your computer. Re
 
 Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json`, shared by every copy on your Windows account. A portable copy keeps them in its own `app\data` folder instead. The speech model downloads directly from NVIDIA's public release on Hugging Face; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md) for the pinned file, size, and SHA-256 hash.
 
-Once a day, PrivateType asks GitHub whether a newer release exists and, if so, shows its release notes with a link to the download page. Nothing about you or your dictations is sent, and nothing is downloaded or installed by itself. Turn it off in **Settings → General → Updates**.
+Once a day, PrivateType asks GitHub whether a newer release exists and, if so, shows its release notes with **Open on GitHub**, which opens the release's download page. Nothing about you or your dictations is sent, and nothing is downloaded or installed by itself. Turn it off in **Settings → General → Updates**.
 
 ## Troubleshooting
 
