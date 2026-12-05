@@ -57,6 +57,8 @@ public partial class GettingStartedWindow : Window
         ShowBubbleBox.ItemsSource = ChoiceOption.BubbleVisibilities;
         ShowSettings();
         ShowLastDictation(null);
+        // The drawn taskbar corner shows the time, like the real one beside it.
+        TrayClock.Text = DateTime.Now.ToShortTimeString();
         ready = true;
         // The practice box has the cursor, so a first dictation lands in it.
         Loaded += (_, _) =>

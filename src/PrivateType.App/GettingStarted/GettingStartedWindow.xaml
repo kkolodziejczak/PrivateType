@@ -47,23 +47,33 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="Foreground" Value="{DynamicResource ColorNeutral400}" />
       </Style>
-      <!-- One row of the bubble's menu, as a right-click shows it, for page 4's drawings. -->
-      <Style x:Key="MiniMenu" TargetType="Border">
-        <Setter Property="Margin" Value="8,0,12,0" />
-        <Setter Property="Padding" Value="0,3" />
-        <Setter Property="VerticalAlignment" Value="Center" />
+      <!-- Page 4's drawings of the menu a right-click opens, from the bubble and from the tray icon. -->
+      <Style x:Key="PopMenu" TargetType="Border">
+        <Setter Property="Padding" Value="0,4" />
         <Setter Property="Background" Value="{DynamicResource ColorSurface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ColorDivider}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
       </Style>
-      <Style x:Key="MiniMenuRow" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="Padding" Value="10,4" />
-        <Setter Property="Margin" Value="3,0" />
-        <Setter Property="Background" Value="{DynamicResource ColorNeutral900}" />
+      <Style x:Key="PopRow" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="Margin" Value="4,0" />
         <Setter Property="Foreground" Value="{DynamicResource ColorText}" />
+      </Style>
+      <Style x:Key="PopTeachRow" TargetType="TextBlock" BasedOn="{StaticResource PopRow}">
+        <Setter Property="Background" Value="{DynamicResource ColorNeutral900}" />
         <Setter Property="Text" Value="Teach from last dictation…" />
+      </Style>
+      <!-- The mouse pointer resting on the Teach row. -->
+      <Style x:Key="Pointer" TargetType="Path">
+        <Setter Property="Data" Value="M0,0 L0,14 L3.6,10.6 L6.4,16.4 L8.6,15.4 L5.8,9.8 L10.6,9.8 Z" />
+        <Setter Property="Fill" Value="White" />
+        <Setter Property="Stroke" Value="Black" />
+        <Setter Property="StrokeThickness" Value="0.8" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,10,-10" />
       </Style>
       <Style x:Key="DoneText" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
@@ -232,42 +242,59 @@
           <Border Margin="0,16,0,0" Padding="14,10" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
             <StackPanel>
               <TextBlock FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8" Text="Find it later" />
-              <!-- Drawings, not controls: the bubble as on page 3 and the taskbar corner with PrivateType's tray icon, each with
-                   the menu row a right-click shows. -->
+              <!-- Drawings, not controls: the menu a right-click opens, from the bubble (drawn as on page 3) and from
+                   PrivateType's tray icon in the taskbar corner, with the pointer on Teach. -->
               <Grid IsHitTestVisible="False">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Border Width="30" Height="30" CornerRadius="15" HorizontalAlignment="Center" Background="{DynamicResource ColorNeutral900}">
-                  <Grid Width="15" Height="15">
-                    <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="4,1,4,5" />
-                    <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.2" Stretch="Uniform" Margin="1,5,1,0" />
-                  </Grid>
-                </Border>
-                <Border Grid.Column="1" Style="{StaticResource MiniMenu}">
-                  <TextBlock Style="{StaticResource MiniMenuRow}" />
-                </Border>
-                <TextBlock Grid.Column="2" Style="{StaticResource Body}" VerticalAlignment="Center" FontSize="12" Text="Right-click the bubble." />
-                <Border Grid.Row="1" Margin="0,10,0,0" Padding="7,5" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="6"
-                        Background="{DynamicResource ColorNeutral900}">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE70E;" />
-                    <Border Margin="5,0" Padding="2" CornerRadius="4" BorderBrush="{DynamicResource ColorAccent}" BorderThickness="1">
-                      <Image Style="{StaticResource AppMark}" Width="14" Height="14" />
-                    </Border>
-                    <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE701;" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Row="1" Grid.Column="1" Margin="8,10,12,0" Style="{StaticResource MiniMenu}">
-                  <TextBlock Style="{StaticResource MiniMenuRow}" />
-                </Border>
-                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,10,0,0" VerticalAlignment="Center" FontSize="12"
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                  <Border Width="34" Height="34" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource ColorNeutral900}">
+                    <Grid Width="17" Height="17">
+                      <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="4.5,1,4.5,5.5" />
+                      <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.3" Stretch="Uniform" Margin="1.5,6,1.5,0" />
+                    </Grid>
+                  </Border>
+                  <Border Margin="28,26,0,0" Style="{StaticResource PopMenu}">
+                    <StackPanel>
+                      <TextBlock Style="{StaticResource PopRow}" Text="Recent dictations…" />
+                      <TextBlock Style="{StaticResource PopRow}" Text="Vocabulary…" />
+                      <Grid>
+                        <TextBlock Style="{StaticResource PopTeachRow}" />
+                        <Path Style="{StaticResource Pointer}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                  <Border Margin="0,0,0,4" HorizontalAlignment="Center" Style="{StaticResource PopMenu}">
+                    <StackPanel>
+                      <TextBlock Style="{StaticResource PopRow}" Text="Recent dictations…" />
+                      <TextBlock Style="{StaticResource PopRow}" Text="Vocabulary…" />
+                      <Grid>
+                        <TextBlock Style="{StaticResource PopTeachRow}" />
+                        <Path Style="{StaticResource Pointer}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                  <Border Margin="0,6,0,0" Padding="10,5" HorizontalAlignment="Center" CornerRadius="6" Background="{DynamicResource ColorNeutral900}">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE70E;" />
+                      <Border Margin="8,0" Padding="2" CornerRadius="4" BorderBrush="{DynamicResource ColorAccent}" BorderThickness="1">
+                        <Image Style="{StaticResource AppMark}" Width="14" Height="14" />
+                      </Border>
+                      <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE701;" />
+                      <TextBlock x:Name="TrayClock" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ColorText}" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Style="{StaticResource Body}" Margin="0,10,8,0" FontSize="12" TextAlignment="Center" Text="Right-click the bubble" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="8,10,0,0" FontSize="12" TextAlignment="Center"
                            Text="Or right-click the tray icon. It's always there, even when the bubble is hidden." />
               </Grid>
             </StackPanel>
