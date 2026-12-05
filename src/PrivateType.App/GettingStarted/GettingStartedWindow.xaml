@@ -41,6 +41,30 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{DynamicResource ColorSuccess}" />
       </Style>
+      <Style x:Key="TrayGlyph" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorNeutral400}" />
+      </Style>
+      <!-- One row of the bubble's menu, as a right-click shows it, for page 4's drawings. -->
+      <Style x:Key="MiniMenu" TargetType="Border">
+        <Setter Property="Margin" Value="8,0,12,0" />
+        <Setter Property="Padding" Value="0,3" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource ColorSurface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColorDivider}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+      </Style>
+      <Style x:Key="MiniMenuRow" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Margin" Value="3,0" />
+        <Setter Property="Background" Value="{DynamicResource ColorNeutral900}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColorText}" />
+        <Setter Property="Text" Value="Teach from last dictation…" />
+      </Style>
       <Style x:Key="DoneText" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -208,8 +232,11 @@
           <Border Margin="0,16,0,0" Padding="14,10" BorderBrush="{DynamicResource ColorDivider}" BorderThickness="1" CornerRadius="8">
             <StackPanel>
               <TextBlock FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8" Text="Find it later" />
-              <Grid>
+              <!-- Drawings, not controls: the bubble as on page 3 and the taskbar corner with PrivateType's tray icon, each with
+                   the menu row a right-click shows. -->
+              <Grid IsHitTestVisible="False">
                 <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
@@ -217,11 +244,30 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <!-- Segoe Fluent Icons: a speech bubble, and the taskbar corner where the tray icon sits. -->
-                <TextBlock Style="{StaticResource StepIcon}" Text="&#xE8BD;" />
-                <TextBlock Grid.Column="1" Style="{StaticResource Body}" FontSize="12" Text="Right-click the bubble, then Teach from last dictation…" />
-                <TextBlock Grid.Row="1" Style="{StaticResource StepIcon}" Margin="0,8,8,0" Text="&#xE75B;" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Body}" Margin="0,6,0,0" FontSize="12"
+                <Border Width="30" Height="30" CornerRadius="15" HorizontalAlignment="Center" Background="{DynamicResource ColorNeutral900}">
+                  <Grid Width="15" Height="15">
+                    <Path Data="{StaticResource MicrophoneCapsuleGlyph}" Fill="{DynamicResource ColorText}" Stretch="Uniform" Margin="4,1,4,5" />
+                    <Path Data="{StaticResource MicrophoneStandGlyph}" Stroke="{DynamicResource ColorText}" StrokeThickness="1.2" Stretch="Uniform" Margin="1,5,1,0" />
+                  </Grid>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource MiniMenu}">
+                  <TextBlock Style="{StaticResource MiniMenuRow}" />
+                </Border>
+                <TextBlock Grid.Column="2" Style="{StaticResource Body}" VerticalAlignment="Center" FontSize="12" Text="Right-click the bubble." />
+                <Border Grid.Row="1" Margin="0,10,0,0" Padding="7,5" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="6"
+                        Background="{DynamicResource ColorNeutral900}">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE70E;" />
+                    <Border Margin="5,0" Padding="2" CornerRadius="4" BorderBrush="{DynamicResource ColorAccent}" BorderThickness="1">
+                      <Image Style="{StaticResource AppMark}" Width="14" Height="14" />
+                    </Border>
+                    <TextBlock Style="{StaticResource TrayGlyph}" Text="&#xE701;" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Margin="8,10,12,0" Style="{StaticResource MiniMenu}">
+                  <TextBlock Style="{StaticResource MiniMenuRow}" />
+                </Border>
+                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,10,0,0" VerticalAlignment="Center" FontSize="12"
                            Text="Or right-click the tray icon. It's always there, even when the bubble is hidden." />
               </Grid>
             </StackPanel>
