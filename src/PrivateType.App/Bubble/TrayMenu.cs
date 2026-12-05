@@ -33,13 +33,21 @@ internal sealed class TrayMenu
     }
 
     internal ContextMenu Menu { get; }
-    public MenuItem Status { get; }
+    private MenuItem Status { get; }
     public MenuItem History { get; }
     public MenuItem Teach { get; }
     public MenuItem Vocabulary { get; }
     public MenuItem Settings { get; }
     // The keyboard's way to the bubble's Copy, since the bubble never takes focus. It is there only while a notice holds the text.
     public MenuItem CopyHeld { get; }
+
+    // A status worth reading (starting, model setup, a problem), or null to hide the row while dictation just works.
+    public void ShowStatus(string? status)
+    {
+        Status.Header = status;
+        System.Windows.Automation.AutomationProperties.SetName(Status, status ?? string.Empty);
+        Status.Visibility = status is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     // A menu opened from the tray belongs to a window of ours that has the focus, so a click elsewhere or Esc closes it
     // and the arrow keys move through it. The window is invisible and one pixel wide.

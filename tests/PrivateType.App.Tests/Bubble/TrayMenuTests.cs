@@ -29,6 +29,20 @@ public sealed class TrayMenuTests
     }
 
     [Fact]
+    public void Without_a_status_the_row_is_gone()
+    {
+        var rows = new List<string>();
+        OpenedLinks.While(() =>
+        {
+            var tray = NewMenu(new List<string>());
+            tray.ShowStatus(null);
+            rows.AddRange(tray.Menu.Items.OfType<MenuItem>().Where(item => item.Visibility == Visibility.Visible).Select(item => (string)item.Header));
+        });
+
+        Assert.Equal(["PrivateType 2.0.0", "Recent dictations…", "Teach from last dictation…", "Vocabulary…", "Settings…", "Quit"], rows);
+    }
+
+    [Fact]
     public void Each_entry_does_what_it_says()
     {
         var chosen = new List<string>();

@@ -280,7 +280,7 @@ internal static class CaptureProbe
     private static void TrayMenu(string output)
     {
         var tray = new TrayMenu("PrivateType 2.0.0", () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
-        tray.Status.Header = "Dictation ready — model loads with each dictation";
+        tray.ShowStatus(DictationApplication.TrayStatus("Dictation ready — model loads with each dictation"));
         tray.History.IsEnabled = tray.Vocabulary.IsEnabled = tray.Settings.IsEnabled = true;
         var host = new Window { Width = 1, Height = 1, Left = -32000, Top = -32000, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false };
         host.Show();

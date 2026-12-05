@@ -40,6 +40,18 @@ public sealed class DictationApplicationTests
     public void The_resting_status_says_whether_the_model_is_loaded(bool loaded, bool unloadsAfterEachDictation, string status) =>
         Assert.Equal(status, DictationApplication.RestingStatus(loaded, unloadsAfterEachDictation));
 
+    // The tray shows no status while dictation is ready, loaded or not; it still shows starting, setup and problems.
+    [Theory]
+    [InlineData("Dictation ready", null)]
+    [InlineData("Dictation ready — model loads with each dictation", null)]
+    [InlineData("Dictation ready — model unloaded", null)]
+    [InlineData("Dictation ready — loading local model", null)]
+    [InlineData("Starting…", "Starting…")]
+    [InlineData("Model could not load", "Model could not load")]
+    [InlineData(DictationApplication.ShortcutUnavailableStatus, DictationApplication.ShortcutUnavailableStatus)]
+    public void The_tray_shows_a_status_only_when_dictation_is_not_simply_ready(string status, string? shown) =>
+        Assert.Equal(shown, DictationApplication.TrayStatus(status));
+
     // The shortcut was already taken when Settings opened; the changes made there are still saved.
     [Fact]
     public void An_unchanged_shortcut_that_is_still_taken_saves_every_other_change_without_a_notice()

@@ -322,10 +322,13 @@ internal sealed class DictationApplication : IDisposable
     private void SetStatus(string status)
     {
         this.status = status;
-        var shown = shortcutUnavailable ? ShortcutUnavailableStatus : status;
-        trayMenu.Status.Header = shown;
-        trayIcon.Text = $"PrivateType — {shown}";
+        var shown = TrayStatus(shortcutUnavailable ? ShortcutUnavailableStatus : status);
+        trayMenu.ShowStatus(shown);
+        trayIcon.Text = shown is null ? "PrivateType" : $"PrivateType — {shown}";
     }
+
+    // The model loads so fast that "ready" and whether it is loaded are no longer worth a line; anything else is.
+    internal static string? TrayStatus(string status) => status.StartsWith(ReadyStatus, StringComparison.Ordinal) ? null : status;
 
     private string status = "Starting…";
     // Another program held the dictation shortcut when it was last reserved.
