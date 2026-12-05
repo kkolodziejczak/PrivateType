@@ -37,12 +37,7 @@ internal sealed class DictationApplication : IDisposable
     private readonly HttpModelDownloadClient downloader = new();
     private readonly TrayIconSet trayIcons = new();
     private readonly Forms.NotifyIcon trayIcon;
-    private readonly Forms.ToolStripMenuItem statusItem;
-    private readonly Forms.ToolStripMenuItem historyItem;
-    private readonly Forms.ToolStripMenuItem teachItem;
-    private readonly Forms.ToolStripMenuItem settingsItem;
-    private readonly Forms.ToolStripMenuItem vocabularyItem;
-    private readonly Forms.ToolStripMenuItem copyHeldItem;
+    private readonly TrayMenu trayMenu;
     private readonly DictationSessionCoordinator sessions;
     // Recording frames may be skipped; every other state is drawn in order.
     private readonly PresentationQueue<SessionPresentation> pendingPresentations =
@@ -94,31 +89,17 @@ internal sealed class DictationApplication : IDisposable
         {
             Icon = trayIcons.Ready,
             Text = "PrivateType",
-            Visible = true,
-            ContextMenuStrip = new Forms.ContextMenuStrip()
+            Visible = true
         };
         copyStartup = new CopyStartup(windowsStartup, RecordDiagnostic,
             message => trayIcon.ShowBalloonTip(5000, "PrivateType", message, Forms.ToolTipIcon.Warning));
-        var versionItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add(TrayVersionText);
-        versionItem.Enabled = false;
-        statusItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Starting…");
-        statusItem.Enabled = false;
-        trayIcon.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
-        // The bubble's menu, here too: with Show bubble "Only while dictating" the bubble isn't there to right-click.
-        historyItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Recent dictations…", null, (_, _) => ShowHistory("tray"));
-        historyItem.Enabled = false;
-        teachItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Teach from last dictation…", null, (_, _) => ShowTeach());
-        teachItem.Enabled = false;
-        vocabularyItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Vocabulary…", null, (_, _) => ShowSettings(openVocabulary: true));
-        vocabularyItem.Enabled = false;
-        settingsItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add("Settings…", null, (_, _) => ShowSettings());
-        settingsItem.Enabled = false;
-        // The keyboard's way to the bubble's Copy, since the bubble never takes focus. It is there only while a notice holds the text.
-        copyHeldItem = (Forms.ToolStripMenuItem)trayIcon.ContextMenuStrip.Items.Add(CopyHeldTrayText, null, (_, _) => CopyHeldText());
-        copyHeldItem.Visible = false;
-        trayIcon.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
-        trayIcon.ContextMenuStrip.Items.Add("Quit", null, (_, _) => Quit());
-        TrayMenuStyle.Apply(trayIcon.ContextMenuStrip);
+        trayMenu = new TrayMenu(TrayVersionText, () => ShowHistory("tray"), ShowTeach, () => ShowSettings(openVocabulary: true),
+            () => ShowSettings(), CopyHeldText, Quit);
+        trayIcon.MouseUp += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Right)
+                trayMenu.Open();
+        };
         historyPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         historyPruneTimer.Tick += (_, _) => history.Prune();
         historyPruneTimer.Start();
@@ -138,13 +119,13 @@ internal sealed class DictationApplication : IDisposable
         lastDictation.Changed += () =>
         {
             bubble.SetTeachAvailable(lastDictation.HasValue);
-            teachItem.Enabled = lastDictation.HasValue;
+            trayMenu.Teach.IsEnabled = lastDictation.HasValue;
         };
         bubble.QuitRequested += Quit;
         bubble.DiagnosticsRequested += () => ShowDiagnostics(owner: null);
         bubble.MicrophoneSettingsRequested += OpenMicrophoneSettings;
         bubble.CopyRequested += _ => CopyHeldText();
-        bubble.HeldTextChanged += () => copyHeldItem.Visible = bubble.HeldText is not null;
+        bubble.HeldTextChanged += () => trayMenu.CopyHeld.Visibility = bubble.HeldText is null ? Wpf.Visibility.Collapsed : Wpf.Visibility.Visible;
         bubble.RecordingIndicatorChanged += visible => trayIcon.Icon = visible ? trayIcons.Listening : trayIcons.Ready;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -346,7 +327,7 @@ internal sealed class DictationApplication : IDisposable
     {
         this.status = status;
         var shown = shortcutUnavailable ? ShortcutUnavailableStatus : status;
-        statusItem.Text = shown;
+        trayMenu.Status.Header = shown;
         trayIcon.Text = $"PrivateType — {shown}";
     }
 
@@ -481,9 +462,9 @@ internal sealed class DictationApplication : IDisposable
         shortcutUnavailable = !hotkey.Start(DictationHotkey.Dictation(settings.DictationKey));
         if (shortcutUnavailable)
             ReportShortcutUnavailable();
-        historyItem.Enabled = true;
-        settingsItem.Enabled = true;
-        vocabularyItem.Enabled = true;
+        trayMenu.History.IsEnabled = true;
+        trayMenu.Settings.IsEnabled = true;
+        trayMenu.Vocabulary.IsEnabled = true;
         SetStatus($"{ReadyStatus} — loading local model");
         ShowReadyPanel();
         if (!settings.SeenGettingStarted)

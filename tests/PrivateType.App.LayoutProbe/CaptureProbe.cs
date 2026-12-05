@@ -279,28 +279,33 @@ internal static class CaptureProbe
     // The tray icon's menu in the app's style, with the pointer on Settings and no dictation to teach from yet.
     private static void TrayMenu(string output)
     {
-        using var menu = new System.Windows.Forms.ContextMenuStrip();
-        foreach (var (text, enabled) in new[]
+        var tray = new TrayMenu("PrivateType 2.0.0", () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+        tray.Status.Header = "Dictation ready — model loads with each dictation";
+        tray.History.IsEnabled = tray.Vocabulary.IsEnabled = tray.Settings.IsEnabled = true;
+        var host = new Window { Width = 1, Height = 1, Left = -32000, Top = -32000, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false };
+        host.Show();
+        try
         {
-            ("PrivateType 2.0.0", false), ("Dictation ready", false), ("-", true), ("Recent dictations…", true),
-            ("Teach from last dictation…", false), ("Vocabulary…", true), ("Settings…", true), ("-", true), ("Quit", true)
-        })
-        {
-            if (text == "-")
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            else
-                menu.Items.Add(text).Enabled = enabled;
+            tray.Menu.PlacementTarget = host;
+            tray.Menu.StaysOpen = true;
+            tray.Menu.IsOpen = true;
+            host.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var menu = tray.Menu;
+            var scene = new DrawingVisual();
+            using (var context = scene.RenderOpen())
+            {
+                context.DrawRectangle(new SolidColorBrush(Desktop), null, new Rect(0, 0, menu.ActualWidth + 2 * Backdrop, menu.ActualHeight + 2 * Backdrop));
+                context.DrawRectangle(new VisualBrush(menu) { Stretch = Stretch.None }, null, new Rect(Backdrop, Backdrop, menu.ActualWidth, menu.ActualHeight));
+            }
+            var bitmap = new RenderTargetBitmap(Pixels(menu.ActualWidth + 2 * Backdrop), Pixels(menu.ActualHeight + 2 * Backdrop), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
+            bitmap.Render(scene);
+            Save(bitmap, output, "tray", "tray-menu");
         }
-        TrayMenuStyle.Apply(menu);
-        menu.Show(200, 200);
-        menu.Items[6].Select();
-        System.Windows.Forms.Application.DoEvents();
-        using var bitmap = new System.Drawing.Bitmap(menu.Width, menu.Height);
-        menu.DrawToBitmap(bitmap, new System.Drawing.Rectangle(0, 0, menu.Width, menu.Height));
-        menu.Close();
-        var directory = Path.Combine(output, "tray");
-        Directory.CreateDirectory(directory);
-        bitmap.Save(Path.Combine(directory, "tray-menu-dark.png"), System.Drawing.Imaging.ImageFormat.Png);
+        finally
+        {
+            tray.Menu.IsOpen = false;
+            host.Close();
+        }
     }
 
     private static ContextMenu? BubbleMenu(Window window) =>
