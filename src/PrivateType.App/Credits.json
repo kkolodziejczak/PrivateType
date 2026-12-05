@@ -43,6 +43,15 @@
       "release": "https://huggingface.co/hexgrad/Kokoro-82M",
       "role": "Generated the spoken cue recordings. No model is included.",
       "license": "Apache-2.0"
+    },
+    {
+      "group": "Icons",
+      "name": "Octicons",
+      "maker": "by GitHub",
+      "release": "mark-github-16, drawn as a vector path in the app",
+      "role": "The GitHub mark that opens PrivateType's page.",
+      "license": "MIT",
+      "texts": "Octicons-MIT.txt"
     }
   ],
   "models": [

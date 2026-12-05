@@ -54,7 +54,7 @@ Only one copy runs at a time. Starting another version while one is running asks
 
 ### Updates
 
-**Check for updates once a day** (on by default) asks GitHub for PrivateType's latest release. The request carries only the name PrivateType; nothing about you, your settings or your dictations is sent. When a newer version exists, a window shows its release notes once you aren't dictating or using another PrivateType window. **Open download page** opens the release in your browser, **Later** asks again the next day, and **Skip this version** stops reminders until an even newer version comes out. PrivateType never downloads or installs anything by itself. Copies built from source don't check.
+**Check for updates once a day** (on by default) asks GitHub for PrivateType's latest release. The request carries only the name PrivateType; nothing about you, your settings or your dictations is sent. When a newer version exists, a window shows its release notes once you aren't dictating or using another PrivateType window. **Open on GitHub** opens the release's download page on GitHub in your browser, **Later** asks again the next day, and **Skip this version** stops reminders until an even newer version comes out. PrivateType never downloads or installs anything by itself. Copies built from source don't check.
 
 ### Model
 

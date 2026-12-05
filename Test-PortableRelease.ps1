@@ -49,7 +49,8 @@ $noticeFiles = @(
     'licenses\System.IO.Abstractions-MIT.txt',
     'licenses\Testably.Abstractions-MIT.txt',
     'licenses\dotnet-LICENSE.txt',
-    'licenses\dotnet-THIRD-PARTY-NOTICES.txt'
+    'licenses\dotnet-THIRD-PARTY-NOTICES.txt',
+    'licenses\Octicons-MIT.txt'
 )
 
 try {

@@ -47,6 +47,21 @@ public sealed class SettingsWindowTests
         Assert.Equal(0.45, boxOpacity);
     }
 
+    [Fact]
+    public void The_github_mark_opens_the_project_page_in_the_default_browser()
+    {
+        var opened = OpenedLinks.While(() =>
+        {
+            var window = NewWindow(PortableSettings.Default);
+            Click(window.GitHubButton);
+            window.Close();
+        });
+
+        var link = Assert.Single(opened);
+        Assert.Equal("https://github.com/kkolodziejczak/privatetype", link.FileName);
+        Assert.True(link.UseShellExecute);
+    }
+
     [Theory]
     [InlineData(Key.R, ModifierKeys.Control | ModifierKeys.Shift, 0x52)]
     [InlineData(Key.D5, ModifierKeys.Control | ModifierKeys.Shift, 0x35)]
@@ -215,8 +230,7 @@ public sealed class SettingsWindowTests
         T result = default!;
         OpenedLinks.While(() =>
         {
-            var window = new SettingsWindow(settings, [new MicrophoneOption("default", "Default microphone")], [],
-                ModelDeviceStatus.Of(null, false, settings.ModelDevice, []));
+            var window = NewWindow(settings);
             try
             {
                 result = act(window);
@@ -228,6 +242,9 @@ public sealed class SettingsWindowTests
         });
         return result;
     }
+
+    private static SettingsWindow NewWindow(PortableSettings settings) =>
+        new(settings, [new MicrophoneOption("default", "Default microphone")], [], ModelDeviceStatus.Of(null, false, settings.ModelDevice, []));
 
     // Save closes the window through DialogResult, which only a dialog has; it is shown off screen.
     private static (bool? Result, PortableSettings? Saved) SaveAsDialog(SettingsWindow window)

@@ -8,9 +8,13 @@ internal static class ProjectLinks
 {
     public const string GetCompleteZipAction = "Get the complete ZIP";
 
+    public static Uri Repository { get; } = new("https://github.com/kkolodziejczak/privatetype");
+
     public static Uri Releases { get; } = new("https://github.com/kkolodziejczak/privatetype/releases");
 
     public static void GetCompleteZip() => ShellLauncher.Open(Releases.AbsoluteUri);
+
+    public static void OpenRepository() => ShellLauncher.Open(Repository.AbsoluteUri);
 }
 
 // Windows pages the app sends the person to, written once beside the project's own.

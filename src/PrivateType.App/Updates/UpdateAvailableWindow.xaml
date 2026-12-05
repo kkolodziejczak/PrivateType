@@ -62,7 +62,14 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
           <Button x:Name="SkipButton" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Height="32" Padding="12,0" Content="Skip this version" Click="Skip" />
           <Button x:Name="LaterButton" Margin="0,0,8,0" Height="32" Padding="16,0" Content="Later" IsCancel="True" Click="Later" />
-          <Button x:Name="OpenButton" Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0" Content="Open download page" Click="OpenDownloadPage" />
+          <!-- The release's own page on GitHub, where every version is downloaded from. -->
+          <Button x:Name="OpenButton" Style="{StaticResource PrimaryButton}" Height="32" Padding="14,0,16,0" Click="OpenDownloadPage" AutomationProperties.Name="Open on GitHub">
+            <StackPanel Orientation="Horizontal">
+              <Path Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" Stretch="Uniform" Data="{StaticResource GitHubMarkGlyph}"
+                    Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              <TextBlock VerticalAlignment="Center" Text="Open on GitHub" />
+            </StackPanel>
+          </Button>
         </StackPanel>
       </Border>
     </Grid>

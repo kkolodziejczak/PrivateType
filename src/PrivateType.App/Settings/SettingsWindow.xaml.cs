@@ -639,6 +639,8 @@ public partial class SettingsWindow : Window
     private void OpenDiagnostics(object sender, RoutedEventArgs e) => DiagnosticsRequested?.Invoke();
     private void OpenLicenses(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
 
+    private void OpenRepository(object sender, RoutedEventArgs e) => Licenses.ProjectLinks.OpenRepository();
+
     private void DragWindow(object sender, Input.MouseButtonEventArgs e)
     {
         if (e.LeftButton == Input.MouseButtonState.Pressed)

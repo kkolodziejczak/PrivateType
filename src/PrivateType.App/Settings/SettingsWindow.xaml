@@ -28,8 +28,15 @@
             <TextBlock x:Name="SettingsHeaderText" Margin="8,1,0,0" VerticalAlignment="Center" FontFamily="{DynamicResource MonoFont}" FontSize="12"
                        Foreground="{DynamicResource ColorNeutral600}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
-          <Button Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Content="×" FontSize="18" Style="{StaticResource GhostButton}"
-                  Click="CloseWindow" AutomationProperties.Name="Close" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <!-- Where PrivateType comes from: its page on GitHub, beside the window's own controls. -->
+            <Button x:Name="GitHubButton" Width="28" Height="28" Margin="0,0,2,0" Padding="0" Style="{StaticResource GhostButton}" Click="OpenRepository"
+                    ToolTip="Open PrivateType on GitHub" AutomationProperties.Name="PrivateType on GitHub">
+              <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource GitHubMarkGlyph}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </Button>
+            <Button Width="28" Height="28" Padding="0" Content="×" FontSize="18" Style="{StaticResource GhostButton}"
+                    Click="CloseWindow" AutomationProperties.Name="Close" />
+          </StackPanel>
         </Grid>
       </Border>
       <Grid Grid.Row="1">

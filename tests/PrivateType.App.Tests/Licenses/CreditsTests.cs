@@ -25,7 +25,8 @@ public sealed class CreditsTests
                 ["System.IO.Abstractions"] = "MIT",
                 ["NAudio"] = "MIT",
                 [".NET runtime"] = ".NET Library License",
-                ["Kokoro-82M"] = "Apache-2.0"
+                ["Kokoro-82M"] = "Apache-2.0",
+                ["Octicons"] = "MIT"
             },
             components);
         Assert.All(Credits.Declared.Components, component => Assert.False(string.IsNullOrWhiteSpace(component.Role)));
@@ -58,7 +59,7 @@ public sealed class CreditsTests
 
         var groups = Credits.Declared.Components.Select(component => component.Group.ToUpperInvariant()).ToHashSet();
         var headings = text.Split('\n').Select(line => line.TrimEnd('\r')).Where(groups.Contains);
-        Assert.Equal(["SPEECH", "AUDIO", "RUNTIME", "SPOKEN CUES"], headings);
+        Assert.Equal(["SPEECH", "AUDIO", "RUNTIME", "SPOKEN CUES", "ICONS"], headings);
         Assert.Contains($"Not part of PrivateType: the NVIDIA speech model. You download it separately, under its own terms: {Credits.Declared.ModelTerms}.", text);
     }
 

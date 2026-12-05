@@ -116,6 +116,7 @@ function Add-ReleaseNotices {
     Write-PackageMitLicense (Join-Path $packagesRoot 'testably.abstractions.filesystem.interface\11.0.0\testably.abstractions.filesystem.interface.nuspec') (Join-Path $licensesDirectory 'Testably.Abstractions-MIT.txt')
     Copy-ReleaseFile (Join-Path $dotnetRoot 'LICENSE.txt') (Join-Path $licensesDirectory 'dotnet-LICENSE.txt')
     Copy-ReleaseFile (Join-Path $dotnetRoot 'ThirdPartyNotices.txt') (Join-Path $licensesDirectory 'dotnet-THIRD-PARTY-NOTICES.txt')
+    Copy-ReleaseFile (Join-Path $PSScriptRoot 'src\PrivateType.App\Licenses\Octicons-MIT.txt') (Join-Path $licensesDirectory 'Octicons-MIT.txt')
 
     # The components are the app's own Credits.json, which the Licenses window shows, so the two can't drift.
     $credits = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src\PrivateType.App\Credits.json') -Raw -Encoding utf8 | ConvertFrom-Json
