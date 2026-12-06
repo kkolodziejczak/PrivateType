@@ -27,7 +27,7 @@ the Vulkan loader those releases shipped, and their notices.
 
 ## Speech engine notices
 
-ParakeetRuntime.Net 0.5.0 is MIT-licensed managed code with no native binaries.
+ParakeetRuntime.Net 0.6.0 is MIT-licensed managed code with no native binaries.
 Its engine is a C# port of parts of NVIDIA's NeMo-Speech.cpp, which is
 Apache-2.0; the package's `THIRD-PARTY-NOTICES.md` carries that attribution and
 ships in the release as `licenses\ParakeetRuntime.Net-THIRD-PARTY-NOTICES.md`.

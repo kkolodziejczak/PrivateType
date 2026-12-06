@@ -18,9 +18,9 @@
       },
       "ParakeetRuntime.Net": {
         "type": "Direct",
-        "requested": "[0.5.0, )",
-        "resolved": "0.5.0",
-        "contentHash": "xb2s0J4mdFdAZvWN8nK1ejGVk01TPeByD8BCig2Kk8q1mDqwgWipoYA2nhbOAt4RdLrjm7UI3uSNbKlc2brXBw==",
+        "requested": "[0.6.0, )",
+        "resolved": "0.6.0",
+        "contentHash": "FcmYxOqSdrwEJG8F2eY0qQkqycaMGi4xvyHe3+xToq+31J4Y2rdCB1CG05NbQo12HJaFmoWIlmrPeJz41b+6Sw==",
         "dependencies": {
           "TestableIO.System.IO.Abstractions.Wrappers": "23.0.1"
         }

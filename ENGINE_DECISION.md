@@ -2,7 +2,7 @@
 
 **Status: selected for the Windows portable release, since 2.0.**
 
-PrivateType runs NVIDIA's `nvidia/parakeet-tdt-0.6b-v3` Q8_0 model (see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md)) inside its own process on the [ParakeetRuntime.Net](https://www.nuget.org/packages/ParakeetRuntime.Net) package, version 0.5.0. The package is managed C#, a port of parts of NVIDIA's NeMo-Speech.cpp, and runs on a Direct3D 12 graphics device or on the processor. There is no separate engine process and nothing listens on the network. PrivateType hands it the held recording as 16 kHz mono float samples on release, and about once a second while the shortcut is held, for the preview.
+PrivateType runs NVIDIA's `nvidia/parakeet-tdt-0.6b-v3` Q8_0 model (see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md)) inside its own process on the [ParakeetRuntime.Net](https://www.nuget.org/packages/ParakeetRuntime.Net) package, version 0.6.0. The package is managed C#, a port of parts of NVIDIA's NeMo-Speech.cpp, and runs on a Direct3D 12 graphics device or on the processor. There is no separate engine process and nothing listens on the network. PrivateType hands it the held recording as 16 kHz mono float samples on release, and about once a second while the shortcut is held, for the preview.
 
 ## Device choice
 

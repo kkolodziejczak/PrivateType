@@ -5,7 +5,7 @@
       "group": "Speech",
       "name": "ParakeetRuntime.Net",
       "maker": "by Krzysztof Kołodziejczak",
-      "release": "0.5.0, the signed NuGet package",
+      "release": "0.6.0, the signed NuGet package",
       "role": "Runs the speech model inside PrivateType.",
       "license": "MIT",
       "includes": "Its engine is a C# port of parts of NVIDIA's NeMo-Speech.cpp (Apache-2.0); no NeMo-Speech.cpp source or binary is included in it.",

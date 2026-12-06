@@ -42,7 +42,7 @@ downloads its pinned model again when needed.
 ## Model and runtime notices
 
 - Model: `nvidia/parakeet-tdt-0.6b-v3`, Q8_0 GGUF, 713,975,456 bytes, CC-BY-4.0; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md). The user downloads it; the ZIP does not redistribute it.
-- Speech engine: ParakeetRuntime.Net 0.5.0 (MIT), a C# port of parts of NVIDIA's NeMo-Speech.cpp (Apache-2.0) that runs on Direct3D 12 or the processor; its `THIRD-PARTY-NOTICES.md` ships beside its MIT text. It uses System.IO.Abstractions (MIT). See [ENGINE_DECISION.md](ENGINE_DECISION.md) for how it was chosen and measured.
+- Speech engine: ParakeetRuntime.Net 0.6.0 (MIT), a C# port of parts of NVIDIA's NeMo-Speech.cpp (Apache-2.0) that runs on Direct3D 12 or the processor; its `THIRD-PARTY-NOTICES.md` ships beside its MIT text. It uses System.IO.Abstractions (MIT). See [ENGINE_DECISION.md](ENGINE_DECISION.md) for how it was chosen and measured.
 
 ## Release verification
 

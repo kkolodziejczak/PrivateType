@@ -109,7 +109,7 @@ function Add-ReleaseNotices {
     Copy-ReleaseFile (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $PublishDirectory 'LICENSE')
     Copy-ReleaseFile (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $licensesDirectory 'PrivateType-MIT.txt')
     Copy-ReleaseFile (Join-Path $packagesRoot 'naudio\2.2.1\license.txt') (Join-Path $licensesDirectory 'NAudio-MIT.txt')
-    $parakeetRuntimePackage = Join-Path $packagesRoot 'parakeetruntime.net\0.5.0'
+    $parakeetRuntimePackage = Join-Path $packagesRoot 'parakeetruntime.net\0.6.0'
     Write-PackageMitLicense (Join-Path $parakeetRuntimePackage 'parakeetruntime.net.nuspec') (Join-Path $licensesDirectory 'ParakeetRuntime.Net-MIT.txt')
     Copy-ReleaseFile (Join-Path $parakeetRuntimePackage 'THIRD-PARTY-NOTICES.md') (Join-Path $licensesDirectory 'ParakeetRuntime.Net-THIRD-PARTY-NOTICES.md')
     Write-PackageMitLicense (Join-Path $packagesRoot 'testableio.system.io.abstractions.wrappers\23.0.1\testableio.system.io.abstractions.wrappers.nuspec') (Join-Path $licensesDirectory 'System.IO.Abstractions-MIT.txt')

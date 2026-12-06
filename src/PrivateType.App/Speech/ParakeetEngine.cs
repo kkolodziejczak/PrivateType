@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
-using ParakeetRuntime.Net;
+using ParakeetRuntime.Net.Models;
+using ParakeetRuntime.Net.Transcription;
 using PrivateType.Core.Settings;
 
 namespace PrivateType.App.Speech;
@@ -8,15 +9,13 @@ namespace PrivateType.App.Speech;
 // Runs Parakeet TDT inside this process on the ParakeetRuntime package. It loads the file
 // PrivateType downloaded and verified, which is the package's own pinned file.
 // The engine transcribes one request at a time and queues the rest.
-// load takes the model file, the engine options and the load deadline; it is the package's own loader unless a test
-// stands in for it.
+// modelIn gives the package's model for the folder that holds the file; tests pass the package's fake.
 internal sealed class ParakeetEngine(
     Action<string, Exception?, (string Name, object? Value)[]?> diagnostics,
-    Func<string, SpeechEngineOptions, TimeSpan, Task<SpeechEngine>>? load = null) : IDisposable
+    Func<string, ISpeechModel>? modelIn = null) : IDisposable
 {
-    private readonly Func<string, SpeechEngineOptions, TimeSpan, Task<SpeechEngine>> load =
-        load ?? ((modelPath, options, loadDeadline) => LoadFromFileAsync(modelPath, options, loadDeadline, diagnostics));
-    private SpeechEngine? engine;
+    private readonly Func<string, ISpeechModel> modelIn = modelIn ?? (folder => new SpeechModel(folder, SpeechModel.Parakeet));
+    private ISpeechEngine? engine;
 
     public bool IsReady => engine is not null;
 
@@ -37,7 +36,7 @@ internal sealed class ParakeetEngine(
             // Startup checked the file; it can still be deleted while PrivateType runs.
             if (!File.Exists(modelPath))
                 throw new FileNotFoundException(MissingModelMessage, modelPath);
-            var loaded = await load(modelPath, Options(devicePreference), loadDeadline);
+            var loaded = await LoadFromFileAsync(modelPath, Options(devicePreference), loadDeadline);
             engine = loaded;
             LoadedDevicePreference = devicePreference;
             diagnostics("runtime.loaded", null,
@@ -61,22 +60,21 @@ internal sealed class ParakeetEngine(
         : ModelDevices.AdapterName(devicePreference) is { } adapter ? new SpeechEngineOptions(GpuNameContains: adapter)
         : new SpeechEngineOptions();
 
-    private static async Task<SpeechEngine> LoadFromFileAsync(
-        string modelPath, SpeechEngineOptions options, TimeSpan loadDeadline, Action<string, Exception?, (string Name, object? Value)[]?> record)
+    private async Task<ISpeechEngine> LoadFromFileAsync(string modelPath, SpeechEngineOptions options, TimeSpan loadDeadline)
     {
         var started = Stopwatch.GetTimestamp();
-        var model = new SpeechModel(Path.GetDirectoryName(modelPath)!, SpeechModel.Parakeet);
+        var model = modelIn(Path.GetDirectoryName(modelPath)!);
         // The package keeps a small record beside the file once it has checked it, so only the first load
         // reads the whole file. The check happens in place; nothing is copied or downloaded. It reads at the
         // disk's speed, which on a slow portable drive can take longer than a load, so the deadline starts after it.
         if (!model.IsInstalled)
         {
             await model.InstallFromFileAsync(modelPath, null, CancellationToken.None);
-            record("runtime.model.checked", null, [("tookSeconds", Seconds(started))]);
+            diagnostics("runtime.model.checked", null, [("tookSeconds", Seconds(started))]);
         }
 
         using var deadline = new CancellationTokenSource(loadDeadline);
-        return await SpeechEngine.LoadAsync(model, options, deadline.Token);
+        return await model.LoadAsync(options, deadline.Token);
     }
 
     public async Task<string> TranscribeAsync(float[] samples16KhzMono, CancellationToken cancellationToken)
