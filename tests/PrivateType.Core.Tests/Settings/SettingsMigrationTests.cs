@@ -90,19 +90,20 @@ public sealed class SettingsMigrationTests : IDisposable
         Assert.Equal(ModelIdleTimeouts.EachDictation, PortableSettings.Default.ModelIdleTimeoutMinutes);
     }
 
-    // Older settings files have no update fields; the daily check is then on, nothing skipped, never checked.
+    // The update check is off until the person turns it on, in the walkthrough or in Settings. A file without
+    // the update fields also predates the walkthrough, so its owner is asked there too.
     [Fact]
-    public void Checks_for_updates_by_default_and_keeps_a_skipped_version_and_the_last_check()
+    public void Leaves_updates_off_by_default_and_keeps_the_choice_a_skipped_version_and_the_last_check()
     {
         var store = Write("""{ "SchemaVersion": 3, "MicrophoneId": "default" }""");
         var loaded = store.Load().Settings;
-        Assert.Equal((true, null, null), (loaded.CheckForUpdates, loaded.SkippedUpdate, loaded.LastUpdateCheck));
+        Assert.Equal((false, null, null), (loaded.CheckForUpdates, loaded.SkippedUpdate, loaded.LastUpdateCheck));
         var checkedAt = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
 
-        store.Save(loaded with { CheckForUpdates = false, SkippedUpdate = "2.1.0", LastUpdateCheck = checkedAt });
+        store.Save(loaded with { CheckForUpdates = true, SkippedUpdate = "2.1.0", LastUpdateCheck = checkedAt });
 
         var again = store.Load().Settings;
-        Assert.Equal((false, "2.1.0", checkedAt), (again.CheckForUpdates, again.SkippedUpdate, again.LastUpdateCheck));
+        Assert.Equal((true, "2.1.0", checkedAt), (again.CheckForUpdates, again.SkippedUpdate, again.LastUpdateCheck));
     }
 
     [Fact]

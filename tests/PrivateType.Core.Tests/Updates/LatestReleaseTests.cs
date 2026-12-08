@@ -85,11 +85,30 @@ public sealed class LatestReleaseTests
     }
 
     [Fact]
-    public void Checks_on_first_start_and_then_once_a_day()
+    public void Checks_on_the_first_start_ever()
     {
         Assert.True(UpdateSchedule.IsDue(lastChecked: null, Now));
-        Assert.False(UpdateSchedule.IsDue(Now - TimeSpan.FromHours(23), Now));
-        Assert.True(UpdateSchedule.IsDue(Now - TimeSpan.FromDays(1), Now));
+    }
+
+    // Once per calendar day on the person's clock: a check late last night does not hold back this morning's start.
+    [Fact]
+    public void Checks_on_the_first_start_of_each_local_day()
+    {
+        var warsaw = TimeSpan.FromHours(1);
+        var thisMorning = new DateTimeOffset(2026, 12, 3, 8, 0, 0, warsaw);
+
+        Assert.True(UpdateSchedule.IsDue(new DateTimeOffset(2026, 12, 2, 23, 0, 0, warsaw), thisMorning));
+        Assert.False(UpdateSchedule.IsDue(new DateTimeOffset(2026, 12, 3, 0, 30, 0, warsaw), thisMorning));
+    }
+
+    // The saved time is in UTC; the day it fell on is judged by the person's clock.
+    [Fact]
+    public void Judges_the_day_of_the_last_check_by_the_local_clock()
+    {
+        var thisMorning = new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.FromHours(1));
+        var justAfterLocalMidnight = new DateTimeOffset(2026, 12, 2, 23, 30, 0, TimeSpan.Zero);
+
+        Assert.False(UpdateSchedule.IsDue(justAfterLocalMidnight, thisMorning));
     }
 
     // A clock set back would otherwise postpone the next check until it catches up again.

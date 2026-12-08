@@ -75,9 +75,8 @@ public sealed record LatestRelease(Version Version, string Number, Uri Page, Dat
 
 public static class UpdateSchedule
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
-
-    // Due on the first start, a day after the last check, and whenever the clock went back past it.
+    // Due on the first start, on the first start of each day on the person's clock (now carries its offset),
+    // and whenever the clock went back past the last check.
     public static bool IsDue(DateTimeOffset? lastChecked, DateTimeOffset now) =>
-        lastChecked is not { } last || now - last >= Interval || last > now;
+        lastChecked is not { } last || last.ToOffset(now.Offset).Date < now.Date || last > now;
 }
