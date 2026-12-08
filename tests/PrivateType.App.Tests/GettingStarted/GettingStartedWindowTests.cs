@@ -298,6 +298,22 @@ public sealed class GettingStartedWindowTests
         Assert.Equal("Ctrl+Shift+H", fixture.Applied[^1].HistoryShortcut.Label);
     }
 
+    // The update check is the walkthrough's one opt-in: off as it opens, saved the moment it is switched.
+    [Fact]
+    public void The_update_check_starts_off_and_is_saved_as_it_is_switched()
+    {
+        var fixture = new Fixture();
+        var shownOff = OnShownWindow(fixture, window =>
+        {
+            var off = window.CheckForUpdatesCheckBox.IsChecked == false;
+            window.CheckForUpdatesCheckBox.IsChecked = true;
+            return off;
+        });
+
+        Assert.True(shownOff);
+        Assert.True(Assert.Single(fixture.Applied).CheckForUpdates);
+    }
+
     // Teach can save phrases while the walkthrough is open; a later change there must not take them away again.
     [Fact]
     public void A_change_keeps_what_was_saved_elsewhere_while_the_walkthrough_was_open()

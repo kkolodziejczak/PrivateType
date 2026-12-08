@@ -78,7 +78,7 @@ Audio never hits disk, and recognition runs on your computer. Recent dictations 
 
 Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json` (shared by every copy on your Windows account), or in `app\data` for a portable copy. PrivateType downloads the speech model directly from NVIDIA's public release on Hugging Face; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md) for the pinned file, size, and SHA-256 hash.
 
-Once a day, PrivateType asks GitHub whether a newer release exists and, if so, shows its release notes with **Open on GitHub** to open the download page. Nothing about you or your dictations is sent, and nothing downloads or installs on its own. Turn it off in **Settings → General → Updates**.
+If you switch it on in the walkthrough or in **Settings → General → Updates**, PrivateType asks GitHub when it starts, at most once a day, whether a newer release exists and, if so, shows its release notes with **Open on GitHub** to open the download page. Nothing about you or your dictations is sent, and nothing downloads or installs on its own. It is off until you switch it on.
 
 ## Troubleshooting
 

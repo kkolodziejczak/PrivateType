@@ -246,11 +246,11 @@
           <TextBlock Style="{StaticResource GroupLabel}" Text="UPDATES" />
           <Border Style="{StaticResource TableRow}">
             <StackPanel>
-              <CheckBox x:Name="CheckForUpdatesCheckBox" Style="{StaticResource GridSwitchRow}" Content="Check for updates once a day"
-                        AutomationProperties.Name="Check for updates once a day" />
+              <CheckBox x:Name="CheckForUpdatesCheckBox" Style="{StaticResource GridSwitchRow}" Content="Check for updates when PrivateType starts"
+                        AutomationProperties.Name="Check for updates when PrivateType starts" />
               <!-- Always shown: it says what leaves the computer. -->
               <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8"
-                         Text="PrivateType asks GitHub for the latest release. Nothing about you or your dictations is sent." />
+                         Text="At most once a day, PrivateType asks GitHub for the latest version. Nothing about you or your dictations is sent." />
             </StackPanel>
           </Border>
 
