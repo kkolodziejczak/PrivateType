@@ -317,7 +317,7 @@
           </Grid>
         </StackPanel>
 
-        <!-- 5 · Everything stays on this PC, and whether the bubble stays on screen. -->
+        <!-- 5 · Everything stays on this PC, whether the bubble stays on screen, and whether to check for updates. -->
         <StackPanel x:Name="PrivacyPage" Visibility="Hidden">
           <TextBlock Style="{StaticResource Heading}" Text="Everything stays on this PC" />
           <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14" Text="Your voice is processed on this computer." />
@@ -339,6 +339,15 @@
                 </ComboBox>
               </Grid>
               <TextBlock x:Name="ShowBubbleHint" Style="{StaticResource PageNote}" Margin="0,0,0,8" />
+            </StackPanel>
+          </Border>
+          <!-- The update check is PrivateType's only network request, so it is off until the person switches it on here. -->
+          <Border Style="{StaticResource TableRow}">
+            <StackPanel>
+              <CheckBox x:Name="CheckForUpdatesCheckBox" Style="{StaticResource GridSwitchRow}" Content="Check for updates when PrivateType starts"
+                        AutomationProperties.Name="Check for updates when PrivateType starts" Checked="CheckForUpdatesChanged" Unchecked="CheckForUpdatesChanged" />
+              <TextBlock Style="{StaticResource PageNote}" Margin="0,0,0,8"
+                         Text="At most once a day, PrivateType asks GitHub for the latest version. Nothing about you or your dictations is sent." />
             </StackPanel>
           </Border>
           <TextBlock Style="{StaticResource Body}" Margin="0,14,0,0" Text="Change anything later in Settings." />

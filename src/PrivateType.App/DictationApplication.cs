@@ -468,8 +468,9 @@ internal sealed class DictationApplication : IDisposable
         ShowReadyPanel();
         if (!settings.SeenGettingStarted)
             ShowGettingStarted();
-        // Only a copy from the portable ZIP has a release to compare with; one built from source does not.
-        if (PortablePaths.IsReleaseCopy)
+        // Only a copy from the portable ZIP has a release to compare with; one built from source does not. Nothing is
+        // asked before the walkthrough, where the person chooses, so the first check is on a later start.
+        if (PortablePaths.IsReleaseCopy && settings.SeenGettingStarted)
             updates.Start();
         RecordDiagnostic("model.standby");
         await LoadModelInStandbyAsync();

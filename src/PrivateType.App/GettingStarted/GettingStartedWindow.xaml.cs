@@ -254,6 +254,7 @@ public partial class GettingStartedWindow : Window
         if (MicrophoneBox.Items.Cast<MicrophoneOption>().Any(microphone => microphone.Id == current.MicrophoneId))
             MicrophoneBox.SelectedValue = current.MicrophoneId;
         ShowBubbleBox.SelectedValue = current.ShowBubble;
+        CheckForUpdatesCheckBox.IsChecked = current.CheckForUpdates;
         DictationKeyBox.Text = DictationHotkey.Dictation(current.DictationKey).Label;
         ShowPracticeHint();
         HistoryShortcutBox.Text = current.HistoryShortcut.Label;
@@ -300,6 +301,13 @@ public partial class GettingStartedWindow : Window
     {
         if (ready && ShowBubbleBox.SelectedValue is string choice && choice != current.ShowBubble)
             Change(settings => settings with { ShowBubble = choice });
+    }
+
+    private void CheckForUpdatesChanged(object sender, RoutedEventArgs e)
+    {
+        var on = CheckForUpdatesCheckBox.IsChecked == true;
+        if (ready && on != current.CheckForUpdates)
+            Change(settings => settings with { CheckForUpdates = on });
     }
 
     // The same keys Settings accepts; Tab and Esc move on.

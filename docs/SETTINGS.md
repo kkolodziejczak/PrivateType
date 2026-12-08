@@ -52,7 +52,7 @@ Only one copy runs at a time. Starting another asks which to keep, and **Use** w
 
 ### Updates
 
-**Check for updates once a day** (on by default) asks GitHub for the latest release, sending only the name PrivateType and nothing about you, your settings, or your dictations. When a newer release exists, PrivateType waits until you are idle and shows its release notes with **Open on GitHub** (opens the download page in your browser), **Later** (asks again tomorrow), and **Skip this version** (stays quiet until an even newer release comes out). Nothing downloads or installs automatically, and builds from source don't check.
+**Check for updates when PrivateType starts** (off until you switch it on, here or on the walkthrough's last page) asks GitHub for the latest release at most once a day, about a minute after PrivateType starts, sending only the name PrivateType and nothing about you, your settings, or your dictations. When a newer release exists, PrivateType waits until you are idle and shows its release notes with **Open on GitHub** (opens the download page in your browser), **Later** (asks again on the first start of another day), and **Skip this version** (stays quiet until an even newer release comes out). Nothing downloads or installs automatically, and builds from source don't check.
 
 ### Model
 
@@ -135,7 +135,7 @@ In **Teach from last dictation**, press `Enter` in **Write it as** to add the fi
 
 ## Other buttons
 
-**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, and bubble visibility). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing.
+**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing.
 
 ## Settings that aren't in this window
 

@@ -75,9 +75,11 @@ public sealed record LatestRelease(Version Version, string Number, Uri Page, Dat
 
 public static class UpdateSchedule
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
-
-    // Due on the first start, a day after the last check, and whenever the clock went back past it.
-    public static bool IsDue(DateTimeOffset? lastChecked, DateTimeOffset now) =>
-        lastChecked is not { } last || now - last >= Interval || last > now;
+    // Due on the first start, on the first start of each calendar day in the person's time zone, and whenever the
+    // clock went back past the last check. Each time is converted with the offset it had, so a clock change at
+    // night moves no check to another day; a day or more apart is always a new day, which also keeps an extreme
+    // saved time from reaching the conversion.
+    public static bool IsDue(DateTimeOffset? lastChecked, DateTimeOffset now, TimeZoneInfo zone) =>
+        lastChecked is not { } last || last > now || now - last >= TimeSpan.FromDays(1)
+        || TimeZoneInfo.ConvertTime(last, zone).Date < TimeZoneInfo.ConvertTime(now, zone).Date;
 }

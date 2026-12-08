@@ -13,19 +13,21 @@ internal sealed record UpdateHost(
     Func<bool> IsBusy,
     Action<string, Exception?, (string Name, object? Value)[]?> Record);
 
-// With the setting on, asks GitHub for the latest release once a day and offers a newer one when the person
-// is not busy with PrivateType: no dictation held and no other PrivateType window open. Skip remembers the
-// version, so only a newer one is offered again; Later and closing wait for the next day's check.
+// With the setting on, asks GitHub for the latest release when PrivateType starts, at most once a calendar
+// day, and offers a newer one when the person is not busy with PrivateType: no dictation held and no other
+// PrivateType window open. Skip remembers the version, so only a newer one is offered again; Later and
+// closing wait for the first start of another day.
 internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : IDisposable
 {
-    // Soon after startup, then often enough that an offer held back while the person was busy follows soon.
-    private static readonly TimeSpan FirstCheckAfter = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan Poll = TimeSpan.FromMinutes(10);
+    // Soon after startup; then, while the person is busy, often enough that a held-back offer follows soon.
+    private static readonly TimeSpan CheckAfterStart = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan OfferRetry = TimeSpan.FromMinutes(10);
 
-    private readonly DispatcherTimer timer = new() { Interval = FirstCheckAfter };
+    private readonly DispatcherTimer timer = new() { Interval = CheckAfterStart };
     private LatestRelease? pending;
     private UpdateAvailableWindow? openWindow;
-    private bool checking;
+    private bool startChecked;
+    private bool disposed;
 
     public void Start()
     {
@@ -33,23 +35,29 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
         timer.Start();
     }
 
+    // The first tick is this start's only check; later ticks only retry offering what it found.
     private async Task TickAsync()
     {
-        timer.Interval = Poll;
-        if (!checking && host.Settings() is { CheckForUpdates: true } settings)
-            await CheckAndOfferAsync(settings);
+        timer.Stop();
+        if (!startChecked)
+            await CheckOnceAsync();
+        if (disposed || pending is not { } release)
+            return;
+        if (host.IsBusy())
+        {
+            timer.Interval = OfferRetry;
+            timer.Start();
+            return;
+        }
+        OfferIfStillWanted(release);
     }
 
-    // No new check while an offer waits or is open: its answer decides when the next check is due.
-    private async Task CheckAndOfferAsync(PortableSettings settings)
+    private async Task CheckOnceAsync()
     {
-        if (pending is null && openWindow is null && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.UtcNow))
+        startChecked = true;
+        if (host.Settings() is { CheckForUpdates: true } settings && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.UtcNow, TimeZoneInfo.Local))
             pending = await FetchOfferedAsync(settings);
-        if (pending is { } release && CanOffer)
-            OfferIfStillWanted(release);
     }
-
-    private bool CanOffer => openWindow is null && !host.IsBusy();
 
     // The setting may have been turned off, or the version skipped, while the offer waited.
     private void OfferIfStillWanted(LatestRelease release)
@@ -61,11 +69,10 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
 
     private static Version Running => ApplicationVersion.Current ?? new Version(0, 0);
 
-    // The check is recorded before it runs, so a failing network is asked again tomorrow, not every poll.
+    // The check is recorded before it runs, so a failing network is asked again on another day's start.
     private async Task<LatestRelease?> FetchOfferedAsync(PortableSettings settings)
     {
         host.Save(settings with { LastUpdateCheck = DateTimeOffset.UtcNow });
-        checking = true;
         try
         {
             var release = LatestRelease.FromGitHubJson(await releases.FetchLatestAsync(CancellationToken.None));
@@ -77,22 +84,20 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
             host.Record("update.check.failed", exception, null);
             return null;
         }
-        finally
-        {
-            checking = false;
-        }
     }
 
-    // A window that fails to open is logged and the next day's check tries again.
+    // A window that fails to open is logged; another day's start tries again.
     private void Offer(LatestRelease release)
     {
         try
         {
             var window = new UpdateAvailableWindow(release, ApplicationVersion.Current);
+            // Closed by quitting, it was not answered: the next start of a later day offers it again.
             window.Closed += (_, _) =>
             {
                 openWindow = null;
-                Apply(release, window.Choice);
+                if (!disposed)
+                    Apply(release, window.Choice);
             };
             window.Show();
             openWindow = window;
@@ -104,7 +109,7 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
         }
     }
 
-    // However the window closes, the next check is a day after it closed, so Later never asks again sooner.
+    // However the window closes, it counts as that day's check, so Later never asks again before the next day.
     private void Apply(LatestRelease release, UpdateChoice choice)
     {
         if (host.Settings() is { } settings)
@@ -130,6 +135,7 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
 
     public void Dispose()
     {
+        disposed = true;
         timer.Stop();
         openWindow?.Close();
         releases.Dispose();

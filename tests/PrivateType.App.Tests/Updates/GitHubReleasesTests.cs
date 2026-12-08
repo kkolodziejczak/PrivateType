@@ -5,7 +5,7 @@ using PrivateType.App.Updates;
 
 namespace PrivateType.App.Tests.Updates;
 
-// The daily check sends GitHub one plain request for the latest release: a product name it requires, and
+// The update check sends GitHub one plain request for the latest release: a product name it requires, and
 // nothing about the person, their settings or their dictations.
 public sealed class GitHubReleasesTests
 {
