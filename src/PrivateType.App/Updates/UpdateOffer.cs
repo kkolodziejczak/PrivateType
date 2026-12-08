@@ -55,7 +55,7 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
     private async Task CheckOnceAsync()
     {
         startChecked = true;
-        if (host.Settings() is { CheckForUpdates: true } settings && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.Now))
+        if (host.Settings() is { CheckForUpdates: true } settings && UpdateSchedule.IsDue(settings.LastUpdateCheck, DateTimeOffset.UtcNow, TimeZoneInfo.Local))
             pending = await FetchOfferedAsync(settings);
     }
 
@@ -92,10 +92,12 @@ internal sealed class UpdateOffer(UpdateHost host, GitHubReleases releases) : ID
         try
         {
             var window = new UpdateAvailableWindow(release, ApplicationVersion.Current);
+            // Closed by quitting, it was not answered: the next start of a later day offers it again.
             window.Closed += (_, _) =>
             {
                 openWindow = null;
-                Apply(release, window.Choice);
+                if (!disposed)
+                    Apply(release, window.Choice);
             };
             window.Show();
             openWindow = window;

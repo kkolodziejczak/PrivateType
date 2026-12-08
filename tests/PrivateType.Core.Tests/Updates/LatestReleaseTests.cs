@@ -84,37 +84,56 @@ public sealed class LatestReleaseTests
         Assert.Equal(offered, release.IsOfferedTo(Version.Parse(running), skipped));
     }
 
+    private static readonly TimeZoneInfo Warsaw = TimeZoneInfo.FindSystemTimeZoneById("Central European Standard Time");
+    private static readonly TimeZoneInfo NewYork = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+
+    // The saved time is UTC, as the app records it.
+    private static DateTimeOffset At(string localTime, TimeZoneInfo zone)
+    {
+        var local = DateTime.Parse(localTime, System.Globalization.CultureInfo.InvariantCulture);
+        return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
+    }
+
     [Fact]
     public void Checks_on_the_first_start_ever()
     {
-        Assert.True(UpdateSchedule.IsDue(lastChecked: null, Now));
+        Assert.True(UpdateSchedule.IsDue(lastChecked: null, Now, Warsaw));
     }
 
     // Once per calendar day on the person's clock: a check late last night does not hold back this morning's start.
-    [Fact]
-    public void Checks_on_the_first_start_of_each_local_day()
+    [Theory]
+    [InlineData("2026-12-02 23:00", "2026-12-03 08:00", true)]
+    [InlineData("2026-12-03 00:30", "2026-12-03 08:00", false)]
+    [InlineData("2026-12-03 00:30", "2026-12-03 23:30", false)]
+    // Around the clock changes, each time is judged with the offset it had then.
+    [InlineData("2026-03-28 23:30", "2026-03-29 08:00", true)]
+    [InlineData("2026-10-25 00:30", "2026-10-25 08:00", false)]
+    public void Checks_on_the_first_start_of_each_local_day_in_warsaw(string lastChecked, string now, bool due)
     {
-        var warsaw = TimeSpan.FromHours(1);
-        var thisMorning = new DateTimeOffset(2026, 12, 3, 8, 0, 0, warsaw);
-
-        Assert.True(UpdateSchedule.IsDue(new DateTimeOffset(2026, 12, 2, 23, 0, 0, warsaw), thisMorning));
-        Assert.False(UpdateSchedule.IsDue(new DateTimeOffset(2026, 12, 3, 0, 30, 0, warsaw), thisMorning));
+        Assert.Equal(due, UpdateSchedule.IsDue(At(lastChecked, Warsaw), At(now, Warsaw), Warsaw));
     }
 
-    // The saved time is in UTC; the day it fell on is judged by the person's clock.
-    [Fact]
-    public void Judges_the_day_of_the_last_check_by_the_local_clock()
+    // West of UTC, an evening check is already the next day in UTC; it still belongs to the evening's day.
+    [Theory]
+    [InlineData("2026-12-02 21:00", "2026-12-03 08:00", true)]
+    [InlineData("2026-12-03 07:00", "2026-12-03 21:00", false)]
+    public void Checks_on_the_first_start_of_each_local_day_in_new_york(string lastChecked, string now, bool due)
     {
-        var thisMorning = new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.FromHours(1));
-        var justAfterLocalMidnight = new DateTimeOffset(2026, 12, 2, 23, 30, 0, TimeSpan.Zero);
-
-        Assert.False(UpdateSchedule.IsDue(justAfterLocalMidnight, thisMorning));
+        Assert.Equal(due, UpdateSchedule.IsDue(At(lastChecked, NewYork), At(now, NewYork), NewYork));
     }
 
     // A clock set back would otherwise postpone the next check until it catches up again.
     [Fact]
     public void Checks_again_when_the_last_check_is_in_the_future()
     {
-        Assert.True(UpdateSchedule.IsDue(Now + TimeSpan.FromHours(2), Now));
+        Assert.True(UpdateSchedule.IsDue(Now + TimeSpan.FromHours(2), Now, Warsaw));
+    }
+
+    // A hand-edited settings file can hold any time; the extremes are simply due, never an error.
+    [Fact]
+    public void Treats_extreme_saved_times_as_due()
+    {
+        Assert.True(UpdateSchedule.IsDue(DateTimeOffset.MaxValue, Now, Warsaw));
+        Assert.True(UpdateSchedule.IsDue(DateTimeOffset.MinValue, Now, NewYork));
     }
 }

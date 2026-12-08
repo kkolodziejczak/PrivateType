@@ -307,11 +307,12 @@ public sealed class GettingStartedWindowTests
         {
             var off = window.CheckForUpdatesCheckBox.IsChecked == false;
             window.CheckForUpdatesCheckBox.IsChecked = true;
+            window.CheckForUpdatesCheckBox.IsChecked = false;
             return off;
         });
 
         Assert.True(shownOff);
-        Assert.True(Assert.Single(fixture.Applied).CheckForUpdates);
+        Assert.Equal([true, false], fixture.Applied.Select(saved => saved.CheckForUpdates));
     }
 
     // Teach can save phrases while the walkthrough is open; a later change there must not take them away again.

@@ -135,7 +135,7 @@ In **Teach from last dictation**, press `Enter` in **Write it as** to add the fi
 
 ## Other buttons
 
-**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, and bubble visibility). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing.
+**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing.
 
 ## Settings that aren't in this window
 
