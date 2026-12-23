@@ -12,7 +12,7 @@ PrivateType is local, hold-to-dictate speech input for Windows: hold a shortcut,
 4. Accept the model's terms so PrivateType can download it once (about 681 MiB).
 5. A short walkthrough opens to check your microphone, try a dictation, and fix a misheard word with Teach. Each step unlocks the next; **Skip tour** exits any time, and **Settings → Getting started…** reopens it later.
 
-To update, unpack the new ZIP and run its `PrivateType.exe`. If an older copy is running, click **Use** with the new version number (**Use 2.0.0**, for example) to close it; every copy shares your settings and downloaded model. Coming from 1.x, your first shortcut becomes the dictation shortcut and your per-language vocabularies merge into one list, while older copies still keep their own settings.
+To update, unpack the new ZIP and run its `PrivateType.exe`. If an older copy is running, click **Use** with the new version number (**Use 2.1.0**, for example) to close it; every copy shares your settings and downloaded model. Coming from 1.x, your first shortcut becomes the dictation shortcut and your per-language vocabularies merge into one list, while older copies still keep their own settings.
 
 <details>
 <summary>Verify the download (optional)</summary>
@@ -20,7 +20,7 @@ To update, unpack the new ZIP and run its `PrivateType.exe`. If an older copy is
 Each release includes a `.zip.sha256` file beside the ZIP. Compare it against:
 
 ```powershell
-Get-FileHash .\PrivateType-2.0.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\PrivateType-2.1.0-win-x64.zip -Algorithm SHA256
 ```
 
 Releases after 1.5.3 sign `PrivateType.exe` as **Open Source Developer Krzysztof Kołodziejczak** (Certum), visible under **Properties → Digital Signatures**. Windows SmartScreen may still warn while the certificate builds reputation. Releases up to 1.5.3 are unsigned. Download only from this repository.
