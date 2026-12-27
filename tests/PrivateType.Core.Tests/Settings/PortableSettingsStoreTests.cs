@@ -74,6 +74,56 @@ public sealed class PortableSettingsStoreTests : IDisposable
         Assert.Equal("Saved settings were ignored: Settings file is empty.", loaded.Warning);
     }
 
+    // A virus scanner or a sync tool can hold the file for a moment as Windows starts.
+    [Fact]
+    public async Task A_file_another_program_holds_for_a_moment_is_still_read()
+    {
+        var store = new PortableSettingsStore(directory);
+        store.Save(PortableSettings.Default with { Vocabulary = [new("Kubernetes")] });
+        var held = new FileStream(store.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var loading = Task.Run(store.Load);
+        await Task.Delay(100);
+        held.Dispose();
+        var loaded = await loading;
+
+        Assert.Null(loaded.Warning);
+        Assert.Equal("Kubernetes", Assert.Single(loaded.Settings.Vocabulary).Phrase);
+    }
+
+    [Theory]
+    [InlineData("{ \"Phrases\": [{ \"Phrase\": \"Kubernetes\" }], not json")]
+    [InlineData("{ \"MicrophoneId\": \"a\", \"MicrophoneId\": \"b\" }")]
+    [InlineData("{ \"MicrophoneId\": \"default\", \"ReadySoundVolume\": 900 }")]
+    public void Saving_over_a_file_that_was_reset_keeps_the_old_file_beside_it(string damaged)
+    {
+        Directory.CreateDirectory(directory);
+        var store = new PortableSettingsStore(directory);
+        File.WriteAllText(store.SettingsPath, damaged);
+
+        var loaded = store.Load();
+        Assert.NotNull(loaded.Warning);
+        Assert.Equal([store.SettingsPath], Directory.GetFiles(directory));
+        store.Save(loaded.Settings);
+        store.Save(loaded.Settings);
+
+        var kept = Assert.Single(Directory.GetFiles(directory, "settings.before-reset-*.json"));
+        Assert.Equal(damaged, File.ReadAllText(kept));
+        Assert.Null(new PortableSettingsStore(directory).Load().Warning);
+    }
+
+    [Fact]
+    public void Saving_over_a_healthy_file_keeps_no_copy()
+    {
+        var store = new PortableSettingsStore(directory);
+        store.Save(PortableSettings.Default);
+        store.Load();
+
+        store.Save(PortableSettings.Default with { ReadySoundVolume = 10 });
+
+        Assert.Equal([store.SettingsPath], Directory.GetFiles(directory));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(directory))
