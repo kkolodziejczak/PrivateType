@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using Xunit;
 using PrivateType.Core.Settings;
 
@@ -51,6 +52,16 @@ public sealed class DictationApplicationTests
     [InlineData(DictationApplication.ShortcutUnavailableStatus, DictationApplication.ShortcutUnavailableStatus)]
     public void The_tray_shows_a_status_only_when_dictation_is_not_simply_ready(string status, string? shown) =>
         Assert.Equal(shown, DictationApplication.TrayStatus(status));
+
+    // Started with one press, a dictation would go on recording a room the user has left.
+    [Theory]
+    [InlineData(SessionSwitchReason.SessionLock, true)]
+    [InlineData(SessionSwitchReason.ConsoleDisconnect, true)]
+    [InlineData(SessionSwitchReason.RemoteDisconnect, true)]
+    [InlineData(SessionSwitchReason.SessionUnlock, false)]
+    [InlineData(SessionSwitchReason.ConsoleConnect, false)]
+    public void Locking_or_leaving_the_session_ends_a_dictation(SessionSwitchReason reason, bool ends) =>
+        Assert.Equal(ends, DictationApplication.EndsDictation(reason));
 
     // The shortcut was already taken when Settings opened; the changes made there are still saved.
     [Fact]

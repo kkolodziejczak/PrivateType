@@ -51,13 +51,19 @@ internal sealed class ShortcutHook : IDisposable
         return reservation is not null;
     }
 
-    // A dictation still held is released, as its own release can no longer reach PrivateType. It is
-    // announced like a key release, so it follows its press in the same queue.
+    // A dictation still held is released, as its own release can no longer reach PrivateType.
     public void Suspend()
     {
         reservation?.Dispose();
         reservation = null;
         router.Suspended = true;
+        ReleaseHeld();
+    }
+
+    // Ends a held or toggled-on dictation as its own release would. It is announced like a key release, so it
+    // follows its press in the same queue. Called on the thread that runs the hook.
+    public void ReleaseHeld()
+    {
         if (router.Clear())
             Released?.Invoke();
     }

@@ -203,9 +203,16 @@ internal sealed class DictationApplication : IDisposable
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
+        if (EndsDictation(e.Reason))
+            Wpf.Application.Current?.Dispatcher.BeginInvoke(new Action(hotkey.ReleaseHeld));
         if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
             RecoverBubbleLater("session");
     }
+
+    // Behind the lock screen nobody can press the shortcut to stop, so a toggled dictation would go on recording the room.
+    // What was said so far is transcribed and waits in Recent dictations.
+    internal static bool EndsDictation(SessionSwitchReason reason) =>
+        reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect;
 
     // System events arrive on their own thread and before displays settle, so
     // recover on the dispatcher after a short delay.
@@ -448,7 +455,7 @@ internal sealed class DictationApplication : IDisposable
     internal static readonly TimeSpan PreviewInterval = TimeSpan.FromSeconds(1);
 
     // The whole hold is transcribed after release, and the engine may still be finishing the last
-    // preview when the final pass is queued, so long dictations get time for both.
+    // preview when the final pass is queued. The session adds the length of the recording to this.
     internal static readonly TimeSpan FinalizationTimeout = TimeSpan.FromSeconds(120);
 
     private const string ReadyStatus = "Dictation ready";
