@@ -191,6 +191,20 @@ public sealed class TranscriptCorrectionTests
         Assert.Equal("3D printing", Corrector([new("3D printing"), new("Three D Printing")]).Correct("three d printing"));
     }
 
+    // Prepared at every press, before the microphone opens. Phrases that share a first word, each with numbers and an
+    // acronym, have the most spoken forms to compare.
+    [Fact]
+    public void A_large_vocabulary_is_ready_at_once()
+    {
+        var entries = Enumerable.Range(1000, 400).Select(number => new VocabularyEntry($"Model {number} ABCD {number - 1000}")).ToArray();
+
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var corrector = Corrector(entries);
+
+        Assert.InRange(System.Diagnostics.Stopwatch.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.Equal("a Model 1005 ABCD 5", corrector.Correct("a model ten oh five a b c d five"));
+    }
+
     [Fact]
     public void A_phrase_without_letters_or_digits_rewrites_nothing()
     {
@@ -229,6 +243,29 @@ public sealed class TranscriptCorrectionTests
         var corrector = Corrector([new("3D printing"), new("3")]);
 
         Assert.Equal(heard, corrector.Correct(heard));
+    }
+
+    // Punctuation the phrase itself has is part of it, not the end of a sentence.
+    [Theory]
+    [InlineData("Let's Encrypt", "renew let's encrypt today", "renew Let's Encrypt today")]
+    [InlineData("Let's Encrypt", "renew let\u2019s encrypt today", "renew Let's Encrypt today")]
+    [InlineData("Node.js", "run node.js here.", "run Node.js here.")]
+    [InlineData("Node.js", "run node js here", "run Node.js here")]
+    [InlineData("AT&T", "call at&t now", "call AT&T now")]
+    [InlineData("Node.js", "the last node. js is next", "the last node. js is next")]
+    [InlineData("Node.js", "one node, js", "one node, js")]
+    public void A_phrase_with_punctuation_inside_matches_the_same_punctuation(string phrase, string heard, string expected)
+    {
+        Assert.Equal(expected, Corrector([new(phrase)]).Correct(heard));
+    }
+
+    [Fact]
+    public void A_taught_wording_with_punctuation_inside_is_rewritten()
+    {
+        var corrector = Corrector(corrections: [new("cloud's code", "Claude Code")]);
+
+        Assert.Equal("open Claude Code now", corrector.Correct("open cloud's code now"));
+        Assert.Equal("the cloud. S code", corrector.Correct("the cloud. S code"));
     }
 
     [Fact]

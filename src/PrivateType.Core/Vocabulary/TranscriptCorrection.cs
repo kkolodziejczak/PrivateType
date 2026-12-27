@@ -127,6 +127,26 @@ internal static class MatchText
 
         return true;
     }
+
+    // What stands between each word and the one before it: "Node.js" has "" and ".".
+    public static string[] Gaps(string text, IReadOnlyList<Token> tokens) =>
+        tokens.Select((token, index) => index == 0 ? string.Empty : text[tokens[index - 1].End..token.Start]).ToArray();
+
+    // The model writes either apostrophe.
+    public static bool IsSameGap(ReadOnlySpan<char> heard, string written)
+    {
+        if (heard.Length != written.Length)
+            return false;
+        for (var index = 0; index < heard.Length; index++)
+        {
+            if (PlainApostrophe(heard[index]) != PlainApostrophe(written[index]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static char PlainApostrophe(char character) => character == '’' ? '\'' : character;
 }
 
 // How numbers and letters are read aloud, as the model writes them.
@@ -290,12 +310,16 @@ internal static class SpokenForms
 
 // Rewrites a finished dictation before it is inserted: spoken forms of vocabulary phrases
 // ("three d printing") become the phrase ("3D printing"), and taught wordings become their
-// correction. Only whole words are replaced, and a match never crosses sentence punctuation.
+// correction. Only whole words are replaced, and a match never crosses punctuation that the phrase or
+// wording does not have itself.
 public sealed class TranscriptCorrector
 {
-    private sealed record Rule(string[] Words, string Replacement, bool Taught);
+    // Gaps is the punctuation written between the words, or null for a spoken form, which has none.
+    private sealed record Rule(string[] Words, string[]? Gaps, string Replacement, bool Taught);
 
     private readonly Dictionary<string, List<Rule>> rulesByFirstWord = new(StringComparer.Ordinal);
+    // Two phrases can have a spoken form in common; it is kept once for each replacement.
+    private readonly HashSet<(string Words, string Replacement)> known = [];
 
     private TranscriptCorrector()
     {
@@ -323,17 +347,18 @@ public sealed class TranscriptCorrector
     {
         var variants = SpokenForms.Variants(phrase, SpokenLanguages);
         if (variants[0].Length > 0 && ChangesCaseOnlySafely(phrase, variants[0]))
-            Add(new Rule(variants[0], phrase, Taught: false));
+            Add(new Rule(variants[0], MatchText.Gaps(phrase, MatchText.Tokens(phrase)), phrase, Taught: false));
         // A single spoken word ("de", "three") is too common to rewrite on its own.
         foreach (var variant in variants.Skip(1).Where(variant => variant.Length > 1))
-            Add(new Rule(variant, phrase, Taught: false));
+            Add(new Rule(variant, Gaps: null, phrase, Taught: false));
     }
 
     private void AddTaught(VocabularyCorrection correction)
     {
-        var words = MatchText.Tokens(VocabularyRules.Normalize(correction.Heard)).Select(token => token.Key).ToArray();
-        if (words.Length > 0)
-            Add(new Rule(words, VocabularyRules.Normalize(correction.Phrase), Taught: true));
+        var heard = VocabularyRules.Normalize(correction.Heard);
+        var tokens = MatchText.Tokens(heard);
+        if (tokens.Count > 0)
+            Add(new Rule(tokens.Select(token => token.Key).ToArray(), MatchText.Gaps(heard, tokens), VocabularyRules.Normalize(correction.Phrase), Taught: true));
     }
 
     public string Correct(string text)
@@ -402,22 +427,25 @@ public sealed class TranscriptCorrector
 
         for (var offset = 0; offset < rule.Words.Length; offset++)
         {
-            var token = tokens[index + offset];
-            if (token.Key != rule.Words[offset])
+            if (tokens[index + offset].Key != rule.Words[offset])
                 return false;
-            if (offset > 0 && !MatchText.IsJoiner(text.AsSpan(tokens[index + offset - 1].End, token.Start - tokens[index + offset - 1].End)))
+            if (offset > 0 && !Joins(rule, offset, text.AsSpan()[tokens[index + offset - 1].End..tokens[index + offset].Start]))
                 return false;
         }
 
         return true;
     }
 
+    private static bool Joins(Rule rule, int offset, ReadOnlySpan<char> between) =>
+        MatchText.IsJoiner(between) || (rule.Gaps is { } gaps && MatchText.IsSameGap(between, gaps[offset]));
+
     private void Add(Rule rule)
     {
+        if (!known.Add((string.Join(' ', rule.Words), rule.Replacement)))
+            return;
         if (!rulesByFirstWord.TryGetValue(rule.Words[0], out var rules))
             rulesByFirstWord[rule.Words[0]] = rules = [];
-        if (!rules.Any(existing => existing.Words.SequenceEqual(rule.Words) && existing.Replacement == rule.Replacement))
-            rules.Add(rule);
+        rules.Add(rule);
     }
 
     // Number and letter words exist for English and Polish only. Both are used, because English
