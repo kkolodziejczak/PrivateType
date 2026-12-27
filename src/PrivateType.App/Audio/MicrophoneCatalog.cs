@@ -15,11 +15,19 @@ internal static class MicrophoneCatalog
     internal static IReadOnlyList<MicrophoneOption> Enumerate()
     {
         var microphones = new List<MicrophoneOption> { new(DefaultId, "System default") };
-        using var enumerator = new MMDeviceEnumerator();
-        foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+        try
         {
-            using (device)
-                microphones.Add(new(EndpointPrefix + device.ID, device.FriendlyName));
+            using var enumerator = new MMDeviceEnumerator();
+            foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (device)
+                    microphones.Add(new(EndpointPrefix + device.ID, device.FriendlyName));
+            }
+        }
+        catch (Exception)
+        {
+            // Read at startup, where Windows' audio service may not be up yet, or a device may vanish while it is read:
+            // the list is then short, and a dictation that finds no microphone says so itself.
         }
         return microphones;
     }

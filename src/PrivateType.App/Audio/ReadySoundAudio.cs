@@ -19,7 +19,8 @@ internal static class ReadySoundAudio
                 _ => ReadPing()
             };
         }
-        catch (Exception exception) when (fallbackToPing && settings.ReadySound == ReadySounds.Custom && IsFileError(exception))
+        // Whatever is wrong with the file, a dictation must still say when to start speaking.
+        catch (Exception) when (fallbackToPing && settings.ReadySound == ReadySounds.Custom)
         {
             clip = ReadPing();
         }
@@ -114,10 +115,6 @@ internal static class ReadySoundAudio
         }
         return ReadClip(new CueClip(WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1), samples));
     }
-
-    internal static bool IsFileError(Exception exception) => exception is IOException or UnauthorizedAccessException
-        or ArgumentException or InvalidOperationException or NotSupportedException or FormatException
-        or System.Runtime.InteropServices.COMException;
 }
 
 internal sealed class CueClip(WaveFormat waveFormat, float[] samples) : ISampleProvider

@@ -34,6 +34,20 @@ public sealed class TextInsertionTests
         Assert.Equal(4, ClipboardPasteInjector.PasteInputs(shiftDown: false, altDown: false).Length);
     }
 
+    // The shortcut's Ctrl+Shift is often still down when a short dictation arrives.
+    [Fact]
+    public void Typing_releases_held_modifiers_before_the_first_character()
+    {
+        var inputs = UnicodeTextInjector.TypingInputs("ą", key => key is 0x10 or 0x11);
+
+        Assert.Equal(
+            [(0x11, 0, 0x0002u), (0x10, 0, 0x0002u), (0, 'ą', 0x0004u), (0, 'ą', 0x0006u)],
+            inputs.Select(input => ((int)input.Data.Keyboard.Vk, (int)input.Data.Keyboard.Scan, input.Data.Keyboard.Flags)));
+        Assert.All(inputs, input => Assert.Equal(NativeMethods.InputKeyboard, input.Type));
+        Assert.Equal(2, UnicodeTextInjector.TypingInputs("ą", _ => false).Length);
+        Assert.Empty(UnicodeTextInjector.TypingInputs("", _ => true));
+    }
+
     [Fact]
     public void Pasted_text_is_excluded_from_clipboard_history_and_cloud_sync()
     {

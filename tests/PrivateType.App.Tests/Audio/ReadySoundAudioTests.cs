@@ -105,13 +105,27 @@ public sealed class ReadySoundAudioTests
 
             var error = Assert.ThrowsAny<Exception>(() => ReadySoundStorage.Import(path, dataDirectory));
 
-            // Settings and earlier-copy import treat this as an unreadable sound and fall back to Ping.
-            Assert.True(ReadySoundAudio.IsFileError(error), error.GetType().Name);
             Assert.False(string.IsNullOrWhiteSpace(error.Message));
             Assert.Equal([existing], Directory.GetFiles(dataDirectory, "*", SearchOption.AllDirectories));
             Assert.Equal("{}", File.ReadAllText(existing));
             Assert.Equal(ReadySoundAudio.Load(PortableSettings.Default, false).Samples,
                 ReadySoundAudio.Load(PortableSettings.Default with { ReadySound = "custom", CustomReadySoundPath = path }, true).Samples);
+        });
+    }
+
+    // Read as audio, but not playable: silence here would leave the user without the signal to start speaking.
+    [Fact]
+    public void A_custom_sound_in_an_unsupported_format_falls_back_to_ping()
+    {
+        WithDirectory(directory =>
+        {
+            var path = Path.Combine(directory, "slow.wav");
+            using (var file = File.Create(path))
+                Wave(4000, 1, [0.5f, 0.5f]).CopyTo(file);
+            var settings = PortableSettings.Default with { ReadySound = "custom", CustomReadySoundPath = path };
+
+            Assert.Equal(ReadySoundAudio.Load(PortableSettings.Default, false).Samples, ReadySoundAudio.Load(settings, fallbackToPing: true).Samples);
+            Assert.Throws<InvalidDataException>(() => ReadySoundAudio.Load(settings, fallbackToPing: false));
         });
     }
 

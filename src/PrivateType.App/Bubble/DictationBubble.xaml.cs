@@ -80,6 +80,13 @@ public partial class DictationBubble : Window
         };
         MicrophoneAction.Content = SystemLinks.MicrophoneSettingsAction;
         SizeChanged += KeepBottomWhenHiddenAtRest;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+                WatchMouse();
+            else
+                StopWatchingMouse();
+        };
     }
 
     private System.Windows.Controls.ContextMenu Menu => BubbleShell.ContextMenu;
@@ -481,10 +488,19 @@ public partial class DictationBubble : Window
         var handle = new WindowInteropHelper(this).Handle;
         var extendedStyle = NativeMethods.GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         NativeMethods.SetWindowLongPtr(handle, GwlExStyle, (nint)(extendedStyle | WsExNoActivate));
+    }
 
-        // The click-through + non-activatable + transparent window does not reliably
-        // route drag mouse events, so track the drag from a global low-level mouse hook
-        // instead. This callback runs on this (UI) thread.
+    internal bool WatchesMouse => mouseHook != nint.Zero;
+
+    // The click-through + non-activatable + transparent window does not reliably
+    // route drag mouse events, so track the drag from a global low-level mouse hook
+    // instead. This callback runs on this (UI) thread for every mouse event in Windows,
+    // so it is there only while there is a bubble to drag.
+    private void WatchMouse()
+    {
+        if (WatchesMouse)
+            return;
+
         mouseHook = NativeMethods.SetWindowsHookExW(
             NativeMethods.WhMouseLl,
             mouseHookProc,
@@ -627,14 +643,19 @@ public partial class DictationBubble : Window
             workArea.Height == Height ? 0 : Math.Clamp((Top - workArea.Top) / (workArea.Height - Height), 0, 1));
     }
 
+    private void StopWatchingMouse()
+    {
+        dragActive = false;
+        if (!WatchesMouse)
+            return;
+
+        NativeMethods.UnhookWindowsHookEx(mouseHook);
+        mouseHook = nint.Zero;
+    }
+
     protected override void OnClosed(EventArgs e)
     {
-        if (mouseHook != nint.Zero)
-        {
-            NativeMethods.UnhookWindowsHookEx(mouseHook);
-            mouseHook = nint.Zero;
-        }
-
+        StopWatchingMouse();
         base.OnClosed(e);
     }
 
