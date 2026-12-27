@@ -55,11 +55,13 @@ Choose one route before packaging:
 | Direct MSIX | Certificate/Artifact Signing identity and update host | Sign package and publish an `.appinstaller` feed. |
 | Direct ZIP | Signing identity and manual-update policy | Sign every executable/DLL, publish checksums, and explain updates clearly. |
 
-## Remaining publication gates
+## Publication gates
+
+The open items apply to every release.
 
 - [x] Choose direct ZIP distribution with manual updates for the initial release.
 - [x] Bundle the required notice and license materials, and verify their presence in the ZIP.
-- [ ] Produce the final `v1.0.0` ZIP and SHA-256 in a GitHub draft release from a clean checkout, including the exact native dependency/import inventory.
+- [ ] Produce the final ZIP and SHA-256 in a GitHub draft release from a clean checkout.
 - [ ] Download the exact draft assets and run the documented clean-machine acceptance test.
 - [ ] Publish the accepted draft without rebuilding or replacing its ZIP or SHA-256.
 - [x] Sign PrivateType's own executables (both `PrivateType.exe` files) in the release workflow; see [PORTABLE_RELEASE.md](../PORTABLE_RELEASE.md#signed-releases). Third-party binaries keep their publishers' signatures, or none. Releases up to 1.5.3 are unsigned.

@@ -78,4 +78,4 @@ Release notes for a signed version should say, under **Download and start**, tha
 
 ## Recorded package evidence
 
-On 2026-11-02, a manual run of the release workflow produced a 242,530,596-byte application folder and a 96,739,709-byte ZIP from the 1.5.2 sources (.NET 10), which still bundled the NeMo-Speech.cpp engine. 2.0 ships no native engine, so re-record these values from its first release run. The excluded model is 713,975,456 bytes.
+The 2.1.0 release run on 2026-12-23 produced a 183,341,435-byte application folder (before signing) and a 77,891,569-byte ZIP. For comparison, 1.5.2, which still bundled the NeMo-Speech.cpp engine, was 242,530,596 and 96,739,709 bytes. The excluded model is 713,975,456 bytes.

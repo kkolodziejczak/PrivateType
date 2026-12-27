@@ -1,6 +1,6 @@
 # Vocabulary packs
 
-Curated PrivateType vocabulary packs you can download and import yourself. PrivateType never downloads, lists, or updates packs; these files are never bundled into a release.
+Curated PrivateType vocabulary packs you can download and import yourself. PrivateType never downloads, lists, or updates packs; these files are never bundled into a release. No packs are published here yet; [contributions](#contributing-a-pack) are welcome.
 
 ## Using a pack
 
