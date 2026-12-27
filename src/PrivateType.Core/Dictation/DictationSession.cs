@@ -145,8 +145,10 @@ public sealed class DictationSession : IAsyncDisposable
 
     private async Task FinishDictationAsync(bool finalizing)
     {
-        var deadline = DateTimeOffset.UtcNow + finalizationTimeout;
-        Diagnose("session.finalizing", ("timeoutMilliseconds", finalizationTimeout.TotalMilliseconds));
+        // Transcribing takes longer the longer the user spoke, so each recorded second adds a second to the limit.
+        var timeout = finalizationTimeout + RecordedDuration;
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        Diagnose("session.finalizing", ("timeoutMilliseconds", timeout.TotalMilliseconds));
         phase = "capture.stop";
         await capture.StopAsync(CancellationToken.None);
         capturing = false;

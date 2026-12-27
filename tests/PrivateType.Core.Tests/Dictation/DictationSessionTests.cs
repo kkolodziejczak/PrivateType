@@ -850,6 +850,23 @@ public sealed class DictationSessionTests
         Assert.True(coordinator.IsRecording);
     }
 
+    // On the processor a long dictation takes minutes to transcribe; a fixed limit would throw all of it away.
+    [Fact]
+    public async Task A_longer_recording_gets_longer_to_be_transcribed()
+    {
+        var capture = new FakeCapture();
+        var recognizer = new FakeRecognizer { CompletionDelay = TimeSpan.FromMilliseconds(600) };
+        recognizer.CompletionUpdates.Add(new TranscriptUpdate("synthetic sentence", IsFinal: true));
+        var injector = new FakeInjector();
+        await using var session = CreateSession(capture, recognizer, new FakeForegroundTarget(), injector, finalizationTimeout: TimeSpan.FromMilliseconds(200));
+
+        await session.StartAsync();
+        await capture.EmitAsync(new byte[10 * DictationSession.PcmBytesPerSecond]);
+        await session.StopAsync();
+
+        Assert.Equal(["synthetic sentence"], injector.Texts);
+    }
+
     private static Task<DictationPresentation> NextPresentation(DictationSession session, Func<DictationPresentation, bool> match)
     {
         var shown = new TaskCompletionSource<DictationPresentation>(TaskCreationOptions.RunContinuationsAsynchronously);
