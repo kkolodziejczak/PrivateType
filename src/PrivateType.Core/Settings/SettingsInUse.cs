@@ -6,6 +6,8 @@ public sealed class SettingsInUse(PortableSettingsStore store, Func<TimeSpan, Ta
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(500);
     private const int RetryAttempts = 40;
+    private static readonly TimeSpan ClosingRetryDelay = TimeSpan.FromMilliseconds(100);
+    private const int ClosingAttempts = 10;
 
     private readonly Func<TimeSpan, Task> wait = wait ?? Task.Delay;
     private bool unsaved;
@@ -43,8 +45,15 @@ public sealed class SettingsInUse(PortableSettingsStore store, Func<TimeSpan, Ta
         unsaved = false;
     }
 
-    // The last chance, as PrivateType closes.
-    public void SaveUnsaved()
+    // The last chance. Nobody can be told any more, so it waits up to a second for the file, then throws.
+    public void SaveBeforeClosing()
+    {
+        for (var attempt = 1; attempt < ClosingAttempts && TrySaveUnsaved() is not null; attempt++)
+            Thread.Sleep(ClosingRetryDelay);
+        SaveUnsaved();
+    }
+
+    private void SaveUnsaved()
     {
         if (unsaved)
             SaveNow(Current);

@@ -61,9 +61,48 @@ public sealed class SettingsInUseTests : IDisposable
         Assert.Single(reported);
         Assert.Equal(10, settings.Current.ReadySoundVolume);
 
-        settings.SaveUnsaved();
+        settings.SaveBeforeClosing();
 
         Assert.Equal(10, store.Load().Settings.ReadySoundVolume);
+    }
+
+    [Fact]
+    public async Task Closing_waits_a_moment_for_a_held_file()
+    {
+        store.Save(PortableSettings.Default);
+        var settings = InUse(_ => new TaskCompletionSource().Task);
+        var held = Hold();
+        settings.Save(PortableSettings.Default with { ReadySoundVolume = 10 });
+
+        var closing = Task.Run(settings.SaveBeforeClosing);
+        await Task.Delay(100);
+        held.Dispose();
+        await closing;
+
+        Assert.Equal(10, store.Load().Settings.ReadySoundVolume);
+    }
+
+    // The old file is kept once, however often the save is tried.
+    [Fact]
+    public void Retrying_over_a_file_that_was_reset_keeps_one_copy_of_it()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(store.SettingsPath, "not json");
+        store.Load();
+        var settings = InUse(_ => Task.CompletedTask);
+        var stamps = new HashSet<string>();
+
+        using (new FileStream(store.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            settings.Save(PortableSettings.Default);
+            stamps.UnionWith(Directory.GetFiles(directory, "settings.before-reset-*.json"));
+            // Copies are named by the second.
+            Thread.Sleep(1100);
+            settings.Save(PortableSettings.Default);
+            stamps.UnionWith(Directory.GetFiles(directory, "settings.before-reset-*.json"));
+        }
+
+        Assert.Single(stamps);
     }
 
     [Fact]
@@ -72,7 +111,7 @@ public sealed class SettingsInUseTests : IDisposable
         var settings = InUse(_ => Task.CompletedTask);
         settings.Use(PortableSettings.Default with { ReadySoundVolume = 10 });
 
-        settings.SaveUnsaved();
+        settings.SaveBeforeClosing();
 
         Assert.False(File.Exists(store.SettingsPath));
     }
@@ -88,7 +127,7 @@ public sealed class SettingsInUseTests : IDisposable
             Assert.NotNull(Record.Exception(() => settings.SaveNow(PortableSettings.Default with { ReadySoundVolume = 10 })));
 
         Assert.Equal(PortableSettings.Default.ReadySoundVolume, settings.Current.ReadySoundVolume);
-        settings.SaveUnsaved();
+        settings.SaveBeforeClosing();
         Assert.Equal(PortableSettings.Default.ReadySoundVolume, store.Load().Settings.ReadySoundVolume);
     }
 

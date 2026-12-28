@@ -39,7 +39,7 @@ public sealed class PortableSettingsStore(string dataDirectory)
         }
     }
 
-    // For loading only: saving runs on the thread that handles every key press in Windows, so it never waits.
+    // For loading only: saving runs on the window thread, so it never waits; SettingsInUse tries it again.
     private string ReadFileOnceFree()
     {
         for (var attempt = 1; ; attempt++)
@@ -141,7 +141,6 @@ public sealed class PortableSettingsStore(string dataDirectory)
             File.WriteAllText(temporaryPath, MergeWithSavedFile(settings).ToJsonString(JsonOptions));
             KeepFileThatWasReset();
             File.Move(temporaryPath, SettingsPath, true);
-            fileWasReset = false;
         }
         finally
         {
@@ -153,7 +152,9 @@ public sealed class PortableSettingsStore(string dataDirectory)
     // Vocabulary built up over months is in there; the copy lets it be put back by hand.
     private void KeepFileThatWasReset()
     {
+        // Kept once: the save itself may still fail and be tried again.
         if (fileWasReset && File.Exists(SettingsPath))
             File.Copy(SettingsPath, Path.Combine(dataDirectory, $"settings.before-reset-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"), overwrite: true);
+        fileWasReset = false;
     }
 }

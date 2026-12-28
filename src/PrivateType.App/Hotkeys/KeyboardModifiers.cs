@@ -29,8 +29,9 @@ internal sealed class ModifiersHeldThroughInsertion
     };
 
     // Every key event passes here. injected: sent by a program, such as PrivateType inserting text.
-    public void See(nint message, int key, int shortcutKey, bool injected)
+    public void See(nint message, int key, int shortcutKey, Func<int, bool> isPressed, bool injected)
     {
+        ForgetMissedReleases(isPressed);
         if (injected)
         {
             if (HotkeyMessage.IsKeyUp(message) && pressed.Contains(key))
@@ -42,10 +43,14 @@ internal sealed class ModifiersHeldThroughInsertion
         }
         else if (key != shortcutKey)
         {
-            // A real release can be missed over an elevated window; any other key ends the assumption.
+            // The same can happen after a program released it; any other key ends the assumption.
             released.Clear();
         }
     }
+
+    // A release over an elevated window never gets here: Windows then reads the key as up, though no program released it.
+    private void ForgetMissedReleases(Func<int, bool> isPressed) =>
+        pressed.RemoveWhere(key => !released.Contains(key) && !isPressed(key));
 
     private void SeePerson(nint message, int key)
     {

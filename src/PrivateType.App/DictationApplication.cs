@@ -733,7 +733,7 @@ internal sealed class DictationApplication : IDisposable
 
     private void SaveSettings(PortableSettings next) => settingsInUse?.Save(next);
 
-    private void SaveUnsavedSettings() => settingsInUse?.SaveUnsaved();
+    private void SaveUnsavedSettings() => settingsInUse?.SaveBeforeClosing();
 
     // An update is offered only while the person is not dictating or using another PrivateType window:
     // Settings, Teach, Recent dictations, Diagnostics, or any prompt.

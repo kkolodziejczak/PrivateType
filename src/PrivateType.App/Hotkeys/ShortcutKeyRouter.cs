@@ -64,7 +64,7 @@ internal sealed class ShortcutKeyRouter
     // Windows reads as held; injected says a program sent this event.
     public KeyRoute Route(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed, bool injected = false)
     {
-        throughInsertion.See(message, key, reserved?.VirtualKey ?? 0, injected);
+        throughInsertion.See(message, key, reserved?.VirtualKey ?? 0, isPressed, injected);
         if (history.TakeModifierRelease(message, key))
             return KeyRoute.ReplayModifierRelease;
         if (ClaimsHistoryKey(message, key, isPressed, out var opened))
@@ -97,7 +97,8 @@ internal sealed class ShortcutKeyRouter
         HotkeyMessage.IsKeyDown(message) && isPressed(VirtualKeys.Control) && isPressed(VirtualKeys.Shift);
 
     // The auto-repeat of the shortcut's key. Inserting text releases Ctrl and Shift while the keys may still be held;
-    // without them the repeat is a plain letter that would fill the document.
+    // without them the repeat is a plain letter that would fill the document. Such a hold never reads as down in Windows,
+    // so the watchdog can't end it when its release is missed over an elevated window; the next press of the key does.
     private bool IsStillDown(nint message, int key) =>
         HotkeyMessage.IsKeyDown(message) && (ToggleMode ? held.IsToggleKeyDown(key) : held.Held?.VirtualKey == key);
 

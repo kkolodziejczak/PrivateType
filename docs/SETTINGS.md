@@ -135,7 +135,7 @@ In **Teach from last dictation**, press `Enter` in **Write it as** to add the fi
 
 ## Other buttons
 
-**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing. If PrivateType ever closes by itself, `last-crash.txt` next to your settings file says which error did it and where in the code; it never includes dictated text or the error's own message.
+**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing. If PrivateType closes by itself, `last-crash.txt` next to your settings file usually says which error did it and where in the code. Check its date: a crash inside the speech engine or a graphics driver leaves no file. It never includes dictated text or the error's own message.
 
 ## Settings that aren't in this window
 

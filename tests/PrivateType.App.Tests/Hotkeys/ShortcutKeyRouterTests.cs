@@ -128,12 +128,28 @@ public sealed class ShortcutKeyRouterTests
         Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
     }
 
+    // Ctrl went down here and up over an elevated window, where the hook sees nothing. A later paste sends its own Ctrl;
+    // a capital letter typed after it must stay a letter.
+    [Fact]
+    public void A_ctrl_whose_release_was_missed_is_not_held_after_a_later_paste()
+    {
+        var router = new ShortcutKeyRouter();
+        router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed());
+        router.Route(HotkeyMessage.KeyDown, VkE, Dictation, Pressed());
+
+        router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed(), injected: true);
+        router.Route(HotkeyMessage.KeyUp, VkLeftControl, Dictation, Pressed(VkControl, VkLeftControl), injected: true);
+
+        router.Route(HotkeyMessage.KeyDown, VkLeftShift, Dictation, Pressed());
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed(VkShift, VkLeftShift)));
+    }
+
     private static void HoldCtrlShiftThroughInsertion(ShortcutKeyRouter router)
     {
         router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed());
-        router.Route(HotkeyMessage.KeyDown, VkLeftShift, Dictation, Pressed(VkControl));
-        router.Route(HotkeyMessage.KeyUp, VkLeftControl, Dictation, CtrlShift, injected: true);
-        router.Route(HotkeyMessage.KeyUp, VkLeftShift, Dictation, Pressed(VkShift), injected: true);
+        router.Route(HotkeyMessage.KeyDown, VkLeftShift, Dictation, Pressed(VkControl, VkLeftControl));
+        router.Route(HotkeyMessage.KeyUp, VkLeftControl, Dictation, Pressed(VkControl, VkLeftControl, VkShift, VkLeftShift), injected: true);
+        router.Route(HotkeyMessage.KeyUp, VkLeftShift, Dictation, Pressed(VkShift, VkLeftShift), injected: true);
         // The pasted Ctrl+V itself.
         router.Route(HotkeyMessage.KeyDown, VkV, Dictation, Pressed(), injected: true);
         router.Route(HotkeyMessage.KeyUp, VkV, Dictation, Pressed(), injected: true);
