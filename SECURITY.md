@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Security fixes are made on the current `master` branch before the first stable
-release and on the latest published release afterwards.
+Security fixes are made on `master` and ship in the next release. Only the latest
+published release is supported.
 
 ## Reporting a vulnerability
 

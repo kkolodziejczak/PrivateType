@@ -10,6 +10,9 @@ internal static class VirtualKeys
     internal const ushort LeftWindows = 0x5B;
     internal const ushort RightWindows = 0x5C;
     internal const ushort LeftShift = 0xA0;
+    internal const ushort RightShift = 0xA1;
+    internal const ushort LeftControl = 0xA2;
+    internal const ushort RightControl = 0xA3;
     internal const ushort LeftMenu = 0xA4;
     internal const ushort RightMenu = 0xA5;
     // Assigned to nothing, so pressing it only turns a modifier's lone release into a combination.

@@ -30,7 +30,11 @@ public sealed class ModelProvisioner
     public string ModelsDirectory { get; }
     public string ModelPath => Path.Combine(ModelsDirectory, manifest.FileName);
 
-    public async Task<string> EnsureAvailableAsync(IProgress<long>? progress, CancellationToken cancellationToken)
+    // On the thread pool: hashing the whole model takes seconds, and the caller is usually the UI thread.
+    public Task<string> EnsureAvailableAsync(IProgress<long>? progress, CancellationToken cancellationToken) =>
+        Task.Run(() => ProvisionAsync(progress, cancellationToken), cancellationToken);
+
+    private async Task<string> ProvisionAsync(IProgress<long>? progress, CancellationToken cancellationToken)
     {
         if (IsAvailable())
             return ModelPath;

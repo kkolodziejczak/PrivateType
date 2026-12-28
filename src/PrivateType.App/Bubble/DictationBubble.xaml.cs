@@ -22,7 +22,7 @@ public enum BubbleAction
     Diagnostics
 }
 
-public partial class DictationBubble : Window
+public partial class DictationBubble : Window, IBubble
 {
     internal const string ModelLoadingTitle = "Loading the model";
     internal const string ModelLoadingHint = "Keep holding. Listening starts when it's ready.";
@@ -33,7 +33,7 @@ public partial class DictationBubble : Window
     internal const string FinalizingHint = "Your text goes in when it's ready.";
     internal const string NotInsertedTitle = "Not inserted";
     internal const string NotSavedDetail = "not saved to Recent dictations";
-    internal const string CopiedTitle = "Copied";
+    internal const string CopiedTitle = BubbleDisplay.CopiedTitle;
     internal const string CopiedDetail = "press Ctrl+V to paste it";
     internal const string CopyFailedTitle = "Couldn't copy";
     internal const string CopyFailedDetail = "the clipboard is busy, try again";
@@ -80,6 +80,13 @@ public partial class DictationBubble : Window
         };
         MicrophoneAction.Content = SystemLinks.MicrophoneSettingsAction;
         SizeChanged += KeepBottomWhenHiddenAtRest;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+                WatchMouse();
+            else
+                StopWatchingMouse();
+        };
     }
 
     private System.Windows.Controls.ContextMenu Menu => BubbleShell.ContextMenu;
@@ -355,6 +362,8 @@ public partial class DictationBubble : Window
     }
 
     // The title names what failed; one sentence says what to do, and one key takes the first step of it.
+    void IBubble.ShowError(FailureCard card) => ShowError(card);
+
     internal void ShowError(FailureCard card)
     {
         LeaveState(active: true);
@@ -481,10 +490,19 @@ public partial class DictationBubble : Window
         var handle = new WindowInteropHelper(this).Handle;
         var extendedStyle = NativeMethods.GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         NativeMethods.SetWindowLongPtr(handle, GwlExStyle, (nint)(extendedStyle | WsExNoActivate));
+    }
 
-        // The click-through + non-activatable + transparent window does not reliably
-        // route drag mouse events, so track the drag from a global low-level mouse hook
-        // instead. This callback runs on this (UI) thread.
+    internal bool WatchesMouse => mouseHook != nint.Zero;
+
+    // The click-through + non-activatable + transparent window does not reliably
+    // route drag mouse events, so track the drag from a global low-level mouse hook
+    // instead. This callback runs on this (UI) thread for every mouse event in Windows,
+    // so it is there only while there is a bubble to drag.
+    private void WatchMouse()
+    {
+        if (WatchesMouse)
+            return;
+
         mouseHook = NativeMethods.SetWindowsHookExW(
             NativeMethods.WhMouseLl,
             mouseHookProc,
@@ -555,7 +573,7 @@ public partial class DictationBubble : Window
     }
 
     // A notice stays up while the pointer rests on it.
-    internal bool IsNoticeUnderPointer()
+    public bool IsNoticeUnderPointer()
     {
         if (!noticeShown || !NativeMethods.GetCursorPos(out var cursor))
             return false;
@@ -627,14 +645,19 @@ public partial class DictationBubble : Window
             workArea.Height == Height ? 0 : Math.Clamp((Top - workArea.Top) / (workArea.Height - Height), 0, 1));
     }
 
+    private void StopWatchingMouse()
+    {
+        dragActive = false;
+        if (!WatchesMouse)
+            return;
+
+        NativeMethods.UnhookWindowsHookEx(mouseHook);
+        mouseHook = nint.Zero;
+    }
+
     protected override void OnClosed(EventArgs e)
     {
-        if (mouseHook != nint.Zero)
-        {
-            NativeMethods.UnhookWindowsHookEx(mouseHook);
-            mouseHook = nint.Zero;
-        }
-
+        StopWatchingMouse();
         base.OnClosed(e);
     }
 

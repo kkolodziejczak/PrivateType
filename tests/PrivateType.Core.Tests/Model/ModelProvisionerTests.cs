@@ -56,6 +56,32 @@ public sealed class ModelProvisionerTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(directory, "*.partial", SearchOption.TopDirectoryOnly));
     }
 
+    // Checking 681 MiB takes seconds, and the setup window runs on the caller's thread meanwhile.
+    [Fact]
+    public async Task Nothing_runs_on_the_callers_thread_context()
+    {
+        var payload = "expected model"u8.ToArray();
+        var downloader = new ContextRecordingDownloader(payload);
+        var provisioner = new ModelProvisioner(directory, CreateManifest(payload), downloader);
+        var context = new CountingContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        Task<string> provisioning;
+        try
+        {
+            provisioning = provisioner.EnsureAvailableAsync(null, CancellationToken.None);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        await provisioning;
+
+        Assert.Null(downloader.Context);
+        Assert.Equal(0, context.Posts);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(directory))
@@ -72,6 +98,29 @@ public sealed class ModelProvisionerTests : IDisposable
             destination.Write(bytes);
             progress?.Report(bytes.Length);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class CountingContext : SynchronizationContext
+    {
+        public int Posts;
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref Posts);
+            base.Post(d, state);
+        }
+    }
+
+    private sealed class ContextRecordingDownloader(byte[] bytes) : IModelDownloadClient
+    {
+        public SynchronizationContext? Context { get; private set; }
+
+        public async Task DownloadAsync(Uri source, Stream destination, IProgress<long>? progress, CancellationToken cancellationToken)
+        {
+            Context = SynchronizationContext.Current;
+            await Task.Yield();
+            await destination.WriteAsync(bytes, cancellationToken);
         }
     }
 

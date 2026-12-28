@@ -29,6 +29,7 @@ internal static class BubbleStateProbe
             bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
             Flush(bubble);
             Require(!bubble.IsVisible, "Shown only while dictating, the bubble is on screen at rest.");
+            Require(!bubble.WatchesMouse, "Hidden, the bubble still watches every mouse move in Windows.");
 
             bubble.ShowRecording();
             bubble.ShowTranscript("Send the release notes.");
@@ -37,6 +38,7 @@ internal static class BubbleStateProbe
             var bottom = bubble.Top + bubble.ActualHeight;
             var centre = bubble.Left + bubble.ActualWidth / 2;
             Require(bubble.IsVisible, "Shown only while dictating, the bubble did not appear for a dictation.");
+            Require(bubble.WatchesMouse, "On screen, the bubble can't be dragged: it doesn't watch the mouse.");
             Require(Math.Abs(centre - (area.Left + area.Width / 2)) < 1, $"The dictating bubble's centre is {centre}, not the work area's {area.Left + area.Width / 2}.");
             Require(Math.Abs(bottom - (area.Bottom - 32)) < 1, $"The dictating bubble's bottom is {bottom}, not 32 above the work area's {area.Bottom}.");
 
@@ -49,6 +51,7 @@ internal static class BubbleStateProbe
             bubble.ShowReady(PortableSettings.Default, modelLoaded: true);
             Flush(bubble);
             Require(!bubble.IsVisible, "Shown only while dictating, the bubble stayed on screen after returning to rest.");
+            Require(!bubble.WatchesMouse, "Hidden again after a dictation, the bubble still watches every mouse move in Windows.");
 
             // A second dictation is placed from the bubble's own size, not the last card's left over while hidden.
             bubble.ShowRecording();

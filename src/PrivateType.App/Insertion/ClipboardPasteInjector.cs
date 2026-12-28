@@ -32,10 +32,12 @@ internal sealed class ClipboardPasteInjector(bool includeInClipboardHistory = fa
         });
 
         var inputs = PasteInputs(NativeMethods.IsKeyDown(VirtualKeys.Shift), NativeMethods.IsKeyDown(VirtualKeys.Menu));
-        if (NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.Input>()) != (uint)inputs.Length)
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Windows rejected the paste shortcut.");
-
+        var pasted = NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.Input>()) == (uint)inputs.Length;
+        var error = Marshal.GetLastWin32Error();
+        // Also after a refused paste: the user's own clipboard comes back either way.
         _ = RestoreLaterAsync(previous, sequence);
+        if (!pasted)
+            throw new System.ComponentModel.Win32Exception(error, "Windows rejected the paste shortcut.");
     }
 
     // Leaves the text on the clipboard for the user to paste themselves, with the same history marks.

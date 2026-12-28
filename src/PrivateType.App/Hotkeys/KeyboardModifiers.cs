@@ -14,6 +14,60 @@ internal static class HeldModifiers
         VirtualKey: virtualKey);
 }
 
+// Inserting text releases Ctrl and Shift for Windows while the person may still hold them for the next dictation. This
+// remembers those, so the next press of the shortcut's key still counts.
+internal sealed class ModifiersHeldThroughInsertion
+{
+    private readonly HashSet<int> pressed = [];
+    private readonly HashSet<int> released = [];
+
+    public bool Holds(int modifier) => modifier switch
+    {
+        VirtualKeys.Control => released.Contains(VirtualKeys.LeftControl) || released.Contains(VirtualKeys.RightControl),
+        VirtualKeys.Shift => released.Contains(VirtualKeys.LeftShift) || released.Contains(VirtualKeys.RightShift),
+        _ => false
+    };
+
+    // Every key event passes here. injected: sent by a program, such as PrivateType inserting text.
+    public void See(nint message, int key, int shortcutKey, Func<int, bool> isPressed, bool injected)
+    {
+        ForgetMissedReleases(isPressed);
+        if (injected)
+        {
+            if (HotkeyMessage.IsKeyUp(message) && pressed.Contains(key))
+                released.Add(key);
+        }
+        else if (key is >= VirtualKeys.LeftShift and <= VirtualKeys.RightControl)
+        {
+            SeePerson(message, key);
+        }
+        else if (key != shortcutKey)
+        {
+            // The same can happen after a program released it; any other key ends the assumption.
+            released.Clear();
+        }
+    }
+
+    // A release over an elevated window never gets here: Windows then reads the key as up, though no program released it.
+    private void ForgetMissedReleases(Func<int, bool> isPressed) =>
+        pressed.RemoveWhere(key => !released.Contains(key) && !isPressed(key));
+
+    private void SeePerson(nint message, int key)
+    {
+        released.Remove(key);
+        if (HotkeyMessage.IsKeyDown(message))
+            pressed.Add(key);
+        else
+            pressed.Remove(key);
+    }
+
+    public void Clear()
+    {
+        pressed.Clear();
+        released.Clear();
+    }
+}
+
 // After a swallowed shortcut key, releasing Win alone opens Start and releasing Alt alone opens the
 // focused app's menu bar, because the swallowed key does not count as a combination. The first such
 // release is held back so the hook can replay it after an unassigned key.

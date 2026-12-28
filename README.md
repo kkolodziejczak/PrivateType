@@ -51,7 +51,7 @@ Every setting and its default is covered in the [settings guide](docs/SETTINGS.m
 
 Parakeet TDT 0.6B v3 runs in-process through `ParakeetRuntime.Net`, either on a Direct3D 12 graphics card with at least 900 MiB of video memory or on your processor. We skip integrated graphics by default because the processor was faster on the machines we measured; to try yours anyway, or stay on the processor to save battery, pick a device in **Settings → General → Run model on**.
 
-Measured with Parakeet on a laptop with an Intel Core i7-11850H on 2026-11-27, 70 seconds of speech took:
+Measured with ParakeetRuntime.Net 0.5.0 (PrivateType now uses 0.6.0) on a laptop with an Intel Core i7-11850H on 2026-11-27, 70 seconds of speech took:
 
 | Device | Time after release |
 | --- | --- |
@@ -76,7 +76,7 @@ You can also add phrases, edit **Heard → Write** rules, or import and export p
 
 Audio never hits disk, and recognition runs on your computer. Recent dictations stay in memory only and clear on exit by default; you can shorten that window or turn the list off in Settings.
 
-Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json` (shared by every copy on your Windows account), or in `app\data` for a portable copy. PrivateType downloads the speech model directly from NVIDIA's public release on Hugging Face; see [MODEL_ARTIFACT.md](MODEL_ARTIFACT.md) for the pinned file, size, and SHA-256 hash.
+Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json` (shared by every copy on your Windows account), or in `app\data` for a portable copy. PrivateType downloads the speech model directly from NVIDIA's public release on Hugging Face; the pinned file, size, and SHA-256 hash are in [ParakeetModel.cs](src/PrivateType.Core/Model/ParakeetModel.cs).
 
 If you switch it on in the walkthrough or in **Settings → General → Updates**, PrivateType asks GitHub when it starts, at most once a day, whether a newer release exists and, if so, shows its release notes with **Open on GitHub** to open the download page. Nothing about you or your dictations is sent, and nothing downloads or installs on its own.
 
@@ -96,7 +96,7 @@ PrivateType is [MIT licensed](LICENSE). Third-party notices live in `app/license
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the roadmap in [TODO.md](TODO.md). Agents should follow [AGENTS.md](AGENTS.md).
+Discuss larger changes in an [issue](https://github.com/kkolodziejczak/privatetype/issues) first. See [SECURITY.md](SECURITY.md) and the roadmap in [TODO.md](TODO.md). Agents should follow [AGENTS.md](AGENTS.md).
 
 ```powershell
 dotnet test .\tests\PrivateType.Core.Tests\PrivateType.Core.Tests.csproj

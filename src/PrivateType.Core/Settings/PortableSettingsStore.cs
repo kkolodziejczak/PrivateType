@@ -9,22 +9,49 @@ public sealed record SettingsLoadResult(PortableSettings Settings, string? Warni
 public sealed class PortableSettingsStore(string dataDirectory)
 {
     private const string SettingsFileName = "settings.json";
+    // A virus scanner or a sync tool can hold the file for a moment; giving up at once would reset every setting.
+    private const int ReadAttempts = 20;
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(50);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    // The last load reset some or all of what the file holds, so the next save would lose it for good.
+    private bool fileWasReset;
 
     public string SettingsPath => Path.Combine(dataDirectory, SettingsFileName);
 
     public SettingsLoadResult Load()
     {
+        var loaded = LoadFile();
+        fileWasReset = loaded.Warning is not null;
+        return loaded;
+    }
+
+    private SettingsLoadResult LoadFile()
+    {
         try
         {
-            if (!File.Exists(SettingsPath))
-                return new SettingsLoadResult(PortableSettings.Default);
-
-            return FromJson(JsonNode.Parse(File.ReadAllText(SettingsPath)));
+            return File.Exists(SettingsPath) ? FromJson(JsonNode.Parse(ReadFileOnceFree())) : new SettingsLoadResult(PortableSettings.Default);
         }
-        catch (Exception exception) when (exception is JsonException or IOException)
+        // ArgumentException: the file names one setting twice.
+        catch (Exception exception) when (exception is JsonException or IOException or ArgumentException)
         {
             return new SettingsLoadResult(PortableSettings.Default, "Saved settings could not be read; safe defaults were restored.", Unreadable: true);
+        }
+    }
+
+    // For loading only: saving runs on the window thread, so it never waits; SettingsInUse tries it again.
+    private string ReadFileOnceFree()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(SettingsPath);
+            }
+            catch (IOException) when (attempt < ReadAttempts && File.Exists(SettingsPath))
+            {
+                Thread.Sleep(ReadRetryDelay);
+            }
         }
     }
 
@@ -71,9 +98,11 @@ public sealed class PortableSettingsStore(string dataDirectory)
     {
         try
         {
-            return File.Exists(SettingsPath) ? JsonNode.Parse(File.ReadAllText(SettingsPath)) as JsonObject : null;
+            var saved = File.Exists(SettingsPath) ? JsonNode.Parse(File.ReadAllText(SettingsPath)) as JsonObject : null;
+            // Reading the count finds a setting named twice here rather than while merging.
+            return saved?.Count > 0 ? saved : null;
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }
@@ -110,6 +139,7 @@ public sealed class PortableSettingsStore(string dataDirectory)
         try
         {
             File.WriteAllText(temporaryPath, MergeWithSavedFile(settings).ToJsonString(JsonOptions));
+            KeepFileThatWasReset();
             File.Move(temporaryPath, SettingsPath, true);
         }
         finally
@@ -117,5 +147,14 @@ public sealed class PortableSettingsStore(string dataDirectory)
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
+    }
+
+    // Vocabulary built up over months is in there; the copy lets it be put back by hand.
+    private void KeepFileThatWasReset()
+    {
+        // Kept once: the save itself may still fail and be tried again.
+        if (fileWasReset && File.Exists(SettingsPath))
+            File.Copy(SettingsPath, Path.Combine(dataDirectory, $"settings.before-reset-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"), overwrite: true);
+        fileWasReset = false;
     }
 }

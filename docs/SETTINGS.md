@@ -18,7 +18,7 @@ We dropped the language picker and per-language shortcuts because Parakeet TDT 0
 
 **Microphone** defaults to **System default**, following whatever input Windows has active when you press the shortcut. Pick a named device if Windows tends to switch to a webcam or monitor mic; a headset or desk mic close to your mouth works best.
 
-**Shortcut behavior** defaults to **Hold to talk**: hold while speaking, let go to insert. If holding keys gets tiring on long passages, switch to **Press to start and stop** to start listening on one press and insert on the next.
+**Shortcut behavior** defaults to **Hold to talk**: hold while speaking, let go to insert. If holding keys gets tiring on long passages, switch to **Press to start and stop** to start listening on one press and insert on the next. Locking Windows ends a dictation that is still running; its text waits in **Recent dictations**, and is lost if you chose **Don't keep**.
 
 **Insert text by** defaults to **Pasting**, dropping the whole text in at once so hitting Enter right after won't send half a sentence. Your previous clipboard comes back afterwards unless you copied something new in the meantime. Switch to **Typing characters** for apps like Vim or PuTTY where `Ctrl+V` doesn't paste; it types one character at a time and never touches the clipboard.
 
@@ -96,13 +96,13 @@ In daily use, **Teach from last dictation…** in the bubble menu is faster: cli
 
 **Fix phrases after dictation** (on by default) rewrites the transcript before inserting it, turning spoken forms like "three D printing" or "fusion three sixty" into "3D printing" and "Fusion 360" when those phrases are in your vocabulary. Numbers and letters are recognized in English and Polish.
 
-The **Heard → Write** list holds your own replacements. Teach adds rows here automatically, and you can edit them or add your own with **+ Add correction**. Matches apply to whole words only and never cross a full stop or comma. Keep **Fix phrases after dictation** on, because Parakeet doesn't use vocabulary boosting.
+The **Heard → Write** list holds your own replacements. Teach adds rows here automatically, and you can edit them or add your own with **+ Add correction**. Matches apply to whole words only and never cross punctuation, unless your phrase has the same punctuation itself, as in `Node.js` or `Let's Encrypt`. Keep **Fix phrases after dictation** on, because Parakeet doesn't use vocabulary boosting.
 
 ### Packs
 
 Packs are named phrase lists you can share, such as a team's product names. Click **Import pack…** to load a `.privatetype-vocabulary.json` file and review its entries first. Each pack has a checkbox to toggle it on or off, plus **Edit**, **Export…** (writes only checked phrases), and **Remove…**.
 
-PrivateType never downloads packs on its own. Sample packs live in [vocabulary-packs](../vocabulary-packs/).
+PrivateType never downloads packs on its own. The pack file format is described in [vocabulary-packs](../vocabulary-packs/); no ready-made packs are published there yet.
 
 ### Limits
 
@@ -135,10 +135,10 @@ In **Teach from last dictation**, press `Enter` in **Write it as** to add the fi
 
 ## Other buttons
 
-**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing.
+**Getting started…** closes Settings and reopens the one-time walkthrough (microphone meter, shortcuts, test dictation, Teach, bubble visibility, and the update check). Changes save as you make them, and on a step you can try, **Next** stays off until you have tried it. The GitHub mark beside `×` opens the project page on GitHub, **Licenses…** opens third-party notices, and **Diagnostics…** shows recent warnings and errors from this run. Diagnostics never include audio or dictated text, though you should still skim them before sharing. If PrivateType closes by itself, `last-crash.txt` next to your settings file usually says which error did it and where in the code. Check its date: a crash inside the speech engine or a graphics driver leaves no file. It never includes dictated text or the error's own message.
 
 ## Settings that aren't in this window
 
 With **Show bubble** set to **Always**, drag the bubble by its icon to move it; PrivateType remembers its relative position on that screen.
 
-Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your PC, though it stores when PrivateType last checked for updates and which version you skipped. Unsupported values reset to defaults on startup, and an unreadable file starts over with defaults. Fields that changed in 2.0 use new keys so older copies still read their own settings intact, and fields from newer versions stay untouched when an older copy saves.
+Settings and vocabulary live in `%LOCALAPPDATA%\PrivateType\settings.json` (with custom sounds beside it), shared by every copy on your Windows account. A portable copy with an `app\models` folder keeps them in `app\data` instead. The file never holds audio or dictated text and never leaves your PC, though it stores when PrivateType last checked for updates and which version you skipped. Unsupported values reset to defaults on startup, and an unreadable file starts over with defaults. In both cases the next save first keeps the old file as `settings.before-reset-<date>.json` in the same folder, so you can recover your vocabulary from it; delete that copy when you no longer need it. Fields that changed in 2.0 use new keys so older copies still read their own settings intact, and fields from newer versions stay untouched when an older copy saves.

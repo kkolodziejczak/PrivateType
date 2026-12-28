@@ -4,7 +4,7 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Link="CodeMetricsConfig.txt" Visible="false" />
   </ItemGroup>
 
-  <!-- Every project records the exact package versions it restored in packages.lock.json. On GitHub Actions
+  <!-- Every project but the launcher records the exact package versions it restored in packages.lock.json. On GitHub Actions
        (CI=true) the restore must match those files, so a build never picks up a package version nobody chose.
        win-x64 is restored for every project, so one lock file serves both the tests and the release publish. -->
   <PropertyGroup>

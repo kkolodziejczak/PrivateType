@@ -6,7 +6,7 @@ namespace PrivateType.App.Tests.Hotkeys;
 // What the dictation keyboard hook does with each key event: swallow it (and why) or pass it on.
 public sealed class ShortcutKeyRouterTests
 {
-    private const int VkShift = 0x10, VkControl = 0x11, VkLeftWindows = 0x5B, VkR = 0x52, VkE = 0x45, VkV = 0x56;
+    private const int VkShift = 0x10, VkControl = 0x11, VkLeftWindows = 0x5B, VkR = 0x52, VkE = 0x45, VkV = 0x56, VkLeftShift = 0xA0, VkLeftControl = 0xA2;
     private static readonly HotkeyDefinition Dictation = DictationHotkey.Dictation(VkR);
     private static readonly Func<int, bool> CtrlShift = Pressed(VkControl, VkShift);
     private static readonly Func<int, bool> WinShift = Pressed(VkLeftWindows, VkShift);
@@ -71,6 +71,88 @@ public sealed class ShortcutKeyRouterTests
         Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
         Assert.Equal(KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift));
         Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
+    }
+
+    // Inserting the previous dictation releases Ctrl and Shift while the keys are still held; the shortcut's own key
+    // would then repeat as a plain letter into the document.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_held_key_types_nothing_after_ctrl_shift_are_released_first(bool toggleMode)
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = toggleMode };
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkE, Dictation, Pressed()));
+
+        Assert.Equal(toggleMode ? KeyRoute.Swallow : KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, Pressed()));
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+    }
+
+    // Ctrl+Shift stay held between two dictations, and inserting the first one released them for Windows only.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_next_press_counts_while_ctrl_shift_are_still_held_after_an_insertion(bool toggleMode)
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = toggleMode };
+        HoldCtrlShiftThroughInsertion(router);
+
+        Assert.Equal(KeyRoute.StartDictation, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+        // Windows would hand the repeat to the app as a plain letter.
+        Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+    }
+
+    [Theory]
+    [InlineData(VkLeftControl)]
+    [InlineData(VkLeftShift)]
+    public void The_key_is_a_plain_letter_again_once_a_modifier_is_really_released(int released)
+    {
+        var router = new ShortcutKeyRouter();
+        HoldCtrlShiftThroughInsertion(router);
+        router.Route(HotkeyMessage.KeyUp, released, Dictation, Pressed());
+
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+    }
+
+    // The real release can be missed over an elevated window. Typing anything then ends the assumption, so the
+    // shortcut's letter alone never starts a dictation later.
+    [Fact]
+    public void Typing_another_key_ends_the_hold_that_outlived_an_insertion()
+    {
+        var router = new ShortcutKeyRouter();
+        HoldCtrlShiftThroughInsertion(router);
+        router.Route(HotkeyMessage.KeyDown, VkE, Dictation, Pressed());
+
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+    }
+
+    // Ctrl went down here and up over an elevated window, where the hook sees nothing. A later paste sends its own Ctrl;
+    // a capital letter typed after it must stay a letter.
+    [Fact]
+    public void A_ctrl_whose_release_was_missed_is_not_held_after_a_later_paste()
+    {
+        var router = new ShortcutKeyRouter();
+        router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed());
+        router.Route(HotkeyMessage.KeyDown, VkE, Dictation, Pressed());
+
+        router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed(), injected: true);
+        router.Route(HotkeyMessage.KeyUp, VkLeftControl, Dictation, Pressed(VkControl, VkLeftControl), injected: true);
+
+        router.Route(HotkeyMessage.KeyDown, VkLeftShift, Dictation, Pressed());
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed(VkShift, VkLeftShift)));
+    }
+
+    private static void HoldCtrlShiftThroughInsertion(ShortcutKeyRouter router)
+    {
+        router.Route(HotkeyMessage.KeyDown, VkLeftControl, Dictation, Pressed());
+        router.Route(HotkeyMessage.KeyDown, VkLeftShift, Dictation, Pressed(VkControl, VkLeftControl));
+        router.Route(HotkeyMessage.KeyUp, VkLeftControl, Dictation, Pressed(VkControl, VkLeftControl, VkShift, VkLeftShift), injected: true);
+        router.Route(HotkeyMessage.KeyUp, VkLeftShift, Dictation, Pressed(VkShift, VkLeftShift), injected: true);
+        // The pasted Ctrl+V itself.
+        router.Route(HotkeyMessage.KeyDown, VkV, Dictation, Pressed(), injected: true);
+        router.Route(HotkeyMessage.KeyUp, VkV, Dictation, Pressed(), injected: true);
     }
 
     // A toggled dictation that failed ended by itself: the next press starts a new one rather than stopping nothing.

@@ -163,6 +163,44 @@ public sealed class SettingsWindowTests
         }, saved);
     }
 
+    // Takes the choices from the list itself, so a new one is covered as soon as it is offered.
+    [Theory]
+    [InlineData("ShortcutModeBox")]
+    [InlineData("InsertionModeBox")]
+    [InlineData("HistoryRetentionBox")]
+    [InlineData("ShowBubbleBox")]
+    [InlineData("IdleTimeoutBox")]
+    [InlineData("SpokenCueVoiceBox")]
+    public void Every_choice_a_list_offers_is_saved_and_shown_again(string list)
+    {
+        var folder = Directory.CreateTempSubdirectory("privatetype-choices-").FullName;
+        try
+        {
+            var store = new PortableSettingsStore(folder);
+            var count = OnWindow(PortableSettings.Default, window => List(window).Items.Count);
+            Assert.True(count > 1);
+            for (var index = 0; index < count; index++)
+            {
+                var (chosen, saved) = OnWindow(PortableSettings.Default, window =>
+                {
+                    List(window).SelectedIndex = index;
+                    return (List(window).SelectedValue, SaveAsDialog(window).Saved);
+                });
+                store.Save(saved!);
+                var loaded = store.Load();
+
+                Assert.Null(loaded.Warning);
+                Assert.Equal(chosen, OnWindow(loaded.Settings, window => List(window).SelectedValue));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        System.Windows.Controls.ComboBox List(SettingsWindow window) => (System.Windows.Controls.ComboBox)window.FindName(list);
+    }
+
     [Fact]
     public void Save_with_invalid_corrections_says_why_and_shows_the_vocabulary_page()
     {
