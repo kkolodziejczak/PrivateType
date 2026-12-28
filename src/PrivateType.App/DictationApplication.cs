@@ -61,8 +61,9 @@ internal sealed class DictationApplication : IDisposable
     private readonly DictationHistory history = new(TimeProvider.System);
     private DictationHistoryWindow? openHistoryWindow;
     private long dictationSequence;
-    private PortableSettingsStore? settingsStore;
-    private PortableSettings settings = PortableSettings.Default;
+    // Null until the settings are read at startup.
+    private SettingsInUse? settingsInUse;
+    private PortableSettings settings => settingsInUse?.Current ?? PortableSettings.Default;
     private CancellationTokenSource? provisioningCancellation;
     private string? modelPath;
     // Moves on with every press and release; the release cue and the output-sleep cue compare it.
@@ -107,7 +108,7 @@ internal sealed class DictationApplication : IDisposable
         modelIdleTimer.Tick += UnloadModelWhenIdle;
         heldKeyWatchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         heldKeyWatchdog.Tick += ReleaseShortcutIfKeyIsUp;
-        updates = new UpdateOffer(new UpdateHost(() => settingsStore is null ? null : settings, SaveUpdateState, IsBusyWithPrivateType, RecordDiagnostic), new GitHubReleases());
+        updates = new UpdateOffer(new UpdateHost(() => settingsInUse?.Current, SaveSettings, IsBusyWithPrivateType, RecordDiagnostic), new GitHubReleases());
         hotkey.Held += press => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = BeginDictationAsync(press)));
         hotkey.Released += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = EndDictationAsync()));
         hotkey.HistoryRequested += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => ShowHistory("shortcut")));
@@ -152,6 +153,7 @@ internal sealed class DictationApplication : IDisposable
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         // Each step is isolated so one failure cannot skip the rest of the teardown.
         DisposeStep(() => quitRequests?.Dispose());
+        DisposeStep(SaveUnsavedSettings);
         DisposeStep(lastDictation.Clear);
         DisposeStep(historyPruneTimer.Stop);
         DisposeStep(history.Clear);
@@ -228,7 +230,7 @@ internal sealed class DictationApplication : IDisposable
     private void RecoverBubble(string reason)
     {
         // Only once dictation is configured; during first-run setup the bubble is intentionally unshown.
-        if (disposed || settingsStore is null || modelPath is null)
+        if (disposed || settingsInUse is null || modelPath is null)
             return;
 
         try
@@ -255,9 +257,9 @@ internal sealed class DictationApplication : IDisposable
                 return;
             }
             quitRequests = CopyQuitSignal.Listen(Environment.ProcessId, () => Wpf.Application.Current?.Dispatcher.BeginInvoke(new Action(Quit)));
-            settingsStore = new PortableSettingsStore(PortablePaths.SettingsDirectory);
-            LoadSettings(settingsStore, startWithWindows);
-            UseAvailableMicrophone();
+            settingsInUse = LoadSettings(new PortableSettingsStore(PortablePaths.SettingsDirectory), startWithWindows);
+            settingsInUse.NotSaved += ReportSettingsNotSaved;
+            UseAvailableMicrophone(settingsInUse);
 
             // Resolved here, so a model folder that can't be used shows as a setup error.
             var modelStorage = ModelStoragePolicy.Resolve(ParakeetModel.Manifest);
@@ -278,20 +280,28 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    private void LoadSettings(PortableSettingsStore store, bool? startWithWindows)
+    private SettingsInUse LoadSettings(PortableSettingsStore store, bool? startWithWindows)
     {
         if (!File.Exists(store.SettingsPath))
             OfferEarlierSettings(store);
         var loaded = store.Load();
-        settings = startWithWindows is { } starts ? loaded.Settings with { StartWithWindows = starts } : loaded.Settings;
+        var inUse = new SettingsInUse(store);
+        inUse.Use(startWithWindows is { } starts ? loaded.Settings with { StartWithWindows = starts } : loaded.Settings);
         if (loaded.Warning is not null)
             trayIcon.ShowBalloonTip(5000, "PrivateType", loaded.Warning, Forms.ToolTipIcon.Warning);
+        return inUse;
     }
 
-    private void UseAvailableMicrophone()
+    private void ReportSettingsNotSaved(Exception exception)
+    {
+        RecordDiagnostic("settings.save.failed", exception);
+        trayIcon.ShowBalloonTip(5000, "PrivateType", $"Your settings are in use, but could not be saved yet: {exception.Message} PrivateType tries again with your next change and when it closes.", Forms.ToolTipIcon.Warning);
+    }
+
+    private void UseAvailableMicrophone(SettingsInUse inUse)
     {
         var microphones = MicrophoneCatalog.Enumerate();
-        settings = settings with { MicrophoneId = MicrophoneCatalog.MigrateLegacyId(settings.MicrophoneId, microphones) };
+        inUse.Use(settings with { MicrophoneId = MicrophoneCatalog.MigrateLegacyId(settings.MicrophoneId, microphones) });
         if (!microphones.Any(microphone => microphone.Id == settings.MicrophoneId))
             trayIcon.ShowBalloonTip(5000, "PrivateType", "The saved microphone is unavailable; the system default will be used until you choose another microphone.", Forms.ToolTipIcon.Warning);
     }
@@ -353,7 +363,7 @@ internal sealed class DictationApplication : IDisposable
 
     private async Task ProvisionModelAsync(ModelSetupWindow window, ModelStorageLocation modelStorage, ModelProvisioner modelProvisioner)
     {
-        if (settingsStore is null || provisioningCancellation is not null)
+        if (settingsInUse is null || provisioningCancellation is not null)
             return;
 
         provisioningCancellation = new CancellationTokenSource();
@@ -485,12 +495,12 @@ internal sealed class DictationApplication : IDisposable
 
     private void ShowSettings(bool openVocabulary = false)
     {
-        if (settingsStore is null || modelPath is null)
+        if (settingsInUse is not { } inUse || modelPath is null)
             return;
         if (RaiseOpenDialog(openVocabulary))
             return;
 
-        EditSettings(settingsStore, openVocabulary);
+        EditSettings(inUse, openVocabulary);
         if (gettingStartedAfterSettings)
         {
             gettingStartedAfterSettings = false;
@@ -502,7 +512,7 @@ internal sealed class DictationApplication : IDisposable
     // practice dictation on its first page goes into its own text box.
     private void ShowGettingStarted()
     {
-        if (disposed || settingsStore is null || modelPath is null || RaiseOpenDialog(openVocabulary: false))
+        if (disposed || settingsInUse is null || modelPath is null || RaiseOpenDialog(openVocabulary: false))
             return;
 
         var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), ApplyGettingStartedChange);
@@ -522,8 +532,8 @@ internal sealed class DictationApplication : IDisposable
     private void GettingStartedClosed()
     {
         openGettingStartedWindow = null;
-        if (!disposed && !settings.SeenGettingStarted && settingsStore is { } store)
-            ApplySavedSettings(store, settings with { SeenGettingStarted = true });
+        if (!disposed && !settings.SeenGettingStarted && settingsInUse is { } inUse)
+            ApplySavedSettings(inUse, settings with { SeenGettingStarted = true });
         RecordDiagnostic("gettingstarted.closed");
     }
 
@@ -531,7 +541,7 @@ internal sealed class DictationApplication : IDisposable
     // another program holds is refused and the walkthrough says so.
     private (PortableSettings Saved, string? Notice) ApplyGettingStartedChange(Func<PortableSettings, PortableSettings> change)
     {
-        if (settingsStore is not { } store)
+        if (settingsInUse is not { } inUse)
             return (settings, null);
 
         var chosen = change(settings);
@@ -550,7 +560,7 @@ internal sealed class DictationApplication : IDisposable
             }
         }
 
-        ApplySavedSettings(store, chosen);
+        ApplySavedSettings(inUse, chosen);
         return (settings, notice);
     }
 
@@ -580,7 +590,7 @@ internal sealed class DictationApplication : IDisposable
         return false;
     }
 
-    private void EditSettings(PortableSettingsStore store, bool openVocabulary)
+    private void EditSettings(SettingsInUse inUse, bool openVocabulary)
     {
         openHistoryWindow?.Close();
         hotkey.Suspend();
@@ -602,7 +612,7 @@ internal sealed class DictationApplication : IDisposable
             // Reports the shortcut as unavailable again when the old one is taken too.
             RestoreHotkey();
         }
-        ApplySavedSettings(store, newSettings);
+        ApplySavedSettings(inUse, newSettings);
     }
 
     internal const string ChosenShortcutTakenNotice = "The chosen shortcut is in use by another program, so the shortcut was not changed. Your other changes were saved.";
@@ -616,7 +626,8 @@ internal sealed class DictationApplication : IDisposable
     // The saved settings, or null when the user closed Settings without saving.
     private PortableSettings? ShowSettingsUntilClosed(bool openVocabulary)
     {
-        var (window, result) = ShowSettingsWindow(settings, openVocabulary, notice: null);
+        var opened = settings;
+        var (window, result) = ShowSettingsWindow(opened, openVocabulary, notice: null);
         // Importing another copy reopens Settings showing its values; nothing changes until Save.
         while (window.ImportedSettings is { } imported)
         {
@@ -624,14 +635,28 @@ internal sealed class DictationApplication : IDisposable
             (window, result) = ShowSettingsWindow(PrepareImportReview(imported), openVocabulary: false, ImportNotice(window.ImportedFrom!, window.ImportWarning));
         }
 
-        // The update check may have run while Settings was open; Settings never changes what it recorded, nor, after
-        // importing another copy's settings, whether the walkthrough was already seen here.
-        return result == true && window.SavedSettings is { } saved
-            ? saved with { LastUpdateCheck = settings.LastUpdateCheck, SkippedUpdate = settings.SkippedUpdate, SeenGettingStarted = settings.SeenGettingStarted }
-            : null;
+        return result == true && window.SavedSettings is { } saved ? KeepChangesMadeMeanwhile(saved, opened, settings) : null;
     }
 
-    private void ApplySavedSettings(PortableSettingsStore store, PortableSettings newSettings)
+    // The update check may have run and the bubble may have been moved while Settings was open. Settings never changes what
+    // the check recorded, nor, after importing another copy's settings, whether the walkthrough was already seen here.
+    internal static PortableSettings KeepChangesMadeMeanwhile(PortableSettings saved, PortableSettings opened, PortableSettings current)
+    {
+        var kept = saved with { LastUpdateCheck = current.LastUpdateCheck, SkippedUpdate = current.SkippedUpdate, SeenGettingStarted = current.SeenGettingStarted };
+        return PanelPosition(current) == PanelPosition(opened)
+            ? kept
+            : kept with
+            {
+                PanelDisplayDeviceName = current.PanelDisplayDeviceName,
+                PanelLeftFraction = current.PanelLeftFraction,
+                PanelTopFraction = current.PanelTopFraction
+            };
+    }
+
+    private static (string?, double?, double?) PanelPosition(PortableSettings settings) =>
+        (settings.PanelDisplayDeviceName, settings.PanelLeftFraction, settings.PanelTopFraction);
+
+    private void ApplySavedSettings(SettingsInUse inUse, PortableSettings newSettings)
     {
         var startupUpdate = StartupPreferencePolicy.DecideUpdate(settings.StartWithWindows, newSettings.StartWithWindows);
         try
@@ -649,9 +674,8 @@ internal sealed class DictationApplication : IDisposable
                             CustomReadySoundPath = ReadySoundStorage.Import(newSettings.CustomReadySoundPath!, PortablePaths.SettingsDirectory)
                         };
                     }
-                    store.Save(newSettings);
+                    inUse.Save(newSettings);
                 });
-            settings = newSettings;
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
             ApplyHistorySettings();
             SetStatus(RestingStatus(runtime.IsReady, UnloadsAfterEachDictation));
@@ -779,40 +803,17 @@ internal sealed class DictationApplication : IDisposable
     private static string ExecutablePath() =>
         Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? throw new InvalidOperationException("The current executable path is unavailable.");
 
-    private void SavePanelPosition(string displayDeviceName, double leftFraction, double topFraction)
-    {
-        if (settingsStore is null)
-            return;
-
-        settings = settings with
+    private void SavePanelPosition(string displayDeviceName, double leftFraction, double topFraction) =>
+        SaveSettings(settings with
         {
             PanelDisplayDeviceName = displayDeviceName,
             PanelLeftFraction = leftFraction,
             PanelTopFraction = topFraction
-        };
-        try
-        {
-            settingsStore.Save(settings);
-        }
-        catch (Exception exception)
-        {
-            trayIcon.ShowBalloonTip(5000, "PrivateType", $"Panel position was not saved: {exception.Message}", Forms.ToolTipIcon.Warning);
-        }
-    }
+        });
 
-    // The update check records when it ran and which version was skipped.
-    private void SaveUpdateState(PortableSettings next)
-    {
-        settings = next;
-        try
-        {
-            settingsStore?.Save(settings);
-        }
-        catch (Exception exception)
-        {
-            RecordDiagnostic("settings.save.failed", exception);
-        }
-    }
+    private void SaveSettings(PortableSettings next) => settingsInUse?.Save(next);
+
+    private void SaveUnsavedSettings() => settingsInUse?.SaveUnsaved();
 
     // An update is offered only while the person is not dictating or using another PrivateType window:
     // Settings, Teach, Recent dictations, Diagnostics, or any prompt.
@@ -884,10 +885,10 @@ internal sealed class DictationApplication : IDisposable
             ShowSettings(openVocabulary: true);
             return;
         }
-        if (settingsStore is not { } store || openSettingsWindow is not null || openTeachWindow is not null)
+        if (settingsInUse is not { } inUse || openSettingsWindow is not null || openTeachWindow is not null)
             return;
 
-        EditSettings(store, openVocabulary: true);
+        EditSettings(inUse, openVocabulary: true);
         // Getting started… in Settings has nothing to open: the walkthrough is open already.
         gettingStartedAfterSettings = false;
         walkthrough.ShowSaved(settings, MicrophoneCatalog.Enumerate());
@@ -897,7 +898,7 @@ internal sealed class DictationApplication : IDisposable
     // settings change only after the file is saved.
     private string? SaveTaughtPhrases(TaughtTerms taught)
     {
-        if (settingsStore is null)
+        if (settingsInUse is null)
             return "Settings are not available yet.";
 
         var candidate = settings with
@@ -910,7 +911,7 @@ internal sealed class DictationApplication : IDisposable
 
         try
         {
-            settingsStore.Save(candidate);
+            settingsInUse.SaveNow(candidate);
         }
         catch (Exception exception)
         {
@@ -918,7 +919,6 @@ internal sealed class DictationApplication : IDisposable
             return "The phrases could not be saved. Check that the PrivateType folder is writable, then try again.";
         }
 
-        settings = candidate;
         openGettingStartedWindow?.ShowTaught(taught);
         RecordDiagnostic("vocabulary.taught");
         return null;
@@ -1022,7 +1022,7 @@ internal sealed class DictationApplication : IDisposable
     // Remembers the active window before the list takes focus, so the chosen dictation goes back there.
     private void ShowHistory(string source)
     {
-        if (disposed || settingsStore is null || openSettingsWindow is not null || openTeachWindow is not null)
+        if (disposed || settingsInUse is null || openSettingsWindow is not null || openTeachWindow is not null)
             return;
         if (openHistoryWindow is not null)
         {

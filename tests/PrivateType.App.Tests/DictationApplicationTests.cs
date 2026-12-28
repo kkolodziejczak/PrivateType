@@ -33,6 +33,28 @@ public sealed class DictationApplicationTests
         Assert.Equal(DictationApplication.ChosenShortcutTakenNotice, notice);
     }
 
+    // The bubble can be dragged and the update check can run while Settings is open.
+    [Fact]
+    public void Saving_settings_keeps_what_changed_elsewhere_while_they_were_open()
+    {
+        var opened = PortableSettings.Default with { PanelDisplayDeviceName = "old", PanelLeftFraction = 0.1, PanelTopFraction = 0.1 };
+        var current = opened with { PanelDisplayDeviceName = "new", PanelLeftFraction = 0.9, PanelTopFraction = 0.8, SkippedUpdate = "9.9.9" };
+        var saved = opened with { MicrophoneId = "wasapi:chosen" };
+
+        var kept = DictationApplication.KeepChangesMadeMeanwhile(saved, opened, current);
+
+        Assert.Equal(current with { MicrophoneId = "wasapi:chosen" }, kept);
+    }
+
+    [Fact]
+    public void An_imported_bubble_position_is_used_when_the_bubble_was_not_moved_meanwhile()
+    {
+        var opened = PortableSettings.Default with { PanelLeftFraction = 0.1 };
+        var imported = opened with { PanelLeftFraction = 0.5 };
+
+        Assert.Equal(0.5, DictationApplication.KeepChangesMadeMeanwhile(imported, opened, opened).PanelLeftFraction);
+    }
+
     [Theory]
     [InlineData(true, true, "Dictation ready")]
     [InlineData(true, false, "Dictation ready")]
