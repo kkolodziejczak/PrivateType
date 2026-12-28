@@ -219,7 +219,7 @@ internal static class CaptureProbe
         // A recent dictation handed back from the list and copied instead of pasted. One that is neither shows
         // bubble-insertion-failed, like a dictation.
         var copied = Ready(loaded: true);
-        copied.ShowNotice(succeeded: true, DictationApplication.CopiedTitle, DictationApplication.CopiedText);
+        copied.ShowNotice(succeeded: true, BubbleDisplay.CopiedTitle, BubbleDisplay.CopiedText);
         Draw(copied, output, "bubble", "bubble-copied");
         // With Recent dictations off nothing else keeps the text: the notice says so, and only Copy is offered.
         var keptNoHistory = Ready(loaded: true);

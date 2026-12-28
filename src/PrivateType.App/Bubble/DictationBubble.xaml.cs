@@ -22,7 +22,7 @@ public enum BubbleAction
     Diagnostics
 }
 
-public partial class DictationBubble : Window
+public partial class DictationBubble : Window, IBubble
 {
     internal const string ModelLoadingTitle = "Loading the model";
     internal const string ModelLoadingHint = "Keep holding. Listening starts when it's ready.";
@@ -33,7 +33,7 @@ public partial class DictationBubble : Window
     internal const string FinalizingHint = "Your text goes in when it's ready.";
     internal const string NotInsertedTitle = "Not inserted";
     internal const string NotSavedDetail = "not saved to Recent dictations";
-    internal const string CopiedTitle = "Copied";
+    internal const string CopiedTitle = BubbleDisplay.CopiedTitle;
     internal const string CopiedDetail = "press Ctrl+V to paste it";
     internal const string CopyFailedTitle = "Couldn't copy";
     internal const string CopyFailedDetail = "the clipboard is busy, try again";
@@ -362,6 +362,8 @@ public partial class DictationBubble : Window
     }
 
     // The title names what failed; one sentence says what to do, and one key takes the first step of it.
+    void IBubble.ShowError(FailureCard card) => ShowError(card);
+
     internal void ShowError(FailureCard card)
     {
         LeaveState(active: true);
@@ -571,7 +573,7 @@ public partial class DictationBubble : Window
     }
 
     // A notice stays up while the pointer rests on it.
-    internal bool IsNoticeUnderPointer()
+    public bool IsNoticeUnderPointer()
     {
         if (!noticeShown || !NativeMethods.GetCursorPos(out var cursor))
             return false;
