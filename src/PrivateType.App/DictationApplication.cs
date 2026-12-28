@@ -29,7 +29,7 @@ internal sealed class DictationApplication : IDisposable
     private readonly ParakeetEngine runtime;
     private readonly DictationCues cues = new();
     private readonly TranscriptionTimeForecast transcriptionForecast = new();
-    private readonly PendingModelLoad modelLoad;
+    private readonly ModelInMemory model;
     private readonly ShortcutHook hotkey = new();
     // A newer copy that the user chose over this one asks it to quit through this.
     private IDisposable? quitRequests;
@@ -47,7 +47,6 @@ internal sealed class DictationApplication : IDisposable
     private readonly LatestValueQueue<AudioMeter> pendingAudioMeters = new();
     private readonly WindowsStartupRegistration windowsStartup = new();
     private readonly CopyStartup copyStartup;
-    private readonly DispatcherTimer modelIdleTimer;
     private readonly DispatcherTimer historyPruneTimer;
     private readonly DispatcherTimer heldKeyWatchdog;
     private readonly UpdateOffer updates;
@@ -65,7 +64,6 @@ internal sealed class DictationApplication : IDisposable
     private SettingsInUse? settingsInUse;
     private PortableSettings settings => settingsInUse?.Current ?? PortableSettings.Default;
     private CancellationTokenSource? provisioningCancellation;
-    private string? modelPath;
     // Moves on with every press and release; the release cue and the output-sleep cue compare it.
     private long heldGeneration;
     // The hook's number for the latest press. A late step of an older press compares its own number with it.
@@ -84,8 +82,11 @@ internal sealed class DictationApplication : IDisposable
     public DictationApplication()
     {
         runtime = new ParakeetEngine((eventName, error, details) => RecordDiagnostic(eventName, error, details));
-        modelLoad = new PendingModelLoad(LoadEngineAsync, () => runtime.IsReady && runtime.LoadedDevicePreference == settings.ModelDevice);
         sessions = new DictationSessionCoordinator(CreateSession);
+        model = new ModelInMemory(runtime, sessions, () => settings, () => shortcutHeld, RecordDiagnostic);
+        model.StatusChanged += SetStatus;
+        model.Changed += RefreshRestingBubble;
+        model.StandbyFailed += exception => trayIcon!.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
         trayIcon = new Forms.NotifyIcon
         {
             Icon = trayIcons.Ready,
@@ -104,8 +105,6 @@ internal sealed class DictationApplication : IDisposable
         historyPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         historyPruneTimer.Tick += (_, _) => history.Prune();
         historyPruneTimer.Start();
-        modelIdleTimer = new DispatcherTimer();
-        modelIdleTimer.Tick += UnloadModelWhenIdle;
         heldKeyWatchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         heldKeyWatchdog.Tick += ReleaseShortcutIfKeyIsUp;
         updates = new UpdateOffer(new UpdateHost(() => settingsInUse?.Current, SaveSettings, IsBusyWithPrivateType, RecordDiagnostic), new GitHubReleases());
@@ -159,7 +158,7 @@ internal sealed class DictationApplication : IDisposable
         DisposeStep(history.Clear);
         DisposeStep(() => openHistoryWindow?.Close());
         DisposeStep(CloseGettingStarted);
-        DisposeStep(modelIdleTimer.Stop);
+        DisposeStep(model.Dispose);
         DisposeStep(heldKeyWatchdog.Stop);
         DisposeStep(updates.Dispose);
         DisposeStep(() => provisioningCancellation?.Cancel());
@@ -230,7 +229,7 @@ internal sealed class DictationApplication : IDisposable
     private void RecoverBubble(string reason)
     {
         // Only once dictation is configured; during first-run setup the bubble is intentionally unshown.
-        if (disposed || settingsInUse is null || modelPath is null)
+        if (disposed || settingsInUse is null || !model.IsAvailable)
             return;
 
         try
@@ -345,7 +344,7 @@ internal sealed class DictationApplication : IDisposable
     }
 
     // The model loads so fast that "ready" and whether it is loaded are no longer worth a line; anything else is.
-    internal static string? TrayStatus(string status) => status.StartsWith(ReadyStatus, StringComparison.Ordinal) ? null : status;
+    internal static string? TrayStatus(string status) => status.StartsWith(ModelInMemory.ReadyStatus, StringComparison.Ordinal) ? null : status;
 
     private string status = "Starting…";
     // Another program held the dictation shortcut when it was last reserved.
@@ -402,65 +401,6 @@ internal sealed class DictationApplication : IDisposable
         }
     }
 
-    private const int StandbyLoadAttempts = 3;
-    private static readonly TimeSpan StandbyLoadRetryDelay = TimeSpan.FromSeconds(30);
-
-    // Loads the model before the first shortcut needs it. Right after sign-in other apps compete for
-    // the disk and processor, so the engine can miss its start deadline; PrivateType keeps running and
-    // tries again, and a shortcut held meanwhile loads the model itself.
-    private async Task LoadModelInStandbyAsync()
-    {
-        // It would be unloaded again at once; the first shortcut loads it instead.
-        if (UnloadsAfterEachDictation)
-        {
-            SetStatus(LoadsWithEachDictationStatus);
-            return;
-        }
-
-        for (var attempt = 1; ; attempt++)
-        {
-            if (await TryStandbyLoadAsync(attempt))
-                return;
-
-            await Task.Delay(StandbyLoadRetryDelay);
-            if (StandbyLoadNoLongerNeeded)
-                return;
-        }
-    }
-
-    // True when standby loading is over: the model loaded, PrivateType is shutting down, or the last attempt failed.
-    private async Task<bool> TryStandbyLoadAsync(int attempt)
-    {
-        try
-        {
-            await EnsureEngineLoadedAsync();
-            ScheduleModelUnload();
-            return true;
-        }
-        catch (Exception exception)
-        {
-            // Shutdown stops the engine mid-load; that is not a failure to report.
-            if (disposed)
-                return true;
-            return ReportStandbyLoadFailure(exception, attempt);
-        }
-    }
-
-    // True when this was the last attempt.
-    private bool ReportStandbyLoadFailure(Exception exception, int attempt)
-    {
-        RecordDiagnostic("model.load.failed", exception, [("attempt", attempt)]);
-        SetStatus("Model could not load");
-        if (attempt != StandbyLoadAttempts)
-            return false;
-
-        trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
-        return true;
-    }
-
-    // Settings may have switched to unloading after each dictation during the wait.
-    private bool StandbyLoadNoLongerNeeded => disposed || shortcutHeld || modelLoad.IsLoaded || UnloadsAfterEachDictation;
-
     // The live preview re-transcribes the latest speech this often while the shortcut is held.
     internal static readonly TimeSpan PreviewInterval = TimeSpan.FromSeconds(1);
 
@@ -468,11 +408,9 @@ internal sealed class DictationApplication : IDisposable
     // preview when the final pass is queued. The session adds the length of the recording to this.
     internal static readonly TimeSpan FinalizationTimeout = TimeSpan.FromSeconds(120);
 
-    private const string ReadyStatus = "Dictation ready";
-
     private async Task ConfigureReadyAsync(string modelPath)
     {
-        this.modelPath = modelPath;
+        model.UseFile(modelPath);
         hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
         ApplyHistorySettings();
         shortcutUnavailable = !hotkey.Start(DictationHotkey.Dictation(settings.DictationKey));
@@ -481,7 +419,7 @@ internal sealed class DictationApplication : IDisposable
         trayMenu.History.IsEnabled = true;
         trayMenu.Settings.IsEnabled = true;
         trayMenu.Vocabulary.IsEnabled = true;
-        SetStatus($"{ReadyStatus} — loading local model");
+        SetStatus($"{ModelInMemory.ReadyStatus} — loading local model");
         ShowReadyPanel();
         if (!settings.SeenGettingStarted)
             ShowGettingStarted();
@@ -490,12 +428,12 @@ internal sealed class DictationApplication : IDisposable
         if (PortablePaths.IsReleaseCopy && settings.SeenGettingStarted)
             updates.Start();
         RecordDiagnostic("model.standby");
-        await LoadModelInStandbyAsync();
+        await model.LoadInStandbyAsync();
     }
 
     private void ShowSettings(bool openVocabulary = false)
     {
-        if (settingsInUse is not { } inUse || modelPath is null)
+        if (settingsInUse is not { } inUse || !model.IsAvailable)
             return;
         if (RaiseOpenDialog(openVocabulary))
             return;
@@ -512,7 +450,7 @@ internal sealed class DictationApplication : IDisposable
     // practice dictation on its first page goes into its own text box.
     private void ShowGettingStarted()
     {
-        if (disposed || settingsInUse is null || modelPath is null || RaiseOpenDialog(openVocabulary: false))
+        if (disposed || settingsInUse is null || !model.IsAvailable || RaiseOpenDialog(openVocabulary: false))
             return;
 
         var window = new GettingStartedWindow(settings, MicrophoneCatalog.Enumerate(), ApplyGettingStartedChange);
@@ -678,12 +616,12 @@ internal sealed class DictationApplication : IDisposable
                 });
             hotkey.ToggleMode = settings.ShortcutMode == DictationShortcutModes.Toggle;
             ApplyHistorySettings();
-            SetStatus(RestingStatus(runtime.IsReady, UnloadsAfterEachDictation));
+            SetStatus(model.RestingStatus);
             // The walkthrough saves while a practice dictation may still be on screen; that dictation's own return
             // to rest shows the new settings.
             if (bubbleOwner.IsResting)
                 ShowReadyPanel();
-            ScheduleModelUnload();
+            model.ScheduleUnload();
             RecordDiagnostic(newSettings.StartWithWindows ? "startup.enabled" : "startup.disabled");
         }
         catch (Exception exception)
@@ -933,7 +871,7 @@ internal sealed class DictationApplication : IDisposable
         var session = new DictationSession(
             new DefaultMicrophoneCapture(settings.MicrophoneId),
             // The final pass queues behind a preview the engine is still running.
-            new HeldAudioRecognizer(TranscribeWhenLoaded(load), PreviewInterval,
+            new HeldAudioRecognizer(model.TranscribeAfter(load), PreviewInterval,
                 (eventName, details) => RecordDiagnostic(eventName, details: details),
                 runsOnProcessor: () => runtime.IsReady && !runtime.IsUsingGpu),
             new ForegroundTargetGuard(new Win32ForegroundTarget()),
@@ -1104,7 +1042,9 @@ internal sealed class DictationApplication : IDisposable
     private async Task BeginDictationAsync(long press)
     {
         StartHold(press);
-        if (CanListenWhileLoading)
+        // The engine only needs the model to transcribe, and the recording is held in memory until then, so
+        // the microphone opens while the model loads.
+        if (model.CanListenWhileLoading)
         {
             await ListenWhileLoadingAsync(press);
             return;
@@ -1123,7 +1063,7 @@ internal sealed class DictationApplication : IDisposable
             shortcutHeld = true;
         ++heldGeneration;
         latestPress = press;
-        modelIdleTimer.Stop();
+        model.KeepLoaded();
         // In toggle mode the key is up while dictating, so only hold mode needs the watchdog.
         if (!hotkey.ToggleMode)
             heldKeyWatchdog.Start();
@@ -1137,16 +1077,9 @@ internal sealed class DictationApplication : IDisposable
     // No newer press began after this one, held or released; a late failure may still be shown for it.
     private bool IsLatestPress(long press) => press == latestPress;
 
-    // The engine only needs the model to transcribe, and the recording is held in memory until then, so
-    // the microphone opens while the model loads. An engine still loaded for another device must first
-    // wait for every dictation, this one included, so it takes the loading path.
-    private bool CanListenWhileLoading => !modelLoad.IsLoaded && !runtime.IsReady;
-
     private async Task ListenWhileLoadingAsync(long press)
     {
-        // One load, not EnsureEngineLoadedAsync's retries: a retry after a device change waits for every
-        // dictation to finish, and this dictation's final pass waits for this load.
-        var load = modelLoad.EnsureLoadedAsync();
+        var load = model.LoadOnceAsync();
         // The session created for this hold waits for this load before each transcription.
         loadingWhileListening = load;
         PlayCue(cues.KeepOutputAwake);
@@ -1172,7 +1105,7 @@ internal sealed class DictationApplication : IDisposable
 
         // A release during the load left no loaded model to unload yet.
         if (!IsCurrentHold(press))
-            ScheduleModelUnload();
+            model.ScheduleUnload();
     }
 
     // A dictation reports its own failures, naming the part that failed. A hold fails here only when
@@ -1212,11 +1145,11 @@ internal sealed class DictationApplication : IDisposable
     private async Task ListenAfterLoadingAsync(long press)
     {
         PlayCue(cues.KeepOutputAwake);
-        if (!modelLoad.IsLoaded)
+        if (!model.IsLoaded)
             ShowModelLoading(press);
         try
         {
-            await EnsureEngineLoadedAsync();
+            await model.EnsureLoadedAsync();
         }
         catch (Exception exception)
         {
@@ -1270,7 +1203,7 @@ internal sealed class DictationApplication : IDisposable
     {
         if (bubbleOwner.ShowsLoadingFor(press))
             ShowReadyPanel();
-        ScheduleModelUnload();
+        model.ScheduleUnload();
     }
 
     // Stays as long as a session's own failure does, then returns to rest unless something newer is shown.
@@ -1282,8 +1215,7 @@ internal sealed class DictationApplication : IDisposable
 
     private void ReportModelLoadFailure(Exception exception)
     {
-        RecordDiagnostic("model.load.failed", exception);
-        SetStatus("Model could not load");
+        model.ReportLoadFailure(exception);
         trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message}", Forms.ToolTipIcon.Error);
     }
 
@@ -1296,23 +1228,6 @@ internal sealed class DictationApplication : IDisposable
 
     private double SecondsSincePress() => Math.Round(Stopwatch.GetElapsedTime(Interlocked.Read(ref pressedAt)).TotalSeconds, 2);
 
-    // Lets a transcription started before the model was ready wait for it.
-    private Func<float[], CancellationToken, Task<string>> TranscribeWhenLoaded(Task? load) => async (samples, cancellationToken) =>
-    {
-        if (load is not null)
-        {
-            try
-            {
-                await load.WaitAsync(cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                throw new InvalidOperationException("The speech model did not load.", exception);
-            }
-        }
-        return await runtime.TranscribeAsync(samples, cancellationToken);
-    };
-
     private void PlayCue(Action play)
     {
         try
@@ -1323,35 +1238,6 @@ internal sealed class DictationApplication : IDisposable
         {
             RecordDiagnostic("cue.failed", exception);
         }
-    }
-
-    private async Task EnsureEngineLoadedAsync()
-    {
-        if (modelPath is null)
-            throw new InvalidOperationException("The local speech model is not available.");
-
-        // A load already pending may be for the previous device; after a device change, load again.
-        for (var attempt = 0; attempt < 3 && !modelLoad.IsLoaded; attempt++)
-            await modelLoad.EnsureLoadedAsync();
-        if (!modelLoad.IsLoaded)
-            throw new InvalidOperationException("The model's device changed while it was loading.");
-    }
-
-    private static readonly TimeSpan LoadDeadline = TimeSpan.FromSeconds(25);
-
-    private async Task LoadEngineAsync()
-    {
-        // Reloading the engine for another device must not cut off a dictation that is still recording
-        // or finalizing; it keeps the old engine until it is done.
-        if (runtime.IsReady)
-            await sessions.WhenIdleAsync();
-        var path = modelPath ?? throw new InvalidOperationException("The local speech model is not available.");
-        RecordDiagnostic("model.loading");
-        SetStatus("Loading local model");
-        await runtime.StartAsync(path, settings.ModelDevice, LoadDeadline);
-        SetStatus(ReadyStatus);
-        RefreshRestingBubble();
-        RecordDiagnostic("model.loaded");
     }
 
     private async Task EndDictationAsync()
@@ -1368,7 +1254,7 @@ internal sealed class DictationApplication : IDisposable
             ShowReadyPanel();
         // The model may have loaded while the shortcut was held, when the resting bubble was not redrawn.
         RefreshRestingBubble();
-        ScheduleModelUnload();
+        model.ScheduleUnload();
         await LetOutputSleepWhenQuietAsync(generation);
     }
 
@@ -1384,65 +1270,6 @@ internal sealed class DictationApplication : IDisposable
     {
         if (hotkey.ReleaseIfKeyIsUp())
             RecordDiagnostic("shortcut.release.recovered");
-    }
-
-    private bool UnloadsAfterEachDictation => settings.ModelIdleTimeoutMinutes == ModelIdleTimeouts.EachDictation;
-    private const string LoadsWithEachDictationStatus = "Dictation ready — model loads with each dictation";
-
-    private void ScheduleModelUnload()
-    {
-        modelIdleTimer.Stop();
-        if (shortcutHeld)
-            return;
-
-        if (UnloadsAfterEachDictation)
-        {
-            // A device change makes IsLoaded false while the old engine is still resident.
-            if (runtime.IsReady)
-                _ = UnloadAfterDictationsFinishAsync();
-            return;
-        }
-
-        if (!runtime.IsReady)
-            return;
-
-        modelIdleTimer.Interval = TimeSpan.FromMinutes(settings.ModelIdleTimeoutMinutes);
-        modelIdleTimer.Start();
-        RecordDiagnostic("model.unload.scheduled", details: [("minutes", settings.ModelIdleTimeoutMinutes)]);
-    }
-
-    // Waits for every queued dictation to finish, so the unload never cuts a transcription off. A resting
-    // bubble is redrawn by the unload; a result or notice still up returns to rest by itself.
-    private async Task UnloadAfterDictationsFinishAsync()
-    {
-        await sessions.WhenIdleAsync();
-        // Checked again here on the UI thread, where holds start: a dictation pressed and released after
-        // the wait ended is still finalizing, and its own release schedules the unload again.
-        if (disposed || shortcutHeld || !UnloadsAfterEachDictation || !sessions.IsIdle)
-            return;
-
-        UnloadModel();
-    }
-
-    private void UnloadModelWhenIdle(object? sender, EventArgs e)
-    {
-        modelIdleTimer.Stop();
-        if (shortcutHeld)
-            return;
-
-        UnloadModel();
-    }
-
-    // What the tray says while no dictation runs.
-    internal static string RestingStatus(bool loaded, bool unloadsAfterEachDictation) =>
-        loaded ? ReadyStatus : unloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded";
-
-    private void UnloadModel()
-    {
-        runtime.Stop();
-        SetStatus(RestingStatus(loaded: false, UnloadsAfterEachDictation));
-        RefreshRestingBubble();
-        RecordDiagnostic("model.unloaded");
     }
 
     // The resting bubble shows whether the model is loaded, so it is redrawn when that changes. A dictation
@@ -1596,7 +1423,7 @@ internal sealed class DictationApplication : IDisposable
     {
         bubbleOwner.ShowReady();
         trayIcon.Icon = trayIcons.Ready;
-        bubble.ShowReady(settings, modelLoad.IsLoaded);
+        bubble.ShowReady(settings, model.IsLoaded);
     }
 
     private void PresentAudioMeter(AudioMeter meter)

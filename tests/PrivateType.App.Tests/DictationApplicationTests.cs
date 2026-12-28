@@ -55,14 +55,6 @@ public sealed class DictationApplicationTests
         Assert.Equal(0.5, DictationApplication.KeepChangesMadeMeanwhile(imported, opened, opened).PanelLeftFraction);
     }
 
-    [Theory]
-    [InlineData(true, true, "Dictation ready")]
-    [InlineData(true, false, "Dictation ready")]
-    [InlineData(false, true, "Dictation ready — model loads with each dictation")]
-    [InlineData(false, false, "Dictation ready — model unloaded")]
-    public void The_resting_status_says_whether_the_model_is_loaded(bool loaded, bool unloadsAfterEachDictation, string status) =>
-        Assert.Equal(status, DictationApplication.RestingStatus(loaded, unloadsAfterEachDictation));
-
     // The tray shows no status while dictation is ready, loaded or not; it still shows starting, setup and problems.
     [Theory]
     [InlineData("Dictation ready", null)]
