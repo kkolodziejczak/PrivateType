@@ -10,7 +10,7 @@ namespace PrivateType.App.Hotkeys;
 // Windows sends every key press of every program through the hook and waits for its answer, and silently removes a hook
 // that answers too late. So the hook has its own thread, which never waits for a window, a file or the clipboard. That
 // thread alone touches the router and the reservation; the events are raised on it, so a listener must not block.
-internal sealed class ShortcutHook : IDisposable
+internal sealed class ShortcutHook : IDictationShortcut, IDisposable
 {
     private const int LlkhfInjected = 0x10;
     internal const string NoAvailableShortcutMessage = "The dictation shortcut is in use by another program. Close another PrivateType copy that may be using it, or choose another shortcut in Settings.";

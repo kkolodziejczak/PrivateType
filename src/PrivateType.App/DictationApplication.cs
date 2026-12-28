@@ -28,13 +28,13 @@ internal sealed class DictationApplication : IDisposable
 {
     private readonly ParakeetEngine runtime;
     private readonly DictationCues cues = new();
-    private readonly TranscriptionTimeForecast transcriptionForecast = new();
     private readonly ModelInMemory model;
     private readonly ShortcutHook hotkey = new();
     // A newer copy that the user chose over this one asks it to quit through this.
     private IDisposable? quitRequests;
     private readonly DictationBubble bubble = new();
     private readonly BubbleDisplay display;
+    private readonly DictationPresses presses;
     private readonly HttpModelDownloadClient downloader = new();
     private readonly TrayIconSet trayIcons = new();
     private readonly Forms.NotifyIcon trayIcon;
@@ -43,7 +43,6 @@ internal sealed class DictationApplication : IDisposable
     private readonly WindowsStartupRegistration windowsStartup = new();
     private readonly CopyStartup copyStartup;
     private readonly DispatcherTimer historyPruneTimer;
-    private readonly DispatcherTimer heldKeyWatchdog;
     private readonly UpdateOffer updates;
     private readonly InMemoryDiagnostics diagnostics = new();
     private SettingsWindow? openSettingsWindow;
@@ -59,35 +58,24 @@ internal sealed class DictationApplication : IDisposable
     private SettingsInUse? settingsInUse;
     private PortableSettings settings => settingsInUse?.Current ?? PortableSettings.Default;
     private CancellationTokenSource? provisioningCancellation;
-    // Moves on with every press and release; the release cue and the output-sleep cue compare it.
-    private long heldGeneration;
-    // The hook's number for the latest press. A late step of an older press compares its own number with it.
-    private long latestPress;
-    private bool shortcutHeld;
-    // The model load the current hold started while its microphone was already listening; null when
-    // the hold began with the model loaded or behind the loading card.
-    private Task? loadingWhileListening;
-    // When the current hold began, so the diagnostics show how long the microphone took to listen.
-    private long pressedAt;
-    // Makes "is a new dictation held?" and "start the release cue" one step, so a cue is either
-    // stopped by the next hold before its microphone starts or never started at all.
-    private readonly object releaseCueGate = new();
     private bool disposed;
 
     public DictationApplication()
     {
         runtime = new ParakeetEngine((eventName, error, details) => RecordDiagnostic(eventName, error, details));
         sessions = new DictationSessionCoordinator(CreateSession);
-        model = new ModelInMemory(runtime, sessions, () => settings, () => shortcutHeld, RecordDiagnostic);
+        model = new ModelInMemory(runtime, sessions, () => settings, () => presses!.IsHeld, RecordDiagnostic);
         model.StatusChanged += SetStatus;
         display = new BubbleDisplay(
             bubble,
-            new BubbleSurroundings(() => settings, () => model.IsLoaded, () => shortcutHeld, IsCurrentHold, () => hotkey.ToggleMode, () => history.IsEnabled),
+            new BubbleSurroundings(() => settings, () => model.IsLoaded, () => presses!.IsHeld, press => presses!.IsCurrentHold(press), () => hotkey.ToggleMode, () => history.IsEnabled),
             render => Wpf.Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Render, render),
             TimeProvider.System,
             Task.Delay);
         display.ListeningEnded += () => trayIcon!.Icon = trayIcons.Ready;
-        display.DictationFailed += EndToggleAfterFailure;
+        presses = new DictationPresses(hotkey, sessions, model, display, cues, () => settings, RecordDiagnostic);
+        presses.Pressed += ForgetLastDictation;
+        presses.ModelLoadFailed += exception => trayIcon!.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message}", Forms.ToolTipIcon.Error);
         model.Changed += display.RefreshResting;
         model.StandbyFailed += exception => trayIcon!.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message} The next shortcut tries again.", Forms.ToolTipIcon.Error);
         trayIcon = new Forms.NotifyIcon
@@ -108,11 +96,9 @@ internal sealed class DictationApplication : IDisposable
         historyPruneTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         historyPruneTimer.Tick += (_, _) => history.Prune();
         historyPruneTimer.Start();
-        heldKeyWatchdog = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        heldKeyWatchdog.Tick += ReleaseShortcutIfKeyIsUp;
         updates = new UpdateOffer(new UpdateHost(() => settingsInUse?.Current, SaveSettings, IsBusyWithPrivateType, RecordDiagnostic), new GitHubReleases());
-        hotkey.Held += press => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = BeginDictationAsync(press)));
-        hotkey.Released += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = EndDictationAsync()));
+        hotkey.Held += press => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = presses.BeginAsync(press)));
+        hotkey.Released += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => _ = presses.EndAsync()));
         hotkey.HistoryRequested += () => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() => ShowHistory("shortcut")));
         bubble.PositionChanged += SavePanelPosition;
         bubble.SettingsRequested += () => ShowSettings();
@@ -162,7 +148,7 @@ internal sealed class DictationApplication : IDisposable
         DisposeStep(() => openHistoryWindow?.Close());
         DisposeStep(CloseGettingStarted);
         DisposeStep(model.Dispose);
-        DisposeStep(heldKeyWatchdog.Stop);
+        DisposeStep(presses.Dispose);
         DisposeStep(updates.Dispose);
         DisposeStep(() => provisioningCancellation?.Cancel());
         DisposeStep(hotkey.Dispose);
@@ -751,7 +737,7 @@ internal sealed class DictationApplication : IDisposable
 
     // An update is offered only while the person is not dictating or using another PrivateType window:
     // Settings, Teach, Recent dictations, Diagnostics, or any prompt.
-    private bool IsBusyWithPrivateType() => disposed || shortcutHeld || AnyOtherWindowOpen();
+    private bool IsBusyWithPrivateType() => disposed || presses.IsHeld || AnyOtherWindowOpen();
 
     private static bool AnyOtherWindowOpen() =>
         Wpf.Application.Current.Windows.OfType<Wpf.Window>().Any(window => window.IsVisible && window is not DictationBubble and not UpdateAvailableWindow);
@@ -858,12 +844,19 @@ internal sealed class DictationApplication : IDisposable
         return null;
     }
 
+    private void ForgetLastDictation()
+    {
+        lastDictation.Clear();
+        Interlocked.Increment(ref dictationSequence);
+        bubble.MoveToDictationScreen();
+    }
+
     // press is the hook's number for the press this session is created for, given by the coordinator.
     private DictationSession CreateSession(long press)
     {
         var sequence = Interlocked.Read(ref dictationSequence);
         // The load this dictation waits for; a newer hold may start its own before this one is shown.
-        var load = loadingWhileListening;
+        var load = presses.LoadingWhileListening;
         var session = new DictationSession(
             new DefaultMicrophoneCapture(settings.MicrophoneId),
             // The final pass queues behind a preview the engine is still running.
@@ -879,15 +872,9 @@ internal sealed class DictationApplication : IDisposable
                 : null,
             // A text that wasn't inserted is kept in Recent dictations; with that list off, the message says it is gone.
             keptTextHint: history.IsEnabled ? KeptTextHint(settings.HistoryShortcut) : NotKeptNotice);
-        RecordDiagnostic("app.session.created", details: [("afterPressSeconds", SecondsSincePress())]);
+        RecordDiagnostic("app.session.created", details: [("afterPressSeconds", presses.SecondsSincePress())]);
         session.PresentationChanged += presentation => display.Present(presentation, load, press);
-        // Building and starting the cue takes tens of milliseconds; the final pass must not wait for it.
-        session.FinalizingStarted += recorded =>
-        {
-            var releasedGeneration = Interlocked.Read(ref heldGeneration);
-            _ = Task.Run(() => PlayReleaseCue(recorded, releasedGeneration));
-        };
-        session.FinalizingCompleted += LearnTranscriptionTime;
+        presses.Follow(session);
         session.AudioMeterChanged += display.PresentAudioMeter;
         // Keep the result only if no newer dictation has started since this one.
         session.Finalized += result => Wpf.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
@@ -899,40 +886,6 @@ internal sealed class DictationApplication : IDisposable
                 lastDictation.Replace(result);
         }));
         return session;
-    }
-
-    // Runs on a pool thread as soon as the microphone stops after release.
-    // Every release says "microphone off"; only a dictation long enough to wait for adds "Transcribing".
-    private void PlayReleaseCue(TimeSpan recorded, long releasedGeneration)
-    {
-        var announced = false;
-        // Never play into the microphone of a dictation that started meanwhile. A hold that begins
-        // after this check stops the cue before its own microphone starts.
-        lock (releaseCueGate)
-        {
-            // Running late on the pool, it must also skip a dictation that started and was released meanwhile.
-            if (!shortcutHeld && releasedGeneration == Interlocked.Read(ref heldGeneration))
-            {
-                announced = transcriptionForecast.IsWorthAnnouncing(recorded);
-                PlayCue(() => cues.PlayReleased(settings, announced));
-            }
-        }
-        RecordDiagnostic("cue.transcribing", details:
-        [
-            ("recordedSeconds", Math.Round(recorded.TotalSeconds, 1)),
-            ("predictedSeconds", Math.Round(transcriptionForecast.Predict(recorded).TotalSeconds, 1)),
-            ("announced", announced)
-        ]);
-    }
-
-    private void LearnTranscriptionTime(TimeSpan recorded, TimeSpan took)
-    {
-        transcriptionForecast.Learn(recorded, took);
-        RecordDiagnostic("transcription.timed", details:
-        [
-            ("recordedSeconds", Math.Round(recorded.TotalSeconds, 1)),
-            ("tookSeconds", Math.Round(took.TotalSeconds, 2))
-        ]);
     }
 
     internal static string KeptTextHint(KeyChord historyShortcut) => $"Press {historyShortcut.Label} to paste it.";
@@ -1013,223 +966,6 @@ internal sealed class DictationApplication : IDisposable
             // The same card as a dictation that could not be pasted, with its key to Diagnostics; never over a new dictation.
             display.ShowHistoryFailure();
         }
-    }
-
-    // press is the hook's number for this press. Every later step of the press carries it, so a step that
-    // resumes after a newer press began changes nothing that belongs to the newer one.
-    private async Task BeginDictationAsync(long press)
-    {
-        StartHold(press);
-        // The engine only needs the model to transcribe, and the recording is held in memory until then, so
-        // the microphone opens while the model loads.
-        if (model.CanListenWhileLoading)
-        {
-            await ListenWhileLoadingAsync(press);
-            return;
-        }
-
-        await ListenAfterLoadingAsync(press);
-    }
-
-    private void StartHold(long press)
-    {
-        // Discard the previous sentence before anything else happens for the new dictation.
-        pressedAt = Stopwatch.GetTimestamp();
-        lastDictation.Clear();
-        Interlocked.Increment(ref dictationSequence);
-        lock (releaseCueGate)
-            shortcutHeld = true;
-        ++heldGeneration;
-        latestPress = press;
-        model.KeepLoaded();
-        // In toggle mode the key is up while dictating, so only hold mode needs the watchdog.
-        if (!hotkey.ToggleMode)
-            heldKeyWatchdog.Start();
-        bubble.MoveToDictationScreen();
-        loadingWhileListening = null;
-    }
-
-    // This press is still the one held down.
-    private bool IsCurrentHold(long press) => shortcutHeld && press == latestPress;
-
-    // No newer press began after this one, held or released; a late failure may still be shown for it.
-    private bool IsLatestPress(long press) => press == latestPress;
-
-    private async Task ListenWhileLoadingAsync(long press)
-    {
-        var load = model.LoadOnceAsync();
-        // The session created for this hold waits for this load before each transcription.
-        loadingWhileListening = load;
-        PlayCue(cues.KeepOutputAwake);
-        // The microphone must not record the end of an earlier cue.
-        PlayCue(cues.Stop);
-        // If the hold fails, the load goes on and is unloaded below like any other.
-        if (await TryHoldAsync(press))
-            PlayReadyCueIfListening(press, modelLoading: true);
-
-        try
-        {
-            await load;
-        }
-        catch (Exception exception)
-        {
-            // Shown here too, because a hold released before its recording started has no session to fail.
-            ShowModelLoadFailure(press, exception);
-            // Nothing can transcribe the recording: end it now; its failure shows the same card.
-            if (IsCurrentHold(press))
-                _ = sessions.ReleaseAsync();
-            return;
-        }
-
-        // A release during the load left no loaded model to unload yet.
-        if (!IsCurrentHold(press))
-            model.ScheduleUnload();
-    }
-
-    // A dictation reports its own failures, naming the part that failed. A hold fails here only when
-    // no dictation could be made at all, which names no part.
-    private async Task<bool> TryHoldAsync(long press)
-    {
-        try
-        {
-            await sessions.HoldAsync(press);
-            return true;
-        }
-        catch (Exception exception)
-        {
-            RecordDiagnostic("dictation.start.failed", exception);
-            if (IsLatestPress(press))
-                display.ShowFailure(FailureCard.Unknown);
-            EndToggleAfterFailure(press);
-            return false;
-        }
-    }
-
-    // In toggle mode nothing else releases a dictation that ended by itself, so the next press would only
-    // stop it; end the toggle as that press would have. The hook ends it only while this press is still
-    // the one toggled on, so a newer press is never ended. Hold mode waits for the key's own release.
-    private void EndToggleAfterFailure(long press)
-    {
-        if (hotkey.EndToggle(press))
-            _ = EndDictationAsync();
-    }
-
-    private void PlayReadyCueIfListening(long press, bool modelLoading)
-    {
-        if (IsCurrentHold(press) && sessions.IsRecording)
-            PlayReadyCue(modelLoading);
-    }
-
-    private async Task ListenAfterLoadingAsync(long press)
-    {
-        PlayCue(cues.KeepOutputAwake);
-        if (!model.IsLoaded)
-            ShowModelLoading(press);
-        try
-        {
-            await model.EnsureLoadedAsync();
-        }
-        catch (Exception exception)
-        {
-            ShowModelLoadFailure(press, exception);
-            return;
-        }
-        finally
-        {
-            display.ModelLoadEnded(press);
-        }
-
-        if (!IsCurrentHold(press))
-        {
-            EndLoadWithoutDictation(press);
-            return;
-        }
-
-        // The microphone must not record the end of "Loading model".
-        PlayCue(cues.Stop);
-        // The ping means the microphone is listening, whether or not the model had to load.
-        if (await TryHoldAsync(press))
-            PlayReadyCueIfListening(press, modelLoading: false);
-    }
-
-    // The load is reported either way; its card would cover a newer press, which shows its own result.
-    private void ShowModelLoadFailure(long press, Exception exception)
-    {
-        ReportModelLoadFailure(exception);
-        if (IsLatestPress(press))
-            display.ShowModelLoadFailure(press);
-        EndToggleAfterFailure(press);
-    }
-
-    private void ShowModelLoading(long press)
-    {
-        display.ShowModelLoading(press);
-        PlayCue(() => cues.Announce(SpokenCue.LoadingModel, settings));
-    }
-
-    // The hold ended, or a newer one began, while the model loaded: only this press's own loading card
-    // comes down; anything newer stays.
-    private void EndLoadWithoutDictation(long press)
-    {
-        display.EndModelLoading(press);
-        model.ScheduleUnload();
-    }
-
-    private void ReportModelLoadFailure(Exception exception)
-    {
-        model.ReportLoadFailure(exception);
-        trayIcon.ShowBalloonTip(5000, "PrivateType", $"The local model could not load: {exception.Message}", Forms.ToolTipIcon.Error);
-    }
-
-    // The ping means the microphone is listening. The diagnostics keep how long that took from the press.
-    private void PlayReadyCue(bool modelLoading)
-    {
-        PlayCue(() => cues.PlayReady(settings));
-        RecordDiagnostic("app.listening", details: [("afterPressSeconds", SecondsSincePress()), ("modelLoading", modelLoading)]);
-    }
-
-    private double SecondsSincePress() => Math.Round(Stopwatch.GetElapsedTime(Interlocked.Read(ref pressedAt)).TotalSeconds, 2);
-
-    private void PlayCue(Action play)
-    {
-        try
-        {
-            play();
-        }
-        catch (Exception exception)
-        {
-            RecordDiagnostic("cue.failed", exception);
-        }
-    }
-
-    private async Task EndDictationAsync()
-    {
-        // The release belongs to the latest press: releases are queued behind their presses.
-        var press = latestPress;
-        shortcutHeld = false;
-        var generation = ++heldGeneration;
-        heldKeyWatchdog.Stop();
-        await sessions.ReleaseAsync();
-        // The card can outlive the load when the release came before recording.
-        display.EndModelLoading(press);
-        // The model may have loaded while the shortcut was held, when the resting bubble was not redrawn.
-        display.RefreshResting();
-        model.ScheduleUnload();
-        await LetOutputSleepWhenQuietAsync(generation);
-    }
-
-    // The released dictation is inserted by now; leave time for its cue to finish playing.
-    private async Task LetOutputSleepWhenQuietAsync(long generation)
-    {
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        if (!shortcutHeld && generation == heldGeneration)
-            PlayCue(cues.LetOutputSleep);
-    }
-
-    private void ReleaseShortcutIfKeyIsUp(object? sender, EventArgs e)
-    {
-        if (hotkey.ReleaseIfKeyIsUp())
-            RecordDiagnostic("shortcut.release.recovered");
     }
 
     private void RecordDiagnostic(string eventName, Exception? error = null, (string Name, object? Value)[]? details = null) =>
