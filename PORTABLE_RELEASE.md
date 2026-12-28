@@ -36,7 +36,7 @@ downloads its pinned model again when needed.
 ## Privacy and supported targets
 
 - Audio and recognition stay on the computer. The speech engine runs inside the app and listens on no network port; there is no account, telemetry, or cloud fallback.
-- The application never writes audio or dictated text to disk. Recent dictations stay in memory only and can be turned off in Settings. Its settings file (`%LOCALAPPDATA%\PrivateType\settings.json`, or `app/data/settings.json` for a portable copy) stores preferences and vocabulary, never audio or dictated text.
+- The application never writes audio or dictated text to disk. Recent dictations stay in memory only and can be turned off in Settings. Its settings file (`%LOCALAPPDATA%\PrivateType\settings.json`, or `app/data/settings.json` for a portable copy) stores preferences and vocabulary, never audio or dictated text. After a crash, `last-crash.txt` beside it holds the error types and code locations, without their messages.
 - Unicode insertion is supported for ordinary desktop text fields. Elevated applications, secure/password fields, remote desktops, games, and applications that reject synthetic input are intentionally unsupported. The application cancels instead of redirecting text after a foreground-target change.
 
 ## Model and runtime notices

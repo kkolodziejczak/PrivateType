@@ -1,5 +1,7 @@
 using System.Windows;
 using PrivateType.App.Copies;
+using PrivateType.App.Diagnostics;
+using PrivateType.App.Settings;
 
 namespace PrivateType.App;
 
@@ -9,6 +11,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        CrashReport.WatchFor(PortablePaths.SettingsDirectory);
         WindowsTaskbarIdentity.Apply();
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
