@@ -30,7 +30,7 @@ public sealed class PortableSettingsStore(string dataDirectory)
     {
         try
         {
-            return File.Exists(SettingsPath) ? FromJson(JsonNode.Parse(ReadFile())) : new SettingsLoadResult(PortableSettings.Default);
+            return File.Exists(SettingsPath) ? FromJson(JsonNode.Parse(ReadFileOnceFree())) : new SettingsLoadResult(PortableSettings.Default);
         }
         // ArgumentException: the file names one setting twice.
         catch (Exception exception) when (exception is JsonException or IOException or ArgumentException)
@@ -39,7 +39,8 @@ public sealed class PortableSettingsStore(string dataDirectory)
         }
     }
 
-    private string ReadFile()
+    // For loading only: saving runs on the thread that handles every key press in Windows, so it never waits.
+    private string ReadFileOnceFree()
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -97,7 +98,7 @@ public sealed class PortableSettingsStore(string dataDirectory)
     {
         try
         {
-            var saved = File.Exists(SettingsPath) ? JsonNode.Parse(ReadFile()) as JsonObject : null;
+            var saved = File.Exists(SettingsPath) ? JsonNode.Parse(File.ReadAllText(SettingsPath)) as JsonObject : null;
             // Reading the count finds a setting named twice here rather than while merging.
             return saved?.Count > 0 ? saved : null;
         }

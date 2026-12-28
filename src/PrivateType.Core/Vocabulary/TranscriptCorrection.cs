@@ -319,7 +319,7 @@ public sealed class TranscriptCorrector
 
     private readonly Dictionary<string, List<Rule>> rulesByFirstWord = new(StringComparer.Ordinal);
     // Two phrases can have a spoken form in common; it is kept once for each replacement.
-    private readonly HashSet<(string Words, string Replacement)> known = [];
+    private readonly HashSet<(string Words, string? Gaps, string Replacement)> known = [];
 
     private TranscriptCorrector()
     {
@@ -441,7 +441,7 @@ public sealed class TranscriptCorrector
 
     private void Add(Rule rule)
     {
-        if (!known.Add((string.Join(' ', rule.Words), rule.Replacement)))
+        if (!known.Add((string.Join(' ', rule.Words), rule.Gaps is null ? null : string.Join('\0', rule.Gaps), rule.Replacement)))
             return;
         if (!rulesByFirstWord.TryGetValue(rule.Words[0], out var rules))
             rulesByFirstWord[rule.Words[0]] = rules = [];

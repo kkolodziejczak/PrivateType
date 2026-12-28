@@ -18,7 +18,7 @@ We dropped the language picker and per-language shortcuts because Parakeet TDT 0
 
 **Microphone** defaults to **System default**, following whatever input Windows has active when you press the shortcut. Pick a named device if Windows tends to switch to a webcam or monitor mic; a headset or desk mic close to your mouth works best.
 
-**Shortcut behavior** defaults to **Hold to talk**: hold while speaking, let go to insert. If holding keys gets tiring on long passages, switch to **Press to start and stop** to start listening on one press and insert on the next. Locking Windows ends a dictation that is still running.
+**Shortcut behavior** defaults to **Hold to talk**: hold while speaking, let go to insert. If holding keys gets tiring on long passages, switch to **Press to start and stop** to start listening on one press and insert on the next. Locking Windows ends a dictation that is still running; its text waits in **Recent dictations**, and is lost if you chose **Don't keep**.
 
 **Insert text by** defaults to **Pasting**, dropping the whole text in at once so hitting Enter right after won't send half a sentence. Your previous clipboard comes back afterwards unless you copied something new in the meantime. Switch to **Typing characters** for apps like Vim or PuTTY where `Ctrl+V` doesn't paste; it types one character at a time and never touches the clipboard.
 

@@ -67,7 +67,14 @@ internal sealed class ShortcutKeyRouter
         if (ClaimsHistoryKey(message, key, isPressed, out var opened))
             return opened ? KeyRoute.OpenHistory : KeyRoute.Swallow;
 
+        return RouteDictationKey(message, key, reserved, isPressed);
+    }
+
+    private KeyRoute RouteDictationKey(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed)
+    {
         var pressed = PressedDictationShortcut(message, key, reserved, isPressed);
+        if (pressed is null && RepeatsAsPlainKey(message, key))
+            return KeyRoute.Swallow;
         return ToggleMode
             ? RouteToggle(message, key, pressed)
             : RouteHold(message, key, pressed);
@@ -85,6 +92,11 @@ internal sealed class ShortcutKeyRouter
 
     private static bool IsCtrlShiftKeyDown(nint message, Func<int, bool> isPressed) =>
         HotkeyMessage.IsKeyDown(message) && isPressed(VirtualKeys.Control) && isPressed(VirtualKeys.Shift);
+
+    // Inserting text releases Ctrl and Shift, and the shortcut's key may still be held for the next dictation. Without
+    // them its auto-repeat is a plain letter that would fill the document.
+    private bool RepeatsAsPlainKey(nint message, int key) =>
+        HotkeyMessage.IsKeyDown(message) && (ToggleMode ? held.IsToggleKeyDown(key) : held.Held?.VirtualKey == key);
 
     private KeyRoute RouteHold(nint message, int key, HotkeyDefinition? pressed)
     {

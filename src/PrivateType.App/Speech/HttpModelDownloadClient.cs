@@ -43,7 +43,7 @@ internal sealed class HttpModelDownloadClient(HttpMessageHandler? handler = null
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new HttpRequestException($"Nothing arrived for {stallTimeout.TotalSeconds:0} seconds.", exception);
+            throw new HttpRequestException("The server stopped responding.", exception);
         }
     }
 

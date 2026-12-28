@@ -91,6 +91,20 @@ public sealed class PortableSettingsStoreTests : IDisposable
         Assert.Equal("Kubernetes", Assert.Single(loaded.Settings.Vocabulary).Phrase);
     }
 
+    // Saving runs on the thread that handles every key press in Windows, so it never waits for the file.
+    [Fact]
+    public void Saving_does_not_wait_for_a_file_another_program_holds()
+    {
+        var store = new PortableSettingsStore(directory);
+        store.Save(PortableSettings.Default);
+        using var held = new FileStream(store.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.NotNull(Record.Exception(() => store.Save(PortableSettings.Default)));
+
+        Assert.True(started.Elapsed < TimeSpan.FromMilliseconds(500), $"Saving took {started.ElapsedMilliseconds} ms.");
+    }
+
     [Theory]
     [InlineData("{ \"Phrases\": [{ \"Phrase\": \"Kubernetes\" }], not json")]
     [InlineData("{ \"MicrophoneId\": \"a\", \"MicrophoneId\": \"b\" }")]

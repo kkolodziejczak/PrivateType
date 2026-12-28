@@ -134,6 +134,7 @@ internal static class NativeMethods
     internal struct HardwareInput { public uint Message; public ushort ParameterLow; public ushort ParameterHigh; }
 
     internal const uint InputKeyboard = 1;
+    internal const uint KeyEventExtended = 0x0001;
     internal const uint KeyEventUnicode = 0x0004;
     internal const uint KeyEventKeyUp = 0x0002;
 }

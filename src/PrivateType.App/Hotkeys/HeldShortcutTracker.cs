@@ -113,6 +113,8 @@ internal sealed class HeldShortcutTracker
         return true;
     }
 
+    public bool IsToggleKeyDown(int virtualKey) => toggleKeyDown == virtualKey;
+
     public bool ToggleKeyUp(int virtualKey)
     {
         if (toggleKeyDown != virtualKey)

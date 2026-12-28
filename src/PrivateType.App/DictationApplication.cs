@@ -210,7 +210,7 @@ internal sealed class DictationApplication : IDisposable
     }
 
     // Behind the lock screen nobody can press the shortcut to stop, so a toggled dictation would go on recording the room.
-    // What was said so far is transcribed and waits in Recent dictations.
+    // What was said so far is transcribed and waits in Recent dictations, unless that list is off.
     internal static bool EndsDictation(SessionSwitchReason reason) =>
         reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect;
 

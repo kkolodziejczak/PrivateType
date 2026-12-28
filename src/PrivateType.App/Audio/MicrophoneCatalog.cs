@@ -21,15 +21,31 @@ internal static class MicrophoneCatalog
             foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
             {
                 using (device)
-                    microphones.Add(new(EndpointPrefix + device.ID, device.FriendlyName));
+                {
+                    if (Describe(device) is { } microphone)
+                        microphones.Add(microphone);
+                }
             }
         }
         catch (Exception)
         {
-            // Read at startup, where Windows' audio service may not be up yet, or a device may vanish while it is read:
-            // the list is then short, and a dictation that finds no microphone says so itself.
+            // Read at startup, where Windows' audio service may not be up yet: the list is then short, and a dictation
+            // that finds no microphone says so itself.
         }
         return microphones;
+    }
+
+    // Null for a device that vanished while it was read, so the others are still listed.
+    private static MicrophoneOption? Describe(MMDevice device)
+    {
+        try
+        {
+            return new(EndpointPrefix + device.ID, device.FriendlyName);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     // Opens the saved endpoint, or the current Windows default when it is unavailable.

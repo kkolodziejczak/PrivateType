@@ -38,10 +38,11 @@ public sealed class TextInsertionTests
     [Fact]
     public void Typing_releases_held_modifiers_before_the_first_character()
     {
-        var inputs = UnicodeTextInjector.TypingInputs("ą", key => key is 0x10 or 0x11);
+        // The left Shift and the right Ctrl: releasing plain Ctrl would only release the left one.
+        var inputs = UnicodeTextInjector.TypingInputs("ą", key => key is 0x10 or 0xA0 or 0x11 or 0xA3);
 
         Assert.Equal(
-            [(0x11, 0, 0x0002u), (0x10, 0, 0x0002u), (0, 'ą', 0x0004u), (0, 'ą', 0x0006u)],
+            [(0xA3, 0, 0x0003u), (0xA0, 0, 0x0002u), (0, 'ą', 0x0004u), (0, 'ą', 0x0006u)],
             inputs.Select(input => ((int)input.Data.Keyboard.Vk, (int)input.Data.Keyboard.Scan, input.Data.Keyboard.Flags)));
         Assert.All(inputs, input => Assert.Equal(NativeMethods.InputKeyboard, input.Type));
         Assert.Equal(2, UnicodeTextInjector.TypingInputs("ą", _ => false).Length);

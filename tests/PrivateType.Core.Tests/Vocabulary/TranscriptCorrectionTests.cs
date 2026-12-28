@@ -268,6 +268,15 @@ public sealed class TranscriptCorrectionTests
         Assert.Equal("the cloud. S code", corrector.Correct("the cloud. S code"));
     }
 
+    // Teach adds the phrase together with the wording, and the phrase's own letter-by-letter form has the same words.
+    [Theory]
+    [InlineData("USA", "U.S.A", "the U.S.A team", "the USA team")]
+    [InlineData("API", "A.P.I", "call the A.P.I now", "call the API now")]
+    public void A_taught_wording_with_punctuation_inside_is_rewritten_beside_its_phrase(string phrase, string heard, string text, string expected)
+    {
+        Assert.Equal(expected, Corrector([new(phrase)], corrections: [new(heard, phrase)]).Correct(text));
+    }
+
     [Fact]
     public void Capitalization_is_fixed_only_for_multi_word_or_mixed_case_phrases()
     {

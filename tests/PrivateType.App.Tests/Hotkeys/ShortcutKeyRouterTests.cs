@@ -73,6 +73,23 @@ public sealed class ShortcutKeyRouterTests
         Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, CtrlShift));
     }
 
+    // Inserting the previous dictation releases Ctrl and Shift while the keys are still held; the shortcut's own key
+    // would then repeat as a plain letter into the document.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_held_key_types_nothing_after_ctrl_shift_are_released_first(bool toggleMode)
+    {
+        var router = new ShortcutKeyRouter { ToggleMode = toggleMode };
+        router.Route(HotkeyMessage.KeyDown, VkR, Dictation, CtrlShift);
+
+        Assert.Equal(KeyRoute.Swallow, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkE, Dictation, Pressed()));
+
+        Assert.Equal(toggleMode ? KeyRoute.Swallow : KeyRoute.StopDictation, router.Route(HotkeyMessage.KeyUp, VkR, Dictation, Pressed()));
+        Assert.Equal(KeyRoute.PassThrough, router.Route(HotkeyMessage.KeyDown, VkR, Dictation, Pressed()));
+    }
+
     // A toggled dictation that failed ended by itself: the next press starts a new one rather than stopping nothing.
     [Fact]
     public void Toggle_mode_starts_again_on_the_next_press_after_a_dictation_ended_by_itself()
