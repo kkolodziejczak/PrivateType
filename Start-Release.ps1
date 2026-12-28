@@ -1,6 +1,6 @@
 # Tags the current master as a release and opens the owner's signing approval in a window of its own.
 # The approval prompts are the owner's: nothing here, and no agent, answers them.
-# After a rerun of the workflow, give -RunId to open the approval alone.
+# If the phone code expires: gh run rerun <run-id> --failed, then this script with -RunId <run-id> opens the approval alone.
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $Version,

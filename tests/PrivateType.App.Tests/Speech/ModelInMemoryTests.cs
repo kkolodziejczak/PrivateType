@@ -1,5 +1,6 @@
 using ParakeetRuntime.Net.Testing;
 using Xunit;
+using PrivateType.App.Settings;
 using PrivateType.App.Speech;
 using PrivateType.Core.Dictation;
 using PrivateType.Core.Settings;
@@ -135,6 +136,36 @@ public sealed class ModelInMemoryTests : IDisposable
         Assert.False(engine.IsReady);
         Assert.Equal(1, redrawn);
         Assert.Equal(ModelInMemory.LoadsWithEachDictationStatus, statuses[^1]);
+    }
+
+    [Fact]
+    public async Task An_idle_model_is_unloaded_after_the_time_chosen_last()
+    {
+        model.UseFile(modelPath);
+        await model.EnsureLoadedAsync();
+
+        foreach (var minutes in IdleTimeoutOption.Supported.Select(option => option.Minutes).Where(minutes => minutes > 0))
+        {
+            settings = settings with { ModelIdleTimeoutMinutes = minutes };
+            model.ScheduleUnload();
+            Assert.Equal(TimeSpan.FromMinutes(minutes), model.IdleUnloadIn);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_dictation_and_a_changed_choice_both_call_off_the_waiting_unload()
+    {
+        model.UseFile(modelPath);
+        await model.EnsureLoadedAsync();
+        model.ScheduleUnload();
+
+        model.KeepLoaded();
+        Assert.Null(model.IdleUnloadIn);
+
+        model.ScheduleUnload();
+        settings = settings with { ModelIdleTimeoutMinutes = ModelIdleTimeouts.EachDictation };
+        model.ScheduleUnload();
+        Assert.Null(model.IdleUnloadIn);
     }
 
     [Fact]

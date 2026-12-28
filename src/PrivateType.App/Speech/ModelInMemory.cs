@@ -67,6 +67,9 @@ internal sealed class ModelInMemory : IDisposable
     internal static string RestingStatusFor(bool loaded, bool unloadsAfterEachDictation) =>
         loaded ? ReadyStatus : unloadsAfterEachDictation ? LoadsWithEachDictationStatus : "Dictation ready — model unloaded";
 
+    // How long the model may now sit idle before it is unloaded, or nothing when no unload is waiting.
+    public TimeSpan? IdleUnloadIn => idleTimer.IsEnabled ? idleTimer.Interval : null;
+
     private bool UnloadsAfterEachDictation => settings().ModelIdleTimeoutMinutes == ModelIdleTimeouts.EachDictation;
 
     public void UseFile(string modelPath) => path = modelPath;

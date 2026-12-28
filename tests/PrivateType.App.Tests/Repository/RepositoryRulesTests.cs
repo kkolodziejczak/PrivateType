@@ -43,6 +43,17 @@ public sealed partial class RepositoryRulesTests
         Assert.Empty(uncredited);
     }
 
+    // Every agent reads AGENTS.md in full, whatever its task. On 2026-12-28 eighteen blinded runs on two tasks showed no
+    // clear gain from longer instructions or from separate engine, model and release documents. A rule a check can hold belongs in a check.
+    [Fact]
+    public void Agent_instructions_are_one_short_file()
+    {
+        var instructions = RepositoryFiles.Tracked().Where(path => AgentInstructions().IsMatch(path));
+
+        Assert.Equal(["AGENTS.md"], instructions);
+        Assert.InRange(new FileInfo(RepositoryFiles.FullPath("AGENTS.md")).Length, 1, 1000);
+    }
+
     private static (string Id, string Version)[] AppPackages()
     {
         using var locked = JsonDocument.Parse(RepositoryFiles.Read("src/PrivateType.App/packages.lock.json"));
@@ -55,6 +66,9 @@ public sealed partial class RepositoryRulesTests
 
     [GeneratedRegex(@"\.(gguf|onnx|nemo|safetensors|log|dmp|pfx|p12|pem|snk|env|zip)$|(^|/)(settings(\.before-reset-.*)?\.json|last-crash\.txt)$", RegexOptions.IgnoreCase)]
     private static partial Regex PrivateFile();
+
+    [GeneratedRegex(@"(^|/)((AGENTS|CLAUDE|GEMINI|SKILL|copilot-instructions)(\.local)?\.md|\.cursorrules|\.windsurfrules|\.(cursor|claude|codex|agents)/.*\.mdc?)$", RegexOptions.IgnoreCase)]
+    private static partial Regex AgentInstructions();
 
     [GeneratedRegex(@"\.(wav|mp3|flac|m4a|ogg)$", RegexOptions.IgnoreCase)]
     private static partial Regex Recording();
