@@ -134,3 +134,20 @@ jobs:
         run: |
           $archivePath = "./artifacts/${{ steps.package.outputs.archive_name }}"
           gh release create $env:GITHUB_REF_NAME $archivePath "$archivePath.sha256" --draft --verify-tag --title "PrivateType $env:GITHUB_REF_NAME" --notes-file ".github/release-notes/$env:GITHUB_REF_NAME.md"
+
+      # What no check here can do, shown where the draft is accepted.
+      - name: List what to try before publishing
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          @'
+          ## Before publishing the draft
+
+          Use the exact draft assets, on a clean supported Windows installation, in a disposable writable folder. Never rebuild or replace an accepted ZIP.
+
+          - [ ] First run downloads the model; a second launch works offline
+          - [ ] The whole folder still starts after it is moved
+          - [ ] Text arrives in Notepad and in a browser text box
+          - [ ] Switching windows before the text arrives holds it in the bubble
+          - [ ] The shortcut is free again after PrivateType closes
+          '@ >> $env:GITHUB_STEP_SUMMARY

@@ -51,7 +51,7 @@ Every setting and its default is covered in the [settings guide](docs/SETTINGS.m
 
 Parakeet TDT 0.6B v3 runs in-process through `ParakeetRuntime.Net`, either on a Direct3D 12 graphics card with at least 900 MiB of video memory or on your processor. We skip integrated graphics by default because the processor was faster on the machines we measured; to try yours anyway, or stay on the processor to save battery, pick a device in **Settings → General → Run model on**.
 
-Measured with Parakeet on a laptop with an Intel Core i7-11850H on 2026-11-27, 70 seconds of speech took:
+Measured with ParakeetRuntime.Net 0.5.0 (PrivateType now uses 0.6.0) on a laptop with an Intel Core i7-11850H on 2026-11-27, 70 seconds of speech took:
 
 | Device | Time after release |
 | --- | --- |
