@@ -20,6 +20,7 @@ internal sealed class ShortcutKeyRouter
 {
     private readonly HeldShortcutTracker held = new();
     private readonly HistoryShortcut history = new();
+    private readonly ModifiersHeldThroughInsertion throughInsertion = new();
 
     public KeyChord HistoryShortcut
     {
@@ -59,9 +60,11 @@ internal sealed class ShortcutKeyRouter
 
     private bool toggleMode;
 
-    // Reserved is the dictation shortcut this process holds, or null while it is suspended or taken.
-    public KeyRoute Route(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed)
+    // Reserved is the dictation shortcut this process holds, or null while it is suspended or taken. isPressed is what
+    // Windows reads as held; injected says a program sent this event.
+    public KeyRoute Route(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed, bool injected = false)
     {
+        throughInsertion.See(message, key, reserved?.VirtualKey ?? 0, injected);
         if (history.TakeModifierRelease(message, key))
             return KeyRoute.ReplayModifierRelease;
         if (ClaimsHistoryKey(message, key, isPressed, out var opened))
@@ -72,9 +75,9 @@ internal sealed class ShortcutKeyRouter
 
     private KeyRoute RouteDictationKey(nint message, int key, HotkeyDefinition? reserved, Func<int, bool> isPressed)
     {
-        var pressed = PressedDictationShortcut(message, key, reserved, isPressed);
-        if (pressed is null && RepeatsAsPlainKey(message, key))
+        if (IsStillDown(message, key) && !IsCtrlShiftKeyDown(message, isPressed))
             return KeyRoute.Swallow;
+        var pressed = PressedDictationShortcut(message, key, reserved, modifier => isPressed(modifier) || throughInsertion.Holds(modifier));
         return ToggleMode
             ? RouteToggle(message, key, pressed)
             : RouteHold(message, key, pressed);
@@ -93,9 +96,9 @@ internal sealed class ShortcutKeyRouter
     private static bool IsCtrlShiftKeyDown(nint message, Func<int, bool> isPressed) =>
         HotkeyMessage.IsKeyDown(message) && isPressed(VirtualKeys.Control) && isPressed(VirtualKeys.Shift);
 
-    // Inserting text releases Ctrl and Shift, and the shortcut's key may still be held for the next dictation. Without
-    // them its auto-repeat is a plain letter that would fill the document.
-    private bool RepeatsAsPlainKey(nint message, int key) =>
+    // The auto-repeat of the shortcut's key. Inserting text releases Ctrl and Shift while the keys may still be held;
+    // without them the repeat is a plain letter that would fill the document.
+    private bool IsStillDown(nint message, int key) =>
         HotkeyMessage.IsKeyDown(message) && (ToggleMode ? held.IsToggleKeyDown(key) : held.Held?.VirtualKey == key);
 
     private KeyRoute RouteHold(nint message, int key, HotkeyDefinition? pressed)
@@ -140,6 +143,7 @@ internal sealed class ShortcutKeyRouter
     public bool Clear()
     {
         history.Clear();
+        throughInsertion.Clear();
         return held.Clear();
     }
 }
