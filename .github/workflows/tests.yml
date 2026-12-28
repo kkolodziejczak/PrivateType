@@ -26,3 +26,8 @@ jobs:
           dotnet test ./tests/PrivateType.Core.Tests/PrivateType.Core.Tests.csproj --configuration Release
           dotnet test ./tests/PrivateType.App.Tests/PrivateType.App.Tests.csproj --configuration Release
           dotnet run --project ./tests/PrivateType.App.LayoutProbe/PrivateType.App.LayoutProbe.csproj --configuration Release
+
+      # No test uses the launcher, so a restore problem would otherwise first show while a release is built.
+      - name: Restore the launcher as a release does
+        shell: pwsh
+        run: dotnet restore ./src/PrivateType.Launcher/PrivateType.Launcher.csproj

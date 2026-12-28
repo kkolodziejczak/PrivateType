@@ -11,6 +11,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>PrivateType</AssemblyName>
     <RootNamespace>PrivateType.Launcher</RootNamespace>
+    <!-- It has no packages of its own, only the compiler its .NET SDK brings. A lock file would name the compiler of one
+         SDK and fail the release as soon as GitHub installs the next. -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <ApplicationIcon>..\PrivateType.App\Assets\PrivateType.ready.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
